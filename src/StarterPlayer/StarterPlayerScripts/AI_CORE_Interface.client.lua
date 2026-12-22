@@ -180,7 +180,17 @@ local function fitPanel()
 		if h <= 0 then
 			return
 		end
-		local s = math.clamp(h / PANEL_MIN_H, 0.55, 1)
+		-- hauteur en unités du panneau : on retire les réductions (UIScale) déjà appliquées
+		-- au-dessus de lui, sinon le bureau DevOS réduit deux fois sur téléphone
+		local above, node = 1, panel.Parent
+		while node do
+			local s = node:FindFirstChildOfClass("UIScale")
+			if s then
+				above *= s.Scale
+			end
+			node = node.Parent
+		end
+		local s = math.clamp(h / above / PANEL_MIN_H, 0.55, 1)
 		panelScale.Scale = s
 		panel.AnchorPoint = Vector2.zero
 		panel.Position = UDim2.new()
@@ -899,7 +909,7 @@ AppRegistry.register({
 	title = "Assistant IA",
 	icon = "studio",
 	order = 1,
-	size = UDim2.fromScale(0.46, 0.94),
+	size = UDim2.fromScale(0.46, 0.92),
 	mount = function(container)
 		sizeLimit.Parent = nil
 		panelStroke.Enabled = false

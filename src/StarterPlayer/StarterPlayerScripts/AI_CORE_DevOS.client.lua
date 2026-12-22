@@ -14,6 +14,7 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local GuiService = game:GetService("GuiService")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
@@ -86,15 +87,25 @@ layer.Size = UDim2.fromScale(1, 1)
 layer.Parent = root
 local scale = Instance.new("UIScale")
 scale.Parent = layer
+-- hauteur de l'écran : celle de la caméra, car un ScreenGui désactivé garde une taille périmée
+local function screenHeight()
+	local camera = Workspace.CurrentCamera
+	return camera and camera.ViewportSize.Y or gui.AbsoluteSize.Y
+end
+
+local desktop -- zone des fenêtres (créée plus bas, placée par fit)
 local function fit()
-	local h = gui.AbsoluteSize.Y
+	local h = screenHeight()
 	if h > 0 then
 		scale.Scale = math.clamp(h / 720, 0.6, 1)
 		layer.Size = UDim2.fromScale(1 / scale.Scale, 1 / scale.Scale)
+		-- les fenêtres restent sous la barre du haut de Roblox (menu, chat) : sinon leurs
+		-- boutons ─ □ × passeraient dessous et ne seraient plus cliquables
+		local top = GuiService:GetGuiInset().Y / scale.Scale
+		desktop.Position = UDim2.fromOffset(0, top)
+		desktop.Size = UDim2.new(1, 0, 1, -TASKBAR_H - top)
 	end
 end
-gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
-task.defer(fit)
 
 -- logo discret au centre du fond d'écran
 local brand = Instance.new("TextLabel")
@@ -110,12 +121,18 @@ brand.TextTransparency = 0.88
 brand.Text = "DevOS"
 brand.Parent = layer
 
-local desktop = Instance.new("Frame")
+desktop = Instance.new("Frame")
 desktop.Name = "Desktop"
 desktop.BackgroundTransparency = 1
 desktop.Size = UDim2.new(1, 0, 1, -TASKBAR_H)
 desktop.ClipsDescendants = true
 desktop.Parent = layer
+
+gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+if Workspace.CurrentCamera then
+	Workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
+end
+fit()
 
 -- voile noir du fondu d'ouverture
 local fade = Instance.new("Frame")
@@ -129,6 +146,10 @@ fade.Parent = root
 local wm = WindowManager.new(desktop, {
 	getScale = function()
 		return scale.Scale
+	end,
+	compact = function()
+		local h = screenHeight()
+		return h > 0 and h < 500
 	end,
 })
 WindowManager.main = wm
@@ -197,21 +218,28 @@ local function taskButton(name, order)
 	return b, dot
 end
 
+-- icône de l'app ; tant que l'image n'est pas chargée (ou si elle ne se charge pas), sa
+-- première lettre la remplace pour que le bouton reste lisible
 local function glyph(button, iconName, fallback)
+	local letter = Instance.new("TextLabel")
+	letter.Name = "Letter"
+	letter.BackgroundTransparency = 1
+	letter.Size = UDim2.fromScale(1, 1)
+	letter.Font = UITheme.Font
+	letter.TextSize = 18
+	letter.TextColor3 = C.text
+	letter.Text = fallback
+	letter.Parent = button
 	local icon = UITheme.icon(iconName, 22, C.text)
 	if icon then
 		icon.AnchorPoint = Vector2.new(0.5, 0.5)
 		icon.Position = UDim2.fromScale(0.5, 0.5)
 		icon.Parent = button
-	else
-		local t = Instance.new("TextLabel")
-		t.BackgroundTransparency = 1
-		t.Size = UDim2.fromScale(1, 1)
-		t.Font = UITheme.Font
-		t.TextSize = 18
-		t.TextColor3 = C.text
-		t.Text = fallback
-		t.Parent = button
+		local function refresh()
+			letter.Visible = not icon.IsLoaded
+		end
+		icon:GetPropertyChangedSignal("IsLoaded"):Connect(refresh)
+		refresh()
 	end
 end
 
@@ -507,6 +535,7 @@ local function openDesktop()
 			return
 		end
 	end
+	fit() -- la barre du haut de Roblox (inset) n'est connue qu'après le démarrage
 	fade.Visible = true
 	fade.BackgroundTransparency = 0
 	hideOtherGuis(true)

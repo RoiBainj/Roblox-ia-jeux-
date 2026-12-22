@@ -5,6 +5,7 @@
 		WindowManager.new(desktop: Frame, options?) -> wm
 			options.registry   registre d'apps (défaut : AppRegistry partagé)
 			options.getScale   () -> number : échelle UIScale du bureau (glisser une fenêtre)
+		options.compact    () -> boolean : petit écran (téléphone) → fenêtres ouvertes agrandies
 		wm:open(appId) -> Frame?   crée la fenêtre, ou la rend visible et la ramène devant
 		wm:minimize(appId)         la cache (elle reste ouverte dans la barre des tâches)
 		wm:close(appId)            appelle app.unmount(content) puis détruit la fenêtre
@@ -40,6 +41,9 @@ function WindowManager.new(desktop, options)
 		_registry = options.registry or AppRegistry,
 		_getScale = options.getScale or function()
 			return 1
+		end,
+		_compact = options.compact or function()
+			return false
 		end,
 		_windows = {}, -- appId -> { frame, content, maximized, saved }
 		_z = 1,
@@ -194,6 +198,30 @@ function WindowManager:_build(app)
 	return frame, content
 end
 
+-- garde la fenêtre entière dans le bureau (barre de titre toujours atteignable)
+function WindowManager:_clamp(frame)
+	local d0, dSize = self._desktop.AbsolutePosition, self._desktop.AbsoluteSize
+	local f0, fSize = frame.AbsolutePosition, frame.AbsoluteSize
+	if dSize.X <= 0 or dSize.Y <= 0 then
+		return -- bureau pas encore affiché (ou ScreenGui non parenté, dans les tests)
+	end
+	-- décalage pour rentrer dans le bureau : d'abord le bas / la droite, puis le haut / la
+	-- gauche (prioritaires : la barre de titre doit rester visible)
+	local function shift(start, size, areaStart, areaSize)
+		local delta = math.min(0, (areaStart + areaSize) - (start + size))
+		if start + delta < areaStart then
+			delta = areaStart - start
+		end
+		return delta
+	end
+	local dx = shift(f0.X, fSize.X, d0.X, dSize.X)
+	local dy = shift(f0.Y, fSize.Y, d0.Y, dSize.Y)
+	if dx ~= 0 or dy ~= 0 then
+		local s = math.max(self._getScale(), 0.01)
+		frame.Position += UDim2.fromOffset(dx / s, dy / s)
+	end
+end
+
 function WindowManager:open(appId)
 	local w = self._windows[appId]
 	if not w then
@@ -204,12 +232,16 @@ function WindowManager:open(appId)
 		local frame, content = self:_build(app)
 		w = { frame = frame, content = content, maximized = false }
 		self._windows[appId] = w
+		if self._compact() then
+			self:toggleMaximize(appId) -- téléphone : une fenêtre à la fois, en plein bureau
+		end
 		local ok, err = pcall(app.mount, content)
 		if not ok then
 			warn("[DevOS] ouverture de " .. appId .. " : " .. tostring(err))
 		end
 	end
 	w.frame.Visible = true
+	self:_clamp(w.frame)
 	self:_front(appId)
 	self.changed:Fire()
 	return w.frame
