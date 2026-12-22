@@ -23,6 +23,9 @@ local Shared = ReplicatedStorage:WaitForChild("AI_CORE_Shared")
 local Constants = require(Shared:WaitForChild("Constants"))
 local Config = require(Shared:WaitForChild("Config"))
 local UITheme = require(Shared:WaitForChild("UITheme"))
+local DevOS = Shared:WaitForChild("DevOS")
+local AppRegistry = require(DevOS:WaitForChild("AppRegistry"))
+local WindowManager = require(DevOS:WaitForChild("WindowManager"))
 
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
@@ -146,21 +149,10 @@ local function scrollList(parent, position, size, gap)
 	return s, layout
 end
 
-local toggle = button(gui, "AI Studio", COLORS.accent, {
-	-- en bas à gauche : le chat Roblox occupe le haut à gauche et masquerait le bouton
-	AnchorPoint = Vector2.new(0, 1),
-	Position = UDim2.new(0, 12, 1, -12),
-	Size = UDim2.fromOffset(110, 36),
-	TextSize = 15,
-	Font = UITheme.Font,
-}, "studio")
--- Mobile : hors de la zone du joystick (bas gauche), sous les boutons Rejouer / Quitter du HUD
+-- Le panneau s'ouvre désormais dans le bureau DevOS (app « Assistant IA »), au PC du studio :
+-- plus de bouton flottant.
 local UserInputService = game:GetService("UserInputService")
 local TOUCH_ONLY = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
-if TOUCH_ONLY then
-	toggle.AnchorPoint = Vector2.new(0, 0)
-	toggle.Position = UDim2.new(0, 12, 0.3, 104)
-end
 
 local panel = Instance.new("Frame")
 panel.Name = "Panel"
@@ -179,7 +171,22 @@ sizeLimit.Parent = panel
 -- on le réduit proportionnellement au lieu de le laisser déborder
 local panelScale = Instance.new("UIScale")
 panelScale.Parent = panel
+local PANEL_MIN_H = sizeLimit.MinSize.Y
 local function fitPanel()
+	if panel.Parent ~= gui then
+		-- dans une fenêtre DevOS : le panneau la remplit, réduit si elle est moins haute que lui.
+		-- La UIScale réduit aussi le panneau lui-même : sa taille est agrandie d'autant.
+		local h = panel.Parent.AbsoluteSize.Y
+		if h <= 0 then
+			return
+		end
+		local s = math.clamp(h / PANEL_MIN_H, 0.55, 1)
+		panelScale.Scale = s
+		panel.AnchorPoint = Vector2.zero
+		panel.Position = UDim2.new()
+		panel.Size = UDim2.fromScale(1 / s, 1 / s)
+		return
+	end
 	local h = gui.AbsoluteSize.Y
 	if h <= 0 then
 		return
@@ -347,6 +354,13 @@ actionsLayout.Padding = UDim.new(0, 6)
 actionsLayout.SortOrder = Enum.SortOrder.LayoutOrder
 actionsLayout.Parent = actions
 
+-- Tester : quitte le PC et lance le jeu construit (« Retour au PC » dans le HUD pour revenir)
+local testButton = button(actions, "Tester", COLORS.steel, {
+	Size = UDim2.fromOffset(UITheme.hasIcon("game") and 92 or 72, 30),
+	TextSize = 13,
+	LayoutOrder = 0,
+	Visible = false,
+}, "game")
 local cancelButton = button(actions, "Annuler", COLORS.steel, {
 	Size = UDim2.fromOffset(UITheme.hasIcon("stop") and 96 or 78, 30),
 	TextSize = 13,
@@ -405,6 +419,7 @@ local function refreshControls()
 		b.Active = not active
 		b:SetAttribute("Disabled", active) -- face estompée, pas d'enfoncement, son d'échec au clic
 	end
+	testButton.Visible = hasBuilt and not active
 	cancelButton.Visible = currentRequestId ~= nil and (active or canResume(currentState))
 	cancelButton.Text = canResume(currentState) and "Reprendre" or "Annuler"
 	cancelButton.BackgroundColor3 = canResume(currentState) and COLORS.warn or COLORS.steel
@@ -712,7 +727,11 @@ local function showHistory(chats)
 		)
 		b.Activated:Connect(function()
 			requestRemote:FireServer("LoadChat", { conversationId = chat.id })
-			historyFrame.Visible = false
+			if historyFrame.Parent ~= panel and WindowManager.main then
+				WindowManager.main:open("assistant") -- conversation affichée dans l'Assistant IA
+			else
+				historyFrame.Visible = false
+			end
 		end)
 	end
 	historyFrame.Visible = true
@@ -752,30 +771,27 @@ task.spawn(function()
 	hubFolder.DescendantAdded:Connect(watchPrompt)
 end)
 
+-- réseau du PC (RemoteEvent créé par PCNet côté serveur)
+local function sendPC(action, payload)
+	local remote = ReplicatedStorage:FindFirstChild("AI_CORE_PC")
+	if remote then
+		remote:FireServer(action, payload)
+	end
+end
+
+-- l'invite du bureau assoit le joueur au PC : le bureau DevOS s'ouvre (AI_CORE_DevOS)
 ProximityPromptService.PromptTriggered:Connect(function(prompt)
 	if isMyStudioPrompt(prompt) then
-		panel.Visible = true
+		local seat = prompt.Parent and prompt.Parent:FindFirstChild("PCSeat")
+		if seat then
+			sendPC("Sit", { seat = seat })
+		end
 	end
 end)
 
-local function refreshToggle()
-	local base = player:GetAttribute("AIC_Base")
-	toggle.Text = base and ("Mon studio · base " .. base) or "AI Studio"
-	toggle.Size = UDim2.fromOffset(math.max(110, UITheme.textWidth(toggle.Text, 15, UITheme.Font) + 32), 36)
-end
-player:GetAttributeChangedSignal("AIC_Base"):Connect(refreshToggle)
-refreshToggle()
-
 -- ------------------------------------------------------------------ interactions
 
-toggle.Activated:Connect(function()
-	panel.Visible = not panel.Visible
-end)
-
--- sons d'ouverture / fermeture (panneau, historique, catalogue)
-panel:GetPropertyChangedSignal("Visible"):Connect(function()
-	UITheme.play(panel.Visible and "Open" or "Close")
-end)
+-- sons d'ouverture / fermeture (historique, catalogue) ; le panneau suit sa fenêtre DevOS
 for _, frame in ipairs({ historyFrame, catalogFrame }) do
 	frame:GetPropertyChangedSignal("Visible"):Connect(function()
 		if panel.Visible then
@@ -801,6 +817,15 @@ input:GetPropertyChangedSignal("Text"):Connect(function()
 	counter.Text = ("%d / %d"):format(#input.Text, Config.MaxPromptLength)
 end)
 
+-- l'historique et le catalogue recouvrent le transcript : on les masque pour écrire, sauf
+-- quand ils sont affichés dans leur propre fenêtre « Mes projets »
+local function hideOverlays()
+	if historyFrame.Parent == panel then
+		historyFrame.Visible = false
+		catalogFrame.Visible = false
+	end
+end
+
 -- anti-clics répétés côté client (le serveur limite aussi)
 local function throttled()
 	local now = os.clock()
@@ -824,8 +849,7 @@ function sendMessage(text)
 		showMessage("Écris d'abord un message.", COLORS.warn)
 		return
 	end
-	historyFrame.Visible = false
-	catalogFrame.Visible = false
+	hideOverlays()
 	showMessage("Message envoyé...", COLORS.accent)
 	requestRemote:FireServer("Chat", { message = text, mode = mode, conversationId = currentChat })
 end
@@ -844,14 +868,20 @@ goButton.Activated:Connect(function()
 	sendMessage("go")
 end)
 
+testButton.Activated:Connect(function()
+	if throttled() then
+		return
+	end
+	sendPC("Test")
+end)
+
 newButton.Activated:Connect(function()
 	if isActive(currentState) then
 		return
 	end
 	currentChat, currentRequestId, currentState = nil, nil, nil
 	hasBuilt = false
-	historyFrame.Visible = false
-	catalogFrame.Visible = false
+	hideOverlays()
 	renderChips()
 	showGreeting()
 	clearList()
@@ -859,7 +889,123 @@ newButton.Activated:Connect(function()
 	refreshControls()
 end)
 
+-- ------------------------------------------------------------------ apps du bureau DevOS
+
+-- Assistant IA : le panneau entier, reparenté dans la fenêtre (et rendu au ScreenGui avant
+-- qu'elle soit détruite, sinon fermer la fenêtre détruirait le panneau)
+local panelStroke = panel:FindFirstChildOfClass("UIStroke")
+AppRegistry.register({
+	id = "assistant",
+	title = "Assistant IA",
+	icon = "studio",
+	order = 1,
+	size = UDim2.fromScale(0.46, 0.94),
+	mount = function(container)
+		sizeLimit.Parent = nil
+		panelStroke.Enabled = false
+		panel.BackgroundTransparency = 1
+		panel.Parent = container
+		panel.Visible = true
+		container:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitPanel)
+		fitPanel()
+	end,
+	unmount = function()
+		panel.Visible = false
+		panel.Parent = gui
+		sizeLimit.Parent = panel
+		panelStroke.Enabled = true
+		panel.BackgroundTransparency = 0
+		panel.AnchorPoint = Vector2.new(1, 0)
+		panel.Size = UDim2.new(0.42, 0, 1, -112)
+		fitPanel()
+	end,
+})
+
+-- Mes projets : historique des conversations et catalogue, sous deux onglets
+local projectsTab = "history"
+local projectsTabs = nil -- { history = bouton, catalog = bouton } quand la fenêtre est ouverte
+local overlayPlacement = {}
+
+local function selectProjectsTab(tab)
+	projectsTab = tab
+	if projectsTabs then
+		for name, b in pairs(projectsTabs) do
+			b.BackgroundColor3 = name == tab and COLORS.accent or COLORS.steel
+		end
+	end
+	if tab == "history" then
+		catalogFrame.Visible = false
+		requestRemote:FireServer("ListChats", {})
+	else
+		historyFrame.Visible = false
+		requestRemote:FireServer("Catalog", {})
+	end
+end
+
+AppRegistry.register({
+	id = "projets",
+	title = "Mes projets",
+	icon = "history",
+	order = 2,
+	size = UDim2.fromScale(0.42, 0.8),
+	mount = function(container)
+		projectsTabs = {
+			history = button(container, "Historique", COLORS.steel, {
+				Position = UDim2.fromOffset(12, 10),
+				Size = UDim2.fromOffset(110, 30),
+				TextSize = 13,
+			}),
+			catalog = button(container, "Catalogue", COLORS.steel, {
+				Position = UDim2.fromOffset(128, 10),
+				Size = UDim2.fromOffset(110, 30),
+				TextSize = 13,
+			}),
+		}
+		for name, b in pairs(projectsTabs) do
+			b.Activated:Connect(function()
+				selectProjectsTab(name)
+			end)
+		end
+		for _, frame in ipairs({ historyFrame, catalogFrame }) do
+			overlayPlacement[frame] = { frame.Position, frame.Size }
+			frame.Visible = false
+			frame.Parent = container
+			frame.Position = UDim2.fromOffset(12, 50)
+			frame.Size = UDim2.new(1, -24, 1, -62)
+		end
+		selectProjectsTab(projectsTab)
+	end,
+	unmount = function()
+		projectsTabs = nil
+		for frame, placement in pairs(overlayPlacement) do
+			frame.Visible = false
+			frame.Parent = panel
+			frame.Position, frame.Size = placement[1], placement[2]
+		end
+		table.clear(overlayPlacement)
+	end,
+})
+
+-- ouvre « Mes projets » sur un onglet ; false si le bureau DevOS n'est pas chargé
+local function openProjects(tab)
+	local wm = WindowManager.main
+	if not wm then
+		return false
+	end
+	if wm:isOpen("projets") then
+		wm:open("projets")
+		selectProjectsTab(tab)
+	else
+		projectsTab = tab -- le montage de la fenêtre charge cet onglet
+		wm:open("projets")
+	end
+	return true
+end
+
 historyButton.Activated:Connect(function()
+	if openProjects("history") then
+		return
+	end
 	if historyFrame.Visible then
 		historyFrame.Visible = false
 		return
@@ -872,6 +1018,9 @@ historyButton.Activated:Connect(function()
 end)
 
 catalogButton.Activated:Connect(function()
+	if openProjects("catalog") then
+		return
+	end
 	if catalogFrame.Visible then
 		catalogFrame.Visible = false
 		return
@@ -914,6 +1063,7 @@ updateRemote.OnClientEvent:Connect(function(message)
 			if not hasBuilt then
 				hasBuilt = true
 				renderChips()
+				refreshControls()
 			end
 			return
 		end

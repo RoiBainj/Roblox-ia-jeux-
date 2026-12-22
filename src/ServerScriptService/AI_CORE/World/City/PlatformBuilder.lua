@@ -137,6 +137,15 @@ local function park(parent, index, count)
 	end
 	bench(m, cf * CFrame.new(-9, 0, -10) * CFrame.Angles(0, math.rad(180), 0))
 	bench(m, cf * CFrame.new(9, 0, 10))
+	-- poubelle à côté de chaque banc (seulement si le modèle Blender est disponible)
+	Decor.place(
+		m,
+		"Bin",
+		cf * CFrame.new(-5, 0, -10) * CFrame.Angles(0, math.rad(180), 0),
+		1,
+		Layout.studioColor(index)
+	)
+	Decor.place(m, "Bin", cf * CFrame.new(5, 0, 10), 1, Layout.studioColor(index))
 	return m
 end
 

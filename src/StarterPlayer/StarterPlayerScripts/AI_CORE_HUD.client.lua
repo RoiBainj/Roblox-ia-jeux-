@@ -146,6 +146,37 @@ leaveButton.Activated:Connect(function()
 	requestRemote:FireServer("LeaveGame", {})
 end)
 
+-- « Retour au PC » : pendant un test lancé depuis le PC (attribut AIC_ReturnToPC posé par le
+-- serveur). Dans le ScreenGui des messages, toujours actif : le bouton reste là même si le jeu
+-- n'a pas d'objectif affiché, ou après « Quitter ».
+local returnButton = UITheme.depthButton(toastGui, "Retour au PC", COLORS.accent, {
+	Name = "ReturnToPC",
+	AnchorPoint = Vector2.new(0, 1),
+	Position = UDim2.new(0, 244, 1, -56),
+	Size = UDim2.fromOffset(140, 36),
+	TextSize = 14,
+	Visible = false,
+}, { icon = "studio" })
+if UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled then
+	returnButton.AnchorPoint = Vector2.new(0, 0)
+	returnButton.Position = UDim2.new(0, 12, 0.3, 104)
+	returnButton.Size = UDim2.fromOffset(140, 44)
+end
+local function refreshReturn()
+	returnButton.Visible = player:GetAttribute("AIC_ReturnToPC") == true
+end
+player:GetAttributeChangedSignal("AIC_ReturnToPC"):Connect(refreshReturn)
+refreshReturn()
+local lastReturn = 0
+returnButton.Activated:Connect(function()
+	local remote = ReplicatedStorage:FindFirstChild("AI_CORE_PC")
+	if not remote or os.clock() - lastReturn < 1.5 then
+		return
+	end
+	lastReturn = os.clock()
+	remote:FireServer("Return")
+end)
+
 -- ------------------------------------------------------------------ objets ramassés (local)
 
 local function takenSet()

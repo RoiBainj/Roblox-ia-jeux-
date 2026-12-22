@@ -6,7 +6,7 @@
 	chaque script (Assistant IA, Mes projets, BloxHub...) s'inscrit ici et le bureau
 	(AI_CORE_DevOS) les affiche dans la barre des tâches et le menu Démarrer.
 
-		AppRegistry.register({ id, title, icon, order, mount, unmount? })
+		AppRegistry.register({ id, title, icon, order, mount, unmount?, size? })
 			mount(container: Frame)    remplit la fenêtre à son ouverture
 			unmount(container: Frame)  facultatif : appelé avant la destruction de la fenêtre
 			                           (pour récupérer un panneau reparenté dedans)

@@ -511,6 +511,10 @@ local function openDesktop()
 	fade.BackgroundTransparency = 0
 	hideOtherGuis(true)
 	gui.Enabled = true
+	-- premier démarrage (ou tout fermé) : l'Assistant IA s'ouvre ; sinon on retrouve ses fenêtres
+	if #wm:snapshot() == 0 and AppRegistry.get("assistant") then
+		wm:open("assistant")
+	end
 	UITheme.play("Open")
 	local fadeIn = TweenService:Create(fade, TweenInfo.new(0.3), { BackgroundTransparency = 1 })
 	fadeIn.Completed:Connect(function()

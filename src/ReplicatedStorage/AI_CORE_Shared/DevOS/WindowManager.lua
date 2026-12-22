@@ -14,6 +14,7 @@
 		wm:restore(list)           rouvre ces apps dans cet ordre (la dernière devant)
 		wm.changed : BindableEvent (barre des tâches)
 
+	Taille : app.size (UDim2) si l'app en donne une, sinon 62 % × 76 % du bureau.
 	Chaque fenêtre : Frame portant l'attribut AIC_AppId, barre de titre (glisser, ─ □ ✕) et
 	un Frame « Content » donné à app.mount.
 	WindowManager.main : le gestionnaire du bureau du joueur (défini par AI_CORE_DevOS).
@@ -90,7 +91,7 @@ function WindowManager:_build(app)
 	local k = self._cascade % 5
 	self._cascade += 1
 	frame.Position = UDim2.new(0.5, (k - 2) * 26, 0.47, (k - 2) * 22)
-	frame.Size = UDim2.fromScale(0.62, 0.76)
+	frame.Size = app.size or UDim2.fromScale(0.62, 0.76)
 	frame.ClipsDescendants = true
 	UITheme.stylePanel(frame, 8)
 	local limit = Instance.new("UISizeConstraint")

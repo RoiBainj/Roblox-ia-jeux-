@@ -7,3 +7,9 @@
 - **Republié le 2026-12-22 : version 6** de la place `100553233811972` (expérience `10792684789`, toujours privée), envoyée en « Published » par `tools/roblox/publish_place.py` (clé Open Cloud de l'utilisateur, limitée à cette expérience), depuis `rojo build` → `RobloxAIStudio_pub.rbxl` avec les 28 icônes et les 18 sons.
 - Vérifié avant : dans une place locale (non rattachée à l'expérience), les icônes sont placées mais leurs images ne se chargent pas (« Authentication required to access Asset ») : c'est attendu pour des contenus « Restreints ». **Non vérifié dans la place publiée** : la session de Studio demande une reconnexion au compte Roblox.
 - 2026-12-22 : `RobloxAIStudio_test23.rbxl` publié en ligne (`Published`) dans la place 100553233811972 : **version 7**. Expérience toujours privée (propriétaire seul). Affichage des décors Blender en jeu : à vérifier.
+
+## 0.5.9 — 2026-12-22 — décors Blender, lot 3
+- `tools/blender/decor_props3.py` : comptoir arrondi des départements (marbre, plateau en verre sombre, 2 liserés néon), quai de transport de l'atrium (plateforme Ø 7, 6 nervures, 3 anneaux néon + point central), poubelle de parc (cylindre arrondi, fente, bandeau néon). 7 pièces (320 à 1 628 triangles). Aperçus : `captures/blender/decor3_*.png`.
+- Envoyées par Open Cloud (27 pièces au total, toutes Approved) et autorisées pour l'univers 10792684789.
+- `DecorMeshes` : décors `Counter`, `HubPad`, `Bin`. `MarketBuilder` : comptoir Blender dans les 6 départements (le modèle garde le nom `Counter`) ; 12 quais de l'atrium en Blender, le cylindre `HubPad_i` reste (collision, invite, attribut) mais invisible. `PlatformBuilder` : une poubelle à côté de chaque banc des parcs. `StudioBuilder` non modifié (fichier en cours de travail dans une autre session).
+- Vérifié : stylua, selene (0/0), luau-lsp (0 erreur), `rojo build`. **Non publié, non vérifié en jeu.**

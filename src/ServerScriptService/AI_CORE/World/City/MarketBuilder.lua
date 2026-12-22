@@ -21,6 +21,7 @@ local Shared = game:GetService("ReplicatedStorage"):WaitForChild("AI_CORE_Shared
 local Catalog = require(Shared:WaitForChild("CityCatalog"))
 local Kit = require(script.Parent.CityKit)
 local Layout = require(script.Parent.CityLayout)
+local Decor = require(script.Parent.DecorMeshes)
 
 local P = Kit.Palette
 local MarketBuilder = {}
@@ -79,6 +80,10 @@ local function vendor(parent, cf, name, role, color)
 end
 
 local function counter(parent, cf, color)
+	-- version Blender (comptoir arrondi), sinon les blocs ci-dessous
+	if Decor.place(parent, "Counter", cf, 1, color) then
+		return
+	end
 	Kit.part(
 		parent,
 		"Counter",
@@ -993,6 +998,12 @@ function MarketBuilder.build(folder, count)
 			Enum.Material.Neon
 		)
 		glow.CanCollide = false
+		-- version Blender : le cylindre « HubPad » reste (collision, invite, attribut) mais devient invisible
+		if Decor.place(transit, "HubPad", CFrame.new(pos - Vector3.new(0, 0.2, 0)), 1, Layout.studioColor(i)) then
+			pad.Transparency = 1
+			pad.CastShadow = false
+			glow:Destroy()
+		end
 		local post = Kit.part(
 			transit,
 			"HubPadSign",

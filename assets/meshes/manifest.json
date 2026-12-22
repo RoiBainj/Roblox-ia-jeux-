@@ -278,5 +278,103 @@
       -0.028
     ],
     "tris": 112
+  },
+  "counter_body": {
+    "group": "counter",
+    "size": [
+      9.133,
+      3.2,
+      3.5
+    ],
+    "center": [
+      0.0,
+      1.6,
+      0.45
+    ],
+    "tris": 856
+  },
+  "counter_top": {
+    "group": "counter",
+    "size": [
+      9.788,
+      0.28,
+      4.067
+    ],
+    "center": [
+      0.0,
+      3.34,
+      0.483
+    ],
+    "tris": 756
+  },
+  "counter_glow": {
+    "group": "counter",
+    "size": [
+      8.983,
+      2.74,
+      1.656
+    ],
+    "center": [
+      0.0,
+      1.77,
+      -0.542
+    ],
+    "tris": 456
+  },
+  "hubpad_base": {
+    "group": "hubpad",
+    "size": [
+      7.0,
+      0.46,
+      7.0
+    ],
+    "center": [
+      0.0,
+      0.23,
+      -0.0
+    ],
+    "tris": 1174
+  },
+  "hubpad_glow": {
+    "group": "hubpad",
+    "size": [
+      7.0,
+      0.28,
+      7.0
+    ],
+    "center": [
+      0.0,
+      0.34,
+      -0.0
+    ],
+    "tris": 1628
+  },
+  "bin_body": {
+    "group": "bin",
+    "size": [
+      1.76,
+      3.15,
+      1.8
+    ],
+    "center": [
+      0.0,
+      1.575,
+      -0.02
+    ],
+    "tris": 890
+  },
+  "bin_glow": {
+    "group": "bin",
+    "size": [
+      1.8,
+      0.12,
+      1.8
+    ],
+    "center": [
+      0.0,
+      1.96,
+      -0.0
+    ],
+    "tris": 320
   }
 }
