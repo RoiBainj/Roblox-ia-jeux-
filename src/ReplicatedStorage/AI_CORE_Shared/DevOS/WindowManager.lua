@@ -276,7 +276,8 @@ function WindowManager:open(appId)
 	self:_clamp(w.frame) -- avant le rebond : la taille mesurée doit être la taille finale
 	self:_front(appId)
 	if appearing then
-		UITheme.pop(w.frame, 0.92)
+		UITheme.pop(w.frame, 0.82)
+		UITheme.cascade(w.content)
 	end
 	self.changed:Fire()
 	return w.frame

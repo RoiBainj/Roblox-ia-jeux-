@@ -22,6 +22,7 @@ function RunAll.run()
 		"StudioTests",
 		"PCTests",
 		"DevOSTests",
+		"BackdropTests",
 		"EconomyTests",
 		"ShopTests",
 		"StandTests",

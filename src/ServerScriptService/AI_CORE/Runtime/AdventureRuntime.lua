@@ -288,7 +288,7 @@ function AdventureRuntime.Start(container)
 				return
 			end
 			player:SetAttribute(Attr.Lives, s.lives)
-			toast(player, ("Aïe ! Il te reste %d vie(s)."):format(s.lives))
+			toast(player, ("Aïe ! Il te reste %d vie%s."):format(s.lives, s.lives > 1 and "s" or ""))
 		end
 	end
 
@@ -544,7 +544,7 @@ function AdventureRuntime.Start(container)
 	-- ce qui manque pour gagner, ou nil
 	local function missing(player, s)
 		if s.collected < required then
-			return ("Il te manque %d objet(s) avant l'arrivée."):format(required - s.collected)
+			return ("Objets encore à ramasser avant l'arrivée : %d."):format(required - s.collected)
 		end
 		return mode and mode.missing(player) or nil
 	end
@@ -681,7 +681,7 @@ function AdventureRuntime.Start(container)
 
 	local goalsText = {}
 	if required > 0 then
-		table.insert(goalsText, ("récupère %d objet(s)"):format(required))
+		table.insert(goalsText, ("récupère %d objet%s"):format(required, required > 1 and "s" or ""))
 	end
 	table.move(mode.objectives, 1, #mode.objectives, #goalsText + 1, goalsText)
 	if #goals > 0 or #goalsText == 0 then

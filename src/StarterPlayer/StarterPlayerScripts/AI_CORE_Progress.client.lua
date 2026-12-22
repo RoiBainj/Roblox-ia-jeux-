@@ -14,6 +14,7 @@ local Shared = ReplicatedStorage:WaitForChild("AI_CORE_Shared")
 local Constants = require(Shared:WaitForChild("Constants"))
 local Rules = require(Shared:WaitForChild("ProgressRules"))
 local UITheme = require(Shared:WaitForChild("UITheme"))
+local Backdrop = require(Shared:WaitForChild("Backdrop"))
 local AppRegistry = require(Shared:WaitForChild("DevOS"):WaitForChild("AppRegistry"))
 
 local player = Players.LocalPlayer
@@ -571,6 +572,9 @@ remote.OnClientEvent:Connect(function(kind, a, b, c)
 			showNotice(c, b)
 		end
 		UITheme.play(b and "Success" or "Fail")
+		if b and (a == "ClaimDaily" or a == "ClaimQuest") then
+			Backdrop.celebrate()
+		end
 	end
 end)
 send("GetState")

@@ -15,6 +15,7 @@ local Catalog = require(Shared:WaitForChild("CityCatalog"))
 local ThemeScenes = require(Shared:WaitForChild("ThemeScenes"))
 
 local C = UITheme.Colors
+UITheme.Tints.model = UITheme.Tints.tool -- les modèles IA remplacent les anciens outils
 
 local ShopUI = {}
 

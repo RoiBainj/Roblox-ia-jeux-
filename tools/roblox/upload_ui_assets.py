@@ -11,6 +11,7 @@ Variables d'environnement (comme tools/roblox/upload_meshes.py) :
 Usage :
     python tools/roblox/upload_ui_assets.py icons      # les 28 icônes
     python tools/roblox/upload_ui_assets.py logos      # les logos en couleur
+    python tools/roblox/upload_ui_assets.py logos3d fx # logos en relief et images des fonds animés
     python tools/roblox/upload_ui_assets.py sounds     # les sons (attention au quota audio :
                                                        # 10 envois / mois sans vérification d'identité)
     python tools/roblox/upload_ui_assets.py icons sounds
@@ -106,6 +107,18 @@ def jobs(groups):
             if f.endswith(".png"):
                 out.append(("logo", f[:-4], os.path.join(folder, f), "Image", "image/png",
                             "Logo d'interface en couleur."))
+    if "logos3d" in groups:  # remplacent les logos plats du même nom (les anciens identifiants restent notés)
+        folder = os.path.join(ROOT, "assets", "logos", "png3d")
+        for f in sorted(os.listdir(folder)):
+            if f.endswith(".png"):
+                out.append(("logo", "v2_" + f[:-4], os.path.join(folder, f), "Image", "image/png",
+                            "Logo d'interface en relief."))
+    if "fx" in groups:
+        folder = os.path.join(ROOT, "assets", "fx")
+        for f in sorted(os.listdir(folder)):
+            if f.endswith(".png"):
+                out.append(("fx", f[:-4], os.path.join(folder, f), "Image", "image/png",
+                            "Image des fonds animés de l'interface."))
     if "sounds" in groups:
         folder = os.path.join(ROOT, "assets", "sfx")
         for f in sorted(os.listdir(folder)):
@@ -121,9 +134,10 @@ def write_theme(done):
     changed = 0
     for entry, asset_id in done.items():
         kind, name = entry.split(":", 1)
+        name = name.removeprefix("v2_")  # v2_ : remplace la première version
         lua_key = f'["{name}"]' if "-" in name else name
         if kind == "sound":
-            lua_key = SOUND_KEYS[name.removeprefix("v2_")]  # v2_ : remplace la première version
+            lua_key = SOUND_KEYS[name]
         pattern = re.compile(r"(\n\t" + re.escape(lua_key) + r' = )"[^"\n]*"')
         new, n = pattern.subn(lambda m: f'{m.group(1)}"rbxassetid://{asset_id}"', text, count=1)
         if n != 1:
@@ -143,9 +157,9 @@ def main():
         write_theme(done)
         return 0
     groups = set(args) or {"icons"}
-    unknown = groups - {"icons", "logos", "sounds"}
+    unknown = groups - {"icons", "logos", "logos3d", "fx", "sounds"}
     if unknown:
-        sys.exit(f"Groupe inconnu : {', '.join(sorted(unknown))} (icons, logos, sounds)")
+        sys.exit(f"Groupe inconnu : {', '.join(sorted(unknown))} (icons, logos, logos3d, fx, sounds)")
     key, creator, ctype = creds()
     failed = []
     for kind, name, path, asset_type, content_type, description in jobs(groups):

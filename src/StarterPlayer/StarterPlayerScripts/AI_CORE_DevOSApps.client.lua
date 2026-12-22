@@ -23,6 +23,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("AI_CORE_Shared")
 local UITheme = require(Shared:WaitForChild("UITheme"))
+local Backdrop = require(Shared:WaitForChild("Backdrop"))
 local Rules = require(Shared:WaitForChild("BloxHubRules"))
 local ShopUI = require(Shared:WaitForChild("ShopUI"))
 local DevOS = Shared:WaitForChild("DevOS")
@@ -834,6 +835,7 @@ task.spawn(function()
 			if shopUi and (action == "Buy" or action == "BuyAd" or action == "Equip") then
 				if ok then
 					UITheme.burst(shopUi.list.Parent)
+					Backdrop.celebrate()
 				end
 				shopUi.message.TextColor3 = ok and C.ok or C.danger
 				shopUi.message.Text = ok and ShopUI.Done[action] or tostring(message or "Refusé.")

@@ -238,7 +238,13 @@ panel.AutomaticCanvasSize = Enum.AutomaticSize.Y
 panel.CanvasSize = UDim2.new()
 panel.Visible = false
 panel.Parent = gui
-UITheme.popOnShow(panel, 0.94)
+UITheme.popOnShow(panel, 0.86)
+panel:GetPropertyChangedSignal("Visible"):Connect(function()
+	player:SetAttribute("AIC_StudiosOpen", panel.Visible or nil) -- local : fond animé de CityHUD
+	if panel.Visible then
+		UITheme.cascade(panel)
+	end
+end)
 local pad = Instance.new("UIPadding")
 pad.PaddingLeft, pad.PaddingRight, pad.PaddingTop, pad.PaddingBottom =
 	UDim.new(0, 14), UDim.new(0, 14), UDim.new(0, 14), UDim.new(0, 14)

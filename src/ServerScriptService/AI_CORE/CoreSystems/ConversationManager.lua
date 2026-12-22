@@ -289,7 +289,7 @@ local PARAM_LABEL = {
 	["Timer.parSeconds"] = "s d'objectif chrono",
 	["Progression.requiredPercent"] = "% des objets requis",
 	["Enemies.count"] = "ennemis",
-	["Enemies.waves"] = "vague(s)",
+	["Enemies.waves"] = "vagues",
 	["Survival.seconds"] = "s à survivre",
 	["Race.lanes"] = "lignes droites",
 	["Economy.goalPrice"] = "pièces pour le monument",
@@ -758,7 +758,7 @@ function ConversationManager:RecordResult(userId, conversationId, state, result,
 		end
 		table.insert(
 			lines,
-			"Tu es placé au départ du jeu, dans ta base. Les autres joueurs peuvent y jouer avec la dalle « Jouer »."
+			"Clique sur « Jouer » pour l'essayer. Les autres joueurs peuvent y jouer avec la dalle « Jouer »."
 		)
 		-- idées de suite : seulement ce qui n'est pas déjà dans le jeu
 		local built = {}
