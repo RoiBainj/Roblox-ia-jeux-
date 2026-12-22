@@ -14,6 +14,8 @@ local Config = require(game:GetService("ReplicatedStorage"):WaitForChild("AI_COR
 local HubManager = require(script.World.HubManager)
 local PCService = require(script.World.PC.PCService)
 local PCNet = require(script.World.PC.PCNet)
+local PlayerProfile = require(script.Economy.PlayerProfile)
+local BloxHubService = require(script.Economy.BloxHubService)
 
 -- Hub : place centrale + une base (studio + terrain) par joueur. Chaque jeu est construit dans
 -- la base de son créateur.
@@ -35,12 +37,43 @@ end
 local Workspace = game:GetService("Workspace")
 if hub then
 	hub:Start()
+	-- BloxHub : profils joueurs (DevBux, jeux publiés), simulation des visites, vraies visites
+	local Players = game:GetService("Players")
+	local bloxhub = BloxHubService.new({
+		profiles = PlayerProfile.new(),
+		core = core,
+		studios = hub.studios,
+	})
 	hub.onPlay = function(player, ownerUserId)
 		local joined, err = core:JoinGame(player, ownerUserId)
 		if not joined and err then
 			player:SetAttribute("AIC_Toast", tostring(err.message) .. "|" .. tostring(os.clock()))
+		elseif joined and player.UserId ~= ownerUserId then
+			bloxhub:RecordRealVisit(ownerUserId, player)
 		end
 	end
+	local function onJoin(player)
+		task.spawn(function()
+			bloxhub:OnJoin(player)
+		end)
+	end
+	for _, player in ipairs(Players:GetPlayers()) do
+		onJoin(player)
+	end
+	Players.PlayerAdded:Connect(onJoin)
+	Players.PlayerRemoving:Connect(function(player)
+		bloxhub:OnLeave(player)
+	end)
+	game:BindToClose(function()
+		bloxhub:SaveAll()
+	end)
+	task.spawn(function()
+		local interval = math.max(5, tonumber(Config.EconomyTickSeconds) or 60)
+		while true do
+			task.wait(interval)
+			bloxhub:TickAll(interval / 60)
+		end
+	end)
 	-- PC DevOS : s'asseoir au poste de son studio, tester son jeu, revenir au PC
 	local pc = PCService.new({ studios = hub.studios, core = core })
 	PCNet.new({ pc = pc }):Init()

@@ -25,6 +25,31 @@ Rules.MAX_CATCHUP_MIN = 480 -- rattrapage hors ligne limité à 8 h
 Rules.REAL_VISIT_DEVBUX = 10 -- une vraie visite (dalle « Jouer ») rapporte davantage
 Rules.NOVELTY_HALF_LIFE_MIN = 120 -- constante de temps de la décroissance de la nouveauté
 Rules.LEVELS = { 0, 200, 800, 2500, 6000, 12000, 25000, 50000 }
+Rules.MAX_GAMES = 20 -- jeux publiés par joueur
+Rules.NAME_MIN, Rules.NAME_MAX, Rules.DESCRIPTION_MAX = 3, 40, 200
+
+-- icônes proposées pour la page BloxHub (assets/uploaded_ui.json) : seules celles-ci sont acceptées
+Rules.ICON_NAMES = { "game", "trophy", "gem", "heart", "flag", "target", "timer", "bolt", "studio", "mechanic" }
+local ICON_IDS = {
+	game = "rbxassetid://113476974235408",
+	trophy = "rbxassetid://93716882054892",
+	gem = "rbxassetid://88303557059326",
+	heart = "rbxassetid://92548845643252",
+	flag = "rbxassetid://107128045012240",
+	target = "rbxassetid://83419754069036",
+	timer = "rbxassetid://140103948124167",
+	bolt = "rbxassetid://124068999686244",
+	studio = "rbxassetid://135952906404168",
+	mechanic = "rbxassetid://123675468414002",
+}
+Rules.ICONS = {}
+for _, name in ipairs(Rules.ICON_NAMES) do
+	table.insert(Rules.ICONS, ICON_IDS[name])
+end
+
+function Rules.isIcon(id)
+	return type(id) == "string" and table.find(Rules.ICONS, id) ~= nil
+end
 
 local function filled(v)
 	return type(v) == "string" and v:match("%S") ~= nil

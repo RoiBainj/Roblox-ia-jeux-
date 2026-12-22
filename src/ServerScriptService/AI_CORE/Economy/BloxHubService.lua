@@ -1,0 +1,388 @@
+--!nonstrict
+--[[
+	BloxHubService — la plateforme BloxHub côté serveur : publier ses jeux, les mettre à jour,
+	choisir celui qui est sur le terrain, simuler les visites et gagner des DevBux.
+
+	BloxHubService.new({ profiles, core, studios, filter?, clock?, rng?, spawn? })
+		profiles : PlayerProfile ; core : GetLastDraft / GetPlotProjectId / BuildProjectOnPlot ;
+		studios : RoleOf ; filter(text, userId) -> texte filtré | nil (TextService par défaut)
+
+		:OnJoin(player)                 charge le profil, rattrapage hors ligne (480 min au plus)
+		:OnLeave(player)                lastSeen = maintenant, sauvegarde, oubli du profil
+		:SaveAll()                      sauvegarde de tous les profils (fermeture du serveur)
+		:Publish(player, page)          -> (true, gameId) | (false, raison)   le brouillon devient un jeu
+		:Update(player, gameId)         -> (true) | (false, raison)  le jeu prend le brouillon, garde ses stats
+		:SetOnPlot(player, gameId)      -> (true) | (false, raison)  directeur : reconstruit ce jeu sur le terrain
+		:RecordRealVisit(ownerUserId, visitor)   vraie visite (dalle « Jouer »), 1 par visiteur / 10 min
+		:TickAll(minutes)               visites simulées de chaque jeu des joueurs connectés
+		:Snapshot(userId)               -> { devbux, level, totalVisits, games = {...} } (pour le client)
+		:Spend(userId, amount)          -> boolean (refus si solde insuffisant ; jamais négatif)
+		:NoveltyOf(userId, gameId)      -> number (facteur de nouveauté actuel)
+
+	Toutes les décisions sont prises ici, à partir des formules de BloxHubRules. Données rangées par
+	joueur (PlayerProfile), jamais par studio.
+]]
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TextService = game:GetService("TextService")
+
+local Rules = require(ReplicatedStorage:WaitForChild("AI_CORE_Shared"):WaitForChild("BloxHubRules"))
+
+local REAL_VISIT_COOLDOWN = 600 -- une vraie visite par visiteur et par jeu toutes les 10 min
+local UPDATE_RECHARGE = 0.5 -- « Mettre à jour » recharge la nouveauté de 0,5 (au plus son maximum)
+
+local BloxHubService = {}
+BloxHubService.__index = BloxHubService
+
+local function defaultFilter(text, userId)
+	local ok, result = pcall(function()
+		return TextService:FilterStringAsync(text, userId):GetNonChatStringForBroadcastAsync()
+	end)
+	return ok and result or nil
+end
+
+function BloxHubService.new(deps)
+	assert(type(deps) == "table" and deps.profiles and deps.core, "BloxHubService.new : profiles et core requis")
+	return setmetatable({
+		_profiles = deps.profiles,
+		_core = deps.core,
+		_studios = deps.studios,
+		_filter = deps.filter or defaultFilter,
+		_clock = deps.clock or os.time,
+		_rng = deps.rng or Random.new(),
+		_spawn = deps.spawn or task.spawn,
+		_loaded = {}, -- userId -> profile
+		_players = {}, -- userId -> player
+		_lastVisit = {}, -- "owner:visitor" -> moment de la dernière vraie visite comptée
+		_counter = 0,
+	}, BloxHubService)
+end
+
+-- ------------------------------------------------------------------ outils
+
+function BloxHubService:_profile(userId)
+	return self._loaded[userId]
+end
+
+local function findGame(profile, gameId)
+	for _, g in ipairs(profile and profile.games or {}) do
+		if g.id == gameId then
+			return g
+		end
+	end
+	return nil
+end
+
+function BloxHubService:_refreshAttributes(userId)
+	local player, profile = self._players[userId], self._loaded[userId]
+	if player and profile then
+		player:SetAttribute("AIC_DevBux", profile.devbux)
+		player:SetAttribute("AIC_StudioLevel", Rules.levelFor(profile.totalVisits))
+	end
+end
+
+function BloxHubService:_saveLater(userId)
+	local profile = self._loaded[userId]
+	if profile then
+		profile.dirty = true
+		self._spawn(function()
+			self._profiles:Save(userId, profile)
+		end)
+	end
+end
+
+-- applique `minutes` de simulation à tous les jeux d'un profil ; retourne les DevBux gagnés
+function BloxHubService:_simulate(profile, minutes, now)
+	local earned = 0
+	for _, g in ipairs(profile.games) do
+		local r = Rules.tick(g, minutes, now, self._rng)
+		g.stats.visits += r.visits
+		g.stats.likes += r.likes
+		g.stats.devbux += r.devbux
+		profile.totalVisits += r.visits
+		earned += r.devbux
+	end
+	profile.devbux += earned
+	return earned
+end
+
+-- texte de page : type et longueur vérifiés, puis filtrage (nil si le filtre échoue)
+function BloxHubService:_cleanText(text, userId, minLen, maxLen, field)
+	if text == nil or text == "" then
+		if minLen > 0 then
+			return nil, ("Le %s est obligatoire."):format(field)
+		end
+		return ""
+	end
+	if type(text) ~= "string" then
+		return nil, ("Le %s est invalide."):format(field)
+	end
+	text = text:match("^%s*(.-)%s*$")
+	local len = utf8.len(text)
+	if not len then
+		return nil, ("Le %s est invalide."):format(field)
+	end
+	if len < minLen or len > maxLen then
+		return nil, ("Le %s doit faire de %d à %d caractères."):format(field, minLen, maxLen)
+	end
+	if len == 0 then
+		return ""
+	end
+	local filtered = self._filter(text, userId)
+	if type(filtered) ~= "string" then
+		return nil, "Le filtre de texte ne répond pas : réessaie dans un instant."
+	end
+	return filtered
+end
+
+-- ------------------------------------------------------------------ arrivée / départ
+
+function BloxHubService:OnJoin(player)
+	local userId = player.UserId
+	local profile = self._profiles:Load(userId)
+	local now = self._clock()
+	local away = math.min((now - (tonumber(profile.lastSeen) or now)) / 60, Rules.MAX_CATCHUP_MIN)
+	if away >= 1 and #profile.games > 0 then
+		self:_simulate(profile, away, now)
+		profile.dirty = true
+	end
+	profile.lastSeen = now
+	self._loaded[userId] = profile
+	self._players[userId] = player
+	self:_refreshAttributes(userId)
+	return profile
+end
+
+function BloxHubService:OnLeave(player)
+	local userId = player.UserId
+	local profile = self._loaded[userId]
+	if profile then
+		profile.lastSeen = self._clock()
+		self._profiles:Save(userId, profile)
+	end
+	self._loaded[userId] = nil
+	self._players[userId] = nil
+	for k in pairs(self._lastVisit) do
+		if k:match("^%d+:(%d+)$") == tostring(userId) then
+			self._lastVisit[k] = nil
+		end
+	end
+end
+
+function BloxHubService:SaveAll()
+	local now = self._clock()
+	for userId, profile in pairs(self._loaded) do
+		profile.lastSeen = now
+		self._profiles:Save(userId, profile)
+	end
+end
+
+-- ------------------------------------------------------------------ publier / mettre à jour
+
+function BloxHubService:Publish(player, page)
+	local userId = player.UserId
+	local profile = self:_profile(userId)
+	if not profile then
+		return false, "Profil pas encore chargé : réessaie dans un instant."
+	end
+	if type(page) ~= "table" then
+		return false, "Page invalide."
+	end
+	local draft = self._core:GetLastDraft(userId)
+	if not draft then
+		return false, "Génère d'abord un jeu dans l'Assistant IA."
+	end
+	if #profile.games >= Rules.MAX_GAMES then
+		return false, ("Tu as déjà %d jeux publiés : mets-en un à jour."):format(Rules.MAX_GAMES)
+	end
+	if not Rules.isIcon(page.icon) then
+		return false, "Choisis une icône dans la liste."
+	end
+	local name, whyName = self:_cleanText(page.name, userId, Rules.NAME_MIN, Rules.NAME_MAX, "nom")
+	if not name then
+		return false, whyName
+	end
+	local description, whyDesc = self:_cleanText(page.description, userId, 0, Rules.DESCRIPTION_MAX, "description")
+	if not description then
+		return false, whyDesc
+	end
+	local now = self._clock()
+	self._counter += 1
+	local game = {
+		id = ("g%x%x"):format(now, self._counter),
+		projectId = draft.projectId,
+		title = draft.title,
+		page = { name = name, icon = page.icon, description = description },
+		qualityScore = draft.qualityScore,
+		builtCount = draft.builtCount,
+		theme = draft.theme,
+		publishedAt = now,
+		boost = 0,
+		stats = { visits = 0, likes = 0, devbux = 0, realVisits = 0 },
+		carry = {},
+	}
+	table.insert(profile.games, game)
+	if self._core:GetPlotProjectId(userId) == draft.projectId then
+		profile.onPlotGameId = game.id
+	end
+	self:_saveLater(userId)
+	return true, game.id
+end
+
+function BloxHubService:Update(player, gameId)
+	local userId = player.UserId
+	local profile = self:_profile(userId)
+	local game = findGame(profile, gameId)
+	if not game then
+		return false, "Jeu introuvable."
+	end
+	local draft = self._core:GetLastDraft(userId)
+	if not draft then
+		return false, "Génère d'abord la nouvelle version dans l'Assistant IA."
+	end
+	game.projectId = draft.projectId
+	game.title = draft.title
+	game.qualityScore = draft.qualityScore
+	game.builtCount = draft.builtCount
+	game.theme = draft.theme
+	-- la nouveauté se recharge un peu : on rajeunit la date de publication pour que la
+	-- décroissance remonte de UPDATE_RECHARGE (sans dépasser le maximum, 2)
+	local now = self._clock()
+	local tau = Rules.NOVELTY_HALF_LIFE_MIN
+	local age = math.max(0, (now - game.publishedAt) / 60)
+	local decay = math.min(2, 2 * math.exp(-age / tau) + UPDATE_RECHARGE)
+	game.publishedAt = now - (-tau * math.log(decay / 2)) * 60
+	if self._core:GetPlotProjectId(userId) == draft.projectId then
+		profile.onPlotGameId = game.id
+	end
+	self:_saveLater(userId)
+	return true
+end
+
+function BloxHubService:SetOnPlot(player, gameId)
+	local userId = player.UserId
+	local _, role = self._studios:RoleOf(userId)
+	if role ~= "owner" then
+		return false, "Seul le directeur du studio choisit le jeu du terrain."
+	end
+	local profile = self:_profile(userId)
+	local game = findGame(profile, gameId)
+	if not game then
+		return false, "Jeu introuvable."
+	end
+	local ok, err = self._core:BuildProjectOnPlot(userId, game.projectId)
+	if not ok then
+		return false, type(err) == "table" and tostring(err.message) or tostring(err or "Reconstruction impossible.")
+	end
+	profile.onPlotGameId = game.id
+	self:_saveLater(userId)
+	return true
+end
+
+-- ------------------------------------------------------------------ gains
+
+function BloxHubService:RecordRealVisit(ownerUserId, visitor)
+	if type(visitor) ~= "table" and typeof(visitor) ~= "Instance" then
+		return false
+	end
+	if visitor.UserId == ownerUserId then
+		return false -- jouer à son propre jeu ne rapporte rien
+	end
+	local profile = self:_profile(ownerUserId)
+	if not profile then
+		return false -- propriétaire hors ligne : son jeu n'est plus sur le terrain
+	end
+	-- le jeu publié dont le projet est actuellement sur le terrain
+	local plotProject = self._core:GetPlotProjectId(ownerUserId)
+	local game
+	for _, g in ipairs(profile.games) do
+		if g.projectId == plotProject and (not game or g.publishedAt > game.publishedAt) then
+			game = g
+		end
+	end
+	if not game then
+		return false -- brouillon pas encore publié
+	end
+	local key = ("%d:%d"):format(ownerUserId, visitor.UserId)
+	local now = self._clock()
+	if self._lastVisit[key] and now - self._lastVisit[key] < REAL_VISIT_COOLDOWN then
+		return false
+	end
+	self._lastVisit[key] = now
+	game.stats.realVisits += 1
+	game.stats.visits += 1
+	game.stats.devbux += Rules.REAL_VISIT_DEVBUX
+	profile.totalVisits += 1
+	profile.devbux += Rules.REAL_VISIT_DEVBUX
+	profile.onPlotGameId = game.id
+	profile.dirty = true
+	self:_refreshAttributes(ownerUserId)
+	return true
+end
+
+function BloxHubService:TickAll(minutes)
+	local now = self._clock()
+	for userId, profile in pairs(self._loaded) do
+		if #profile.games > 0 then
+			self:_simulate(profile, minutes, now)
+			profile.dirty = true
+			self:_refreshAttributes(userId)
+		end
+	end
+end
+
+function BloxHubService:Spend(userId, amount)
+	local profile = self:_profile(userId)
+	if not profile or type(amount) ~= "number" or amount < 0 or amount % 1 ~= 0 then
+		return false
+	end
+	-- vérification et retrait sans rendre la main (aucun yield) : deux achats ne peuvent pas
+	-- passer tous les deux avec un solde juste suffisant
+	if profile.devbux < amount then
+		return false
+	end
+	profile.devbux -= amount
+	profile.dirty = true
+	self:_refreshAttributes(userId)
+	return true
+end
+
+-- ------------------------------------------------------------------ lecture
+
+function BloxHubService:NoveltyOf(userId, gameId)
+	local game = findGame(self:_profile(userId), gameId)
+	if not game then
+		return nil
+	end
+	return Rules.noveltyFactor((self._clock() - game.publishedAt) / 60, game.boost)
+end
+
+function BloxHubService:Snapshot(userId)
+	local profile = self:_profile(userId)
+	if not profile then
+		return nil
+	end
+	local now = self._clock()
+	local games = {}
+	for _, g in ipairs(profile.games) do
+		table.insert(games, {
+			id = g.id,
+			title = g.title,
+			theme = g.theme,
+			page = table.clone(g.page),
+			stats = table.clone(g.stats),
+			onlineNow = Rules.onlineNow(g, now),
+			ad = g.ad and table.clone(g.ad) or nil,
+			onPlot = g.id == profile.onPlotGameId,
+		})
+	end
+	return {
+		devbux = profile.devbux,
+		level = Rules.levelFor(profile.totalVisits),
+		totalVisits = profile.totalVisits,
+		games = games,
+		saved = not profile.dirty,
+	}
+end
+
+return BloxHubService

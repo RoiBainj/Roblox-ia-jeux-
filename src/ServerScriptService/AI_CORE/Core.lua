@@ -101,6 +101,11 @@ function Core.new(dependencies, config)
 	self._config = merge(DefaultConfig, config)
 	self._initialized = false
 	self._listeners = {}
+	-- BloxHub : dernier brouillon terminé et projet actuellement sur le terrain, par joueur
+	self._lastDraft = {} -- userId -> { projectId, title, qualityScore, builtCount, theme }
+	self._plotProject = {} -- userId -> projectId construit sur le terrain
+	self._structureCache = {} -- userId -> { [projectId] = structure } (reconstruction sans DataStore)
+	self._plotBuilds = 0
 	self._errors = dependencies.ErrorManager
 	-- Sans ErrorManager, Initialize() échouera proprement avec une erreur de module manquant.
 	self._registry = dependencies.ModuleRegistry
@@ -461,6 +466,68 @@ function Core:JoinGame(player, ownerUserId)
 	if not ok then
 		return self:_fail(Code.RequestNotFound, tostring(why or "Jeu introuvable."))
 	end
+	return true
+end
+
+-- Dernier jeu généré par ce joueur (brouillon que BloxHub peut publier), ou nil.
+function Core:GetLastDraft(userId)
+	local d = self._lastDraft[userId]
+	return d and table.clone(d) or nil
+end
+
+-- Projet actuellement construit sur le terrain du joueur (dernière génération ou SetOnPlot).
+function Core:GetPlotProjectId(userId)
+	return self._plotProject[userId]
+end
+
+local function deepCopy(v)
+	if type(v) ~= "table" then
+		return v
+	end
+	local out = {}
+	for k, x in pairs(v) do
+		out[k] = deepCopy(x)
+	end
+	return out
+end
+
+-- Reconstruit un projet sauvegardé sur le terrain de son propriétaire, comme une génération
+-- (GameBuilder:Build démarre aussi le runtime). Sans sauvegarde disponible (Studio sans accès aux
+-- API), utilise la structure gardée en mémoire depuis la génération de cette session.
+function Core:BuildProjectOnPlot(userId, projectId)
+	if not self._initialized then
+		return self:_fail(Code.NotInitialized, "Le AI CORE n'est pas initialisé.")
+	end
+	if type(userId) ~= "number" or type(projectId) ~= "string" then
+		return self:_fail(Code.InvalidPlayer, "Joueur ou projet invalide.")
+	end
+	local structure
+	local save = self:_mod("SaveManager")
+	if save and type(save.LoadProject) == "function" then
+		local record = save:LoadProject(userId, projectId)
+		structure = record and type(record.data) == "table" and record.data.structure or nil
+	end
+	structure = structure or (self._structureCache[userId] and self._structureCache[userId][projectId])
+	if type(structure) ~= "table" then
+		return self:_fail(Code.RequestNotFound, "Projet introuvable : sa sauvegarde n'est pas disponible.")
+	end
+	structure = deepCopy(structure)
+	self._plotBuilds += 1
+	structure.requestId = ("plot_%d_%d"):format(userId, self._plotBuilds)
+	structure.userId = userId
+	local hub = self:_mod("HubManager")
+	if hub then
+		local origin, why = hub:GetPlotOrigin(userId)
+		if not origin then
+			return self:_fail(Code.BuildFailed, tostring(why))
+		end
+		structure.origin = origin
+	end
+	local result, err = self:_mod("GameBuilder"):Build(structure)
+	if not result then
+		return nil, err
+	end
+	self._plotProject[userId] = projectId
 	return true
 end
 
@@ -927,6 +994,21 @@ function Core:_installHandlers()
 			theme = d.structure and d.structure.theme,
 			note = "Analyse par règles et mots-clés ; mécaniques non construites listées dans notBuilt.",
 		}
+		-- brouillon BloxHub : le jeu construit sur le terrain peut être publié ou remplacer un jeu publié
+		local built = d.buildResult and d.buildResult.built or {}
+		if request.userId and #built > 0 then
+			local projectId = d.projectId or request.id
+			self._lastDraft[request.userId] = {
+				projectId = projectId,
+				title = d.plan.title,
+				qualityScore = d.report.score,
+				builtCount = #built,
+				theme = d.structure and d.structure.theme,
+			}
+			self._plotProject[request.userId] = projectId
+			self._structureCache[request.userId] = self._structureCache[request.userId] or {}
+			self._structureCache[request.userId][projectId] = d.structure
+		end
 		return Completed, { done = true }
 	end, isTable)
 end

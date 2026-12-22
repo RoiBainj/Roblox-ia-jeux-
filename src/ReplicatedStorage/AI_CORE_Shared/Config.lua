@@ -44,6 +44,9 @@ local Config = {
 	HubAutoAssign = false, -- true : base attribuée d'office à l'arrivée (sinon : fonder / rejoindre)
 	StudioMaxMembers = 4, -- personnes par studio, directeur compris
 
+	-- BloxHub : visites simulées des jeux publiés et DevBux (BloxHubRules)
+	EconomyTickSeconds = 60, -- intervalle de simulation (mettre 10 pour tester, puis remettre 60)
+
 	-- Jeux générés : guidage et retours (côté client, local au joueur)
 	GuideBeamEnabled = true, -- trait lumineux vers le prochain objectif ; false pour le test d'onboarding à l'aveugle
 	GameFXEnabled = true, -- objets qui flottent, éclats au ramassage, flash de point de contrôle, sons de jeu

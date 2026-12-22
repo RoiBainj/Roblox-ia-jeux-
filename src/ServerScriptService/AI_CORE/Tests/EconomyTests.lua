@@ -1,6 +1,7 @@
 --!nonstrict
 --[[
-	EconomyTests — formules BloxHub (visites, DevBux, niveau) et profils joueurs sauvegardés.
+	EconomyTests — formules BloxHub (visites, DevBux, niveau), profils joueurs sauvegardés et
+	service BloxHub (publier, mettre à jour, terrain, simulation, rattrapage, vraies visites).
 	Faux DataStore en mémoire (aucun accès réel).
 ]]
 
@@ -10,6 +11,7 @@ local TestHarness = require(script.Parent.TestHarness)
 local TestEnv = require(script.Parent.TestEnv)
 local Rules = require(ReplicatedStorage:WaitForChild("AI_CORE_Shared"):WaitForChild("BloxHubRules"))
 local PlayerProfile = require(script.Parent.Parent.Economy.PlayerProfile)
+local BloxHubService = require(script.Parent.Parent.Economy.BloxHubService)
 
 local FULL_PAGE = { name = "Mon obby", icon = "rbxassetid://1", description = "Un obby facile." }
 
@@ -122,6 +124,226 @@ return function()
 		eq(again.games[1].title, "Mon obby", "titre du jeu")
 		eq(again.purchases.theme_lava, true, "achat")
 		eq(again.dirty, nil, "profil sauvegardé : pas dirty")
+	end)
+
+	-- ------------------------------------------------------------ BloxHubService
+
+	local function fakePlayer(id)
+		local attrs = {}
+		return {
+			UserId = id,
+			SetAttribute = function(_, k, v)
+				attrs[k] = v
+			end,
+			GetAttribute = function(_, k)
+				return attrs[k]
+			end,
+		}
+	end
+
+	-- faux Core : un brouillon par joueur et le projet actuellement sur son terrain
+	local function fakeCore()
+		local core = { drafts = {}, plot = {}, builds = {} }
+		function core:GetLastDraft(userId)
+			return self.drafts[userId]
+		end
+		function core:GetPlotProjectId(userId)
+			return self.plot[userId]
+		end
+		function core:BuildProjectOnPlot(userId, projectId)
+			table.insert(self.builds, { userId, projectId })
+			self.plot[userId] = projectId
+			return true
+		end
+		return core
+	end
+
+	local ROLES = { [1] = { 1, "owner" }, [2] = { 1, "member" } }
+	local studios = {
+		RoleOf = function(_, userId)
+			local r = ROLES[userId]
+			if r then
+				return r[1], r[2]
+			end
+			return nil
+		end,
+	}
+
+	local ICON = Rules.ICONS[1]
+
+	local function setup(opts)
+		opts = opts or {}
+		local now = opts.now or 1000000
+		local env = {
+			service = opts.service or TestEnv.fakeDataStoreService(),
+			core = fakeCore(),
+		}
+		env.clock = function()
+			return now
+		end
+		env.advance = function(seconds)
+			now += seconds
+		end
+		env.profiles = PlayerProfile.new({ dataStoreService = env.service, clock = env.clock, wait = function() end })
+		env.hub = BloxHubService.new({
+			profiles = env.profiles,
+			core = env.core,
+			studios = studios,
+			clock = env.clock,
+			rng = flatRng(),
+			filter = opts.filter or function(text)
+				return text
+			end,
+			spawn = function(fn)
+				fn()
+			end,
+		})
+		return env
+	end
+
+	local function draft(projectId)
+		return { projectId = projectId or "proj1", title = "Obby", qualityScore = 0.8, builtCount = 3, theme = "Jungle" }
+	end
+
+	T:test("BloxHubService : Publish sans brouillon refusé", function()
+		local env = setup()
+		local p = fakePlayer(1)
+		env.hub:OnJoin(p)
+		local okP, why = env.hub:Publish(p, { name = "Mon obby", icon = ICON, description = "" })
+		eq(okP, false, "refusé")
+		ok(type(why) == "string" and #why > 0, "raison")
+	end)
+
+	T:test("BloxHubService : Publish avec nom filtré → texte filtré enregistré", function()
+		local env = setup({
+			filter = function()
+				return "###"
+			end,
+		})
+		local p = fakePlayer(1)
+		env.hub:OnJoin(p)
+		env.core.drafts[1] = draft()
+		local okP, id = env.hub:Publish(p, { name = "Gros mot", icon = ICON, description = "Encore un gros mot" })
+		ok(okP, "publié")
+		local snap = env.hub:Snapshot(1)
+		eq(#snap.games, 1, "un jeu")
+		eq(snap.games[1].id, id, "identifiant")
+		eq(snap.games[1].page.name, "###", "nom filtré")
+		eq(snap.games[1].page.description, "###", "description filtrée")
+		-- refus : nom trop court, description trop longue, filtre en panne
+		eq((env.hub:Publish(p, { name = "ab", icon = ICON })), false, "nom de 2 caractères")
+		eq(
+			(env.hub:Publish(p, { name = "Mon obby", icon = ICON, description = string.rep("a", 201) })),
+			false,
+			"201 caractères"
+		)
+	end)
+
+	T:test("BloxHubService : icône inconnue refusée", function()
+		local env = setup()
+		local p = fakePlayer(1)
+		env.hub:OnJoin(p)
+		env.core.drafts[1] = draft()
+		eq((env.hub:Publish(p, { name = "Mon obby", icon = "rbxassetid://999" })), false, "icône hors liste")
+		eq((env.hub:Publish(p, { name = "Mon obby", icon = 42 })), false, "icône non texte")
+		eq(#env.hub:Snapshot(1).games, 0, "rien publié")
+	end)
+
+	T:test("BloxHubService : Update garde les visites et recharge boost", function()
+		local env = setup()
+		local p = fakePlayer(1)
+		env.hub:OnJoin(p)
+		env.core.drafts[1] = draft("proj1")
+		local _, id = env.hub:Publish(p, { name = "Mon obby", icon = ICON, description = "Facile" })
+		env.advance(6 * 3600)
+		env.hub:TickAll(60)
+		local game = env.hub:Snapshot(1).games[1]
+		local visits = game.stats.visits
+		ok(visits > 0, "des visites")
+		local before = env.hub:NoveltyOf(1, id)
+		env.core.drafts[1] =
+			{ projectId = "proj2", title = "Obby v2", qualityScore = 0.9, builtCount = 4, theme = "Ice" }
+		ok(env.hub:Update(p, id), "mise à jour")
+		game = env.hub:Snapshot(1).games[1]
+		eq(game.stats.visits, visits, "visites gardées")
+		eq(game.title, "Obby v2", "nouveau titre")
+		ok(
+			env.hub:NoveltyOf(1, id) > before + 0.4,
+			("nouveauté rechargée : %.2f -> %.2f"):format(before, env.hub:NoveltyOf(1, id))
+		)
+		eq((env.hub:Update(p, "inconnu")), false, "jeu inconnu refusé")
+	end)
+
+	T:test("BloxHubService : SetOnPlot refusé pour un membre", function()
+		local env = setup()
+		local owner, member = fakePlayer(1), fakePlayer(2)
+		env.hub:OnJoin(owner)
+		env.hub:OnJoin(member)
+		env.core.drafts[2] = draft("projM")
+		local _, id = env.hub:Publish(member, { name = "Jeu du membre", icon = ICON })
+		eq((env.hub:SetOnPlot(member, id)), false, "membre refusé")
+		eq(#env.core.builds, 0, "rien reconstruit")
+		env.core.drafts[1] = draft("projO")
+		local _, ownId = env.hub:Publish(owner, { name = "Jeu du directeur", icon = ICON })
+		ok(env.hub:SetOnPlot(owner, ownId), "directeur accepté")
+		eq(env.core.builds[1][2], "projO", "projet reconstruit")
+	end)
+
+	T:test("BloxHubService : TickAll ajoute des DevBux et met AIC_DevBux", function()
+		local env = setup()
+		local p = fakePlayer(1)
+		env.hub:OnJoin(p)
+		env.core.drafts[1] = draft()
+		env.hub:Publish(p, { name = "Mon obby", icon = ICON, description = "Facile" })
+		env.advance(600)
+		env.hub:TickAll(10)
+		local snap = env.hub:Snapshot(1)
+		ok(snap.devbux > 0, "solde > 0")
+		eq(p:GetAttribute("AIC_DevBux"), snap.devbux, "attribut")
+		ok(snap.games[1].stats.visits > 0, "visites")
+		ok(snap.level >= 1, "niveau")
+		-- dépenses : refus si solde insuffisant, jamais négatif
+		eq(env.hub:Spend(1, snap.devbux + 1), false, "solde insuffisant")
+		ok(env.hub:Spend(1, snap.devbux), "tout dépenser")
+		eq(env.hub:Snapshot(1).devbux, 0, "solde à 0")
+		eq(env.hub:Spend(1, -5), false, "montant négatif refusé")
+	end)
+
+	T:test("BloxHubService : rattrapage depuis lastSeen limité à 480 min", function()
+		local service = TestEnv.fakeDataStoreService()
+		local now = 5000000
+		local game = newGame({ publishedAt = now - 48 * 3600 })
+		local seed = PlayerProfile.new({ dataStoreService = service, wait = function() end })
+		local profile = seed:Load(1)
+		profile.lastSeen = now - 24 * 3600
+		table.insert(profile.games, game)
+		seed:Save(1, profile)
+
+		local env = setup({ service = service, now = now })
+		env.hub:OnJoin(fakePlayer(1))
+		local got = env.hub:Snapshot(1).games[1].stats.visits
+		local expected = Rules.tick(newGame({ publishedAt = now - 48 * 3600 }), Rules.MAX_CATCHUP_MIN, now, flatRng())
+		eq(got, expected.visits, "visites = 480 min")
+		ok(got > 0, "des visites rattrapées")
+	end)
+
+	T:test("BloxHubService : visite réelle comptée une fois par visiteur et par 10 min", function()
+		local env = setup()
+		local owner, visitor = fakePlayer(1), fakePlayer(3)
+		env.hub:OnJoin(owner)
+		env.core.drafts[1] = draft("projO")
+		env.core.plot[1] = "projO" -- le brouillon publié est sur le terrain
+		env.hub:Publish(owner, { name = "Mon obby", icon = ICON })
+		env.hub:RecordRealVisit(1, visitor)
+		env.hub:RecordRealVisit(1, visitor)
+		local snap = env.hub:Snapshot(1)
+		eq(snap.games[1].stats.realVisits, 1, "une seule visite")
+		eq(snap.devbux, Rules.REAL_VISIT_DEVBUX, "DevBux de la visite")
+		env.hub:RecordRealVisit(1, owner)
+		eq(env.hub:Snapshot(1).games[1].stats.realVisits, 1, "le propriétaire ne compte pas")
+		env.advance(601)
+		env.hub:RecordRealVisit(1, visitor)
+		eq(env.hub:Snapshot(1).games[1].stats.realVisits, 2, "de nouveau après 10 min")
 	end)
 
 	return T
