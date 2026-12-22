@@ -1,13 +1,16 @@
 --!nonstrict
 --[[
-	UITheme — thème d'interface inspiré de Claude Code et Codex + palette sonore UI.
+	UITheme — thème d'interface de Developer City + palette sonore UI.
 
 	Règles :
-	  - Neutres chauds presque noirs (fond, surface, surface relevée), séparés par des filets de
-	    1 px plutôt que par des dégradés ou des néons. Un seul accent : le corail de Claude, réservé
-	    à l'action principale et aux repères (point de l'assistant, étape en cours).
-	  - Boutons plats : remplissage, filet discret, légère réduction à l'appui (pas d'épaisseur).
-	    Les boutons gris (Colors.steel) sont des boutons secondaires (surface relevée + filet).
+	  - Surfaces bleu nuit (le ciel de la ville), du plus profond au plus relevé. Le corail est
+	    réservé à l'action principale ; l'or (accent2) à l'argent et aux récompenses.
+	  - Relief : chaque bouton a une tranche sombre sous sa face ; la face s'enfonce à l'appui et
+	    se soulève au survol. Les panneaux ont une ombre douce et un filet éclairé par le haut.
+	  - Mouvement court (0,1 à 0,3 s) et utile : apparition (pop), compteurs, confettis de
+	    réussite. Tout passe par UITheme.tween, qui respecte le réglage Roblox « réduire les
+	    animations ».
+	  - Tuiles colorées (UITheme.tile) : une couleur par application ou par famille d'articles.
 	  - Texte : BuilderSans pour l'interface, police à chasse fixe (Code) pour les statuts et
 	    méta-informations, comme dans un terminal.
 	  - Sons : 6 catégories (Hover, Press, Open, Close, Success, Fail), un seul son par catégorie à
@@ -17,6 +20,8 @@
 	Module CLIENT (utilise SoundService / TweenService côté client). Aucun secret.
 ]]
 
+local GuiService = game:GetService("GuiService")
+local RunService = game:GetService("RunService")
 local SoundService = game:GetService("SoundService")
 local TextService = game:GetService("TextService")
 local TweenService = game:GetService("TweenService")
@@ -27,25 +32,37 @@ local UITheme = {}
 
 UITheme.Colors = {
 	-- surfaces (du plus profond au plus relevé)
-	bg = Color3.fromRGB(26, 25, 24), -- fond des champs et zones encastrées
-	panel = Color3.fromRGB(38, 38, 36), -- surface des fenêtres
-	field = Color3.fromRGB(31, 30, 29), -- zones de saisie / listes (encastrées)
-	steel = Color3.fromRGB(52, 51, 48), -- surface relevée : boutons secondaires
-	border = Color3.fromRGB(70, 68, 64), -- filets de 1 px
-	panelEdge = Color3.fromRGB(70, 68, 64), -- (ancien nom) filet des panneaux
+	bg = Color3.fromRGB(17, 18, 29), -- barres de titre et zones encastrées
+	field = Color3.fromRGB(23, 25, 39), -- zones de saisie / listes / cartes
+	panel = Color3.fromRGB(31, 33, 51), -- surface des fenêtres
+	steel = Color3.fromRGB(52, 56, 84), -- surface relevée : boutons secondaires
+	border = Color3.fromRGB(70, 75, 110), -- filets de 1 px
+	panelEdge = Color3.fromRGB(70, 75, 110), -- (ancien nom) filet des panneaux
 	-- texte
-	text = Color3.fromRGB(240, 238, 230), -- blanc cassé chaud
-	muted = Color3.fromRGB(163, 161, 153),
-	faint = Color3.fromRGB(115, 113, 107),
+	text = Color3.fromRGB(245, 243, 250),
+	muted = Color3.fromRGB(176, 179, 206),
+	faint = Color3.fromRGB(135, 139, 172),
 	-- accent et états
-	accent = Color3.fromRGB(217, 119, 87), -- corail Claude : action principale
-	accent2 = Color3.fromRGB(232, 168, 124), -- corail clair : mise en avant rare
-	ok = Color3.fromRGB(116, 170, 118),
-	warn = Color3.fromRGB(214, 168, 92),
-	danger = Color3.fromRGB(214, 100, 92),
+	accent = Color3.fromRGB(232, 98, 66), -- corail : action principale
+	accent2 = Color3.fromRGB(255, 201, 107), -- or : DevBux, récompenses
+	ok = Color3.fromRGB(92, 214, 150),
+	warn = Color3.fromRGB(250, 190, 92),
+	danger = Color3.fromRGB(240, 98, 108),
 	-- conversation
-	userBubble = Color3.fromRGB(52, 51, 48), -- message du joueur : surface relevée
-	botBubble = Color3.fromRGB(46, 45, 43), -- puces, lignes d'historique
+	userBubble = Color3.fromRGB(58, 63, 98), -- message du joueur : surface relevée
+	botBubble = Color3.fromRGB(41, 44, 68), -- puces, lignes d'historique
+}
+
+-- couleur des tuiles : une par application, une par famille d'articles de la Boutique
+UITheme.Tints = {
+	assistant = Color3.fromRGB(236, 106, 72),
+	projets = Color3.fromRGB(138, 104, 250),
+	bloxhub = Color3.fromRGB(48, 138, 246),
+	stats = Color3.fromRGB(30, 176, 128),
+	boutique = Color3.fromRGB(230, 74, 152),
+	tool = Color3.fromRGB(138, 104, 250),
+	hardware = Color3.fromRGB(48, 138, 246),
+	ad = Color3.fromRGB(230, 74, 152),
 }
 
 UITheme.Font = Enum.Font.BuilderSansBold
@@ -245,13 +262,37 @@ function UITheme.stroke(parent, color, transparency)
 	return s
 end
 
--- Fenêtre : surface unie, coins arrondis, filet discret. Retourne le filet.
+-- Dégradé vertical neutre (multiplie la couleur du parent) : lumière en haut, ombre en bas.
+local function sheen(parent, bottom)
+	local g = Instance.new("UIGradient")
+	g.Rotation = 90
+	g.Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.new(bottom, bottom, bottom))
+	g.Parent = parent
+	return g
+end
+UITheme.sheen = sheen
+
+-- Ombre portée douce (ou halo coloré si `color` est donné).
+function UITheme.shadow(parent, blur, offsetY, transparency, color)
+	local s = Instance.new("UIShadow")
+	s.BlurRadius = UDim.new(0, blur)
+	s.Offset = UDim2.fromOffset(0, offsetY)
+	s.Color = color or Color3.new(0, 0, 0)
+	s.Transparency = transparency
+	s.Parent = parent
+	return s
+end
+
+-- Fenêtre : surface unie, coins arrondis, filet éclairé par le haut, ombre. Retourne le filet.
 function UITheme.stylePanel(frame, radius)
 	frame.BackgroundColor3 = UITheme.Colors.panel
 	frame.BackgroundTransparency = 0
 	frame.BorderSizePixel = 0
-	corner(frame, radius or 12)
-	return UITheme.stroke(frame, UITheme.Colors.border, 0)
+	corner(frame, radius or 14)
+	UITheme.shadow(frame, 26, 10, 0.5)
+	local s = UITheme.stroke(frame, lighten(UITheme.Colors.border, 0.15), 0)
+	sheen(s, 0.6)
+	return s
 end
 
 -- Zone encastrée (champ de saisie, liste) : plus sombre que la fenêtre, même filet.
@@ -265,10 +306,224 @@ end
 
 -- Barre de défilement fine et neutre.
 function UITheme.styleScroll(scroll)
-	scroll.ScrollBarThickness = 4
+	scroll.ScrollBarThickness = 5
 	scroll.ScrollBarImageColor3 = UITheme.Colors.border
 	scroll.ScrollBarImageTransparency = 0
 	scroll.BorderSizePixel = 0
+end
+
+-- ------------------------------------------------------------------ mouvement
+
+local function reducedMotion()
+	return GuiService.ReducedMotionEnabled
+end
+
+-- Anime des propriétés (applique tout de suite si le joueur a réduit les animations).
+function UITheme.tween(inst, duration, goal, style, direction)
+	if reducedMotion() then
+		for k, v in pairs(goal) do
+			inst[k] = v
+		end
+		return nil
+	end
+	local tween = TweenService:Create(
+		inst,
+		TweenInfo.new(duration, style or Enum.EasingStyle.Quad, direction or Enum.EasingDirection.Out),
+		goal
+	)
+	tween:Play()
+	return tween
+end
+
+-- Petit rebond d'apparition. Crée au besoin le UIScale de l'élément : ne pas l'utiliser sur un
+-- élément dont le UIScale sert déjà à autre chose (adaptation à l'écran).
+function UITheme.pop(frame, from, duration)
+	local scale = frame:FindFirstChildOfClass("UIScale")
+	if not scale then
+		scale = Instance.new("UIScale")
+		scale.Parent = frame
+	end
+	scale.Scale = reducedMotion() and 1 or (from or 0.9)
+	UITheme.tween(scale, duration or 0.24, { Scale = 1 }, Enum.EasingStyle.Back)
+end
+
+-- pop à chaque fois que l'élément devient visible
+function UITheme.popOnShow(frame, from)
+	frame:GetPropertyChangedSignal("Visible"):Connect(function()
+		if frame.Visible then
+			UITheme.pop(frame, from)
+		end
+	end)
+end
+
+-- 12345 -> « 12 345 »
+function UITheme.number(n)
+	local s = tostring(math.floor(tonumber(n) or 0))
+	return (s:reverse():gsub("(%d%d%d)", "%1 "):reverse():gsub("^ ", ""))
+end
+
+-- Fait défiler un nombre jusqu'à sa nouvelle valeur ; format(n) -> texte. Le premier appel pose
+-- la valeur directement ; un gain fait rebondir l'étiquette.
+local counters = setmetatable({}, { __mode = "k" })
+function UITheme.countTo(label, value, format)
+	local entry = counters[label]
+	if entry and entry.target == value then
+		label.Text = format(entry.shown)
+		return
+	end
+	if not entry or reducedMotion() then
+		counters[label] = { shown = value, target = value }
+		label.Text = format(value)
+		return
+	end
+	local from, gain = entry.shown, value > entry.target
+	entry.target = value
+	entry.token = (entry.token or 0) + 1
+	local token, started = entry.token, os.clock()
+	if gain then
+		UITheme.pop(label, 1.18, 0.35)
+	end
+	task.spawn(function()
+		while entry.token == token and label.Parent do
+			local k = math.min((os.clock() - started) / 0.6, 1)
+			entry.shown = math.floor(from + (value - from) * (1 - (1 - k) ^ 3) + 0.5)
+			label.Text = format(entry.shown)
+			if k >= 1 then
+				break
+			end
+			RunService.Heartbeat:Wait()
+		end
+	end)
+end
+
+-- Confettis d'interface au centre de `parent` : à réserver aux réussites confirmées par le serveur.
+function UITheme.burst(parent, count)
+	if reducedMotion() then
+		return
+	end
+	local C = UITheme.Colors
+	local palette = { C.accent, C.accent2, C.ok, UITheme.Tints.projets, UITheme.Tints.bloxhub }
+	for i = 1, count or 26 do
+		local bit = Instance.new("Frame")
+		bit.Name = "Confetti"
+		bit.AnchorPoint = Vector2.new(0.5, 0.5)
+		bit.Position = UDim2.fromScale(0.5, 0.45)
+		bit.Size = UDim2.fromOffset(math.random(6, 11), math.random(6, 11))
+		bit.BackgroundColor3 = palette[i % #palette + 1]
+		bit.BorderSizePixel = 0
+		bit.ZIndex = 50
+		corner(bit, i % 3 == 0 and 6 or 2)
+		bit.Parent = parent
+		local angle = math.random() * 2 * math.pi
+		local reach = math.random(90, 260)
+		local x, y = math.cos(angle) * reach, math.sin(angle) * reach * 0.7
+		UITheme.tween(bit, 0.45, {
+			Position = UDim2.new(0.5, x, 0.45, y),
+			Rotation = math.random(-180, 180),
+		}, Enum.EasingStyle.Quint)
+		task.delay(0.4, function()
+			if bit.Parent then
+				UITheme.tween(bit, 0.6, {
+					Position = UDim2.new(0.5, x * 1.1, 0.45, y + 120),
+					BackgroundTransparency = 1,
+				}, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+			end
+		end)
+		task.delay(1.1, function()
+			bit:Destroy()
+		end)
+	end
+end
+
+-- ------------------------------------------------------------------ tuiles et cartes
+
+--[[
+	Tuile colorée avec une icône blanche (application, article, jeu).
+	options : color, size, icon (nom UITheme.Icons) ou image (id complet), letter (affichée tant que
+	l'image n'est pas chargée), radius. Renvoie le Frame.
+]]
+function UITheme.tile(parent, options)
+	local size = options.size or 40
+	local tile = Instance.new("Frame")
+	tile.Name = "Tile"
+	tile.Size = UDim2.fromOffset(size, size)
+	tile.BackgroundColor3 = options.color or UITheme.Colors.steel
+	tile.BorderSizePixel = 0
+	corner(tile, options.radius or math.floor(size * 0.26))
+	sheen(tile, 0.72)
+	local rim = UITheme.stroke(tile, Color3.new(1, 1, 1), 0.72)
+	sheen(rim, 0.3)
+
+	local letter = Instance.new("TextLabel")
+	letter.Name = "Letter"
+	letter.BackgroundTransparency = 1
+	letter.Size = UDim2.fromScale(1, 1)
+	letter.Font = UITheme.Font
+	letter.TextSize = math.floor(size * 0.5)
+	letter.TextColor3 = Color3.new(1, 1, 1)
+	letter.Text = options.letter or ""
+	letter.Parent = tile
+
+	local iconSize = math.floor(size * 0.6)
+	local img = UITheme.icon(options.icon, iconSize, Color3.new(1, 1, 1))
+	if not img and type(options.image) == "string" then
+		img = Instance.new("ImageLabel")
+		img.Name = "Icon"
+		img.BackgroundTransparency = 1
+		img.ScaleType = Enum.ScaleType.Fit
+		img.Size = UDim2.fromOffset(iconSize, iconSize)
+		img.Image = options.image
+	end
+	if img then
+		img.AnchorPoint = Vector2.new(0.5, 0.5)
+		img.Position = UDim2.fromScale(0.5, 0.5)
+		img.Parent = tile
+		local function refresh()
+			letter.Visible = not img.IsLoaded
+		end
+		img:GetPropertyChangedSignal("IsLoaded"):Connect(refresh)
+		refresh()
+	end
+	tile.Parent = parent
+	return tile
+end
+
+-- Carte : zone encastrée qui s'éclaire au survol. Retourne le filet.
+function UITheme.styleCard(card, radius)
+	local s = UITheme.styleField(card, radius or 12)
+	local base, border = card.BackgroundColor3, s.Color
+	card.MouseEnter:Connect(function()
+		UITheme.tween(card, 0.12, { BackgroundColor3 = lighten(base, 0.05) })
+		UITheme.tween(s, 0.12, { Color = lighten(border, 0.35), Transparency = 0 })
+	end)
+	card.MouseLeave:Connect(function()
+		UITheme.tween(card, 0.18, { BackgroundColor3 = base })
+		UITheme.tween(s, 0.18, { Color = border, Transparency = 0.35 })
+	end)
+	return s
+end
+
+-- Barre de progression arrondie ; renvoie (piste, set(proportion 0..1)).
+function UITheme.progress(parent, color, height)
+	local track = Instance.new("Frame")
+	track.Name = "Progress"
+	track.BackgroundColor3 = UITheme.Colors.bg
+	track.BorderSizePixel = 0
+	track.Size = UDim2.new(1, 0, 0, height or 8)
+	corner(track, 100)
+	local fill = Instance.new("Frame")
+	fill.Name = "Fill"
+	fill.BackgroundColor3 = color or UITheme.Colors.accent
+	fill.BorderSizePixel = 0
+	fill.Size = UDim2.fromScale(0, 1)
+	corner(fill, 100)
+	sheen(fill, 0.8)
+	fill.Parent = track
+	track.Parent = parent
+	return track,
+		function(ratio)
+			UITheme.tween(fill, 0.45, { Size = UDim2.fromScale(math.clamp(ratio, 0, 1), 1) }, Enum.EasingStyle.Quint)
+		end
 end
 
 -- ------------------------------------------------------------------ sons
@@ -385,16 +640,16 @@ function UITheme.playAt(category, where, options)
 	return s
 end
 
--- ------------------------------------------------------------------ bouton plat
+-- ------------------------------------------------------------------ bouton en relief
 
 --[[
 	Retourne un TextButton (la racine reste le bouton : Activated, Position, Size, LayoutOrder,
-	Visible, Text, BackgroundColor3 marchent comme avant). La racine est invisible et porte un
-	enfant « Face » (la surface visible). Text / police / taille / alignement / ZIndex de la racine
-	sont recopiés sur la face ; la couleur du texte est choisie selon le fond (lisibilité).
-	Le nom historique « depthButton » est gardé : le bouton est désormais plat (style Claude Code).
+	Visible, Text, BackgroundColor3 marchent comme avant). La racine est invisible et porte la
+	tranche « Edge » (épaisseur sombre) et « Top » (plaque colorée + texte + icône), qui s'enfonce
+	sur la tranche à l'appui. Text / police / taille / alignement / ZIndex de la racine sont
+	recopiés sur la face ; la couleur du texte est choisie selon le fond (lisibilité).
 	Désactiver : bouton:SetAttribute("Disabled", true).
-	Options : sound = false pour couper les sons, radius (px, défaut 7),
+	Options : sound = false pour couper les sons, radius (px, défaut 9),
 	          icon = "<nom>" (UITheme.Icons) : icône teintée comme le texte, centrée avec lui ;
 	          bouton sans texte = icône seule centrée. Sans identifiant : texte seul, inchangé.
 ]]
@@ -411,21 +666,43 @@ function UITheme.depthButton(parent, text, color, props, options)
 	root.TextColor3 = UITheme.Colors.text
 	root.BackgroundColor3 = color
 
+	local DEPTH = 3
+	local radius = options.radius or 9
+	local edge = Instance.new("Frame")
+	edge.Name = "Edge"
+	edge.BorderSizePixel = 0
+	edge.Position = UDim2.fromOffset(0, DEPTH)
+	edge.Size = UDim2.new(1, 0, 1, -DEPTH)
+	edge.Parent = root
+	corner(edge, radius)
+
+	local top = Instance.new("Frame")
+	top.Name = "Top"
+	top.BackgroundTransparency = 1
+	top.Size = UDim2.new(1, 0, 1, -DEPTH)
+	top.Parent = root
+
+	-- la plaque porte la couleur et le dégradé (un UIGradient sur le TextLabel teinterait le texte)
+	local plate = Instance.new("Frame")
+	plate.Name = "Plate"
+	plate.BorderSizePixel = 0
+	plate.Size = UDim2.fromScale(1, 1)
+	plate.Parent = top
+	corner(plate, radius)
+	sheen(plate, 0.88)
+
 	local face = Instance.new("TextLabel")
 	face.Name = "Face"
-	face.BorderSizePixel = 0
+	face.BackgroundTransparency = 1
 	face.TextWrapped = false
 	face.Size = UDim2.fromScale(1, 1)
-	face.Parent = root
-	corner(face, options.radius or 7)
+	face.Parent = top
 	local pad = Instance.new("UIPadding")
 	pad.PaddingLeft, pad.PaddingRight = UDim.new(0, 10), UDim.new(0, 10)
 	pad.Parent = face
 
-	local stroke = Instance.new("UIStroke")
-	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	stroke.Thickness = 1
-	stroke.Parent = face
+	local stroke = UITheme.stroke(plate)
+	sheen(stroke, 0.45) -- arête éclairée par le haut
 
 	local scale = Instance.new("UIScale")
 	scale.Parent = root
@@ -435,34 +712,42 @@ function UITheme.depthButton(parent, text, color, props, options)
 	local icon = UITheme.icon(options.icon, iconSize)
 	if icon then
 		icon.AnchorPoint = Vector2.new(0, 0.5)
-		icon.Parent = root -- hors de la face : son UIPadding ne la décale pas
+		icon.Parent = top -- hors de la face : son UIPadding ne la décale pas
 	end
 
 	for k, v in pairs(props or {}) do
 		root[k] = v
 	end
 
-	local hovered = false
+	local hovered, pressed = false, false
 
-	local function paint()
+	local function paint(animated)
 		local disabled = root:GetAttribute("Disabled") == true
 		local base = root.BackgroundColor3
-		local dark = luminance(base) < 0.3
-		local top = base
-		if hovered and not disabled then
-			top = dark and lighten(base, 0.07) or shade(base, 1.08)
+		local shown = (hovered and not disabled) and lighten(base, 0.1) or base
+		if animated then
+			UITheme.tween(plate, 0.12, { BackgroundColor3 = shown })
+		else
+			plate.BackgroundColor3 = shown
 		end
-		face.BackgroundColor3 = top
+		edge.BackgroundColor3 = shade(base, 0.55)
 		face.TextColor3 = UITheme.onColor(base)
-		-- surfaces sombres : filet clair et visible ; boutons colorés : filet ton sur ton presque invisible
-		stroke.Color = dark and UITheme.Colors.border or lighten(base, 0.25)
-		stroke.Transparency = disabled and 0.85 or (dark and 0 or 0.6)
-		face.BackgroundTransparency = disabled and 0.5 or 0
-		face.TextTransparency = disabled and 0.55 or 0
+		stroke.Color = lighten(base, 0.3)
+		stroke.Transparency = disabled and 0.85 or 0.25
+		plate.BackgroundTransparency = disabled and 0.55 or 0
+		edge.BackgroundTransparency = disabled and 1 or 0
+		face.TextTransparency = disabled and 0.5 or 0
 		if icon then
 			icon.ImageColor3 = face.TextColor3
 			icon.ImageTransparency = face.TextTransparency
 		end
+	end
+
+	-- la face monte d'un pixel au survol, s'enfonce jusqu'à la tranche à l'appui
+	local function settle(duration, style)
+		local y = pressed and DEPTH or (hovered and root:GetAttribute("Disabled") ~= true and -1 or 0)
+		UITheme.tween(top, duration, { Position = UDim2.fromOffset(0, y) }, style)
+		UITheme.tween(scale, duration, { Scale = pressed and 0.98 or 1 }, style)
 	end
 
 	-- icône + texte forment un seul groupe centré (ou calé à gauche si le texte l'est)
@@ -496,7 +781,6 @@ function UITheme.depthButton(parent, text, color, props, options)
 			-- centre du texte = milieu de la zone utile (décalée de iconSize + gap / 2)
 			icon.Position = UDim2.new(0.5, (iconSize + ICON_GAP) / 2 - w / 2 - ICON_GAP - iconSize, 0.5, 0)
 		end
-		icon.ZIndex = root.ZIndex + 2
 	end
 
 	local function mirror()
@@ -505,22 +789,35 @@ function UITheme.depthButton(parent, text, color, props, options)
 		face.TextSize = root.TextSize
 		face.TextXAlignment = root.TextXAlignment
 		face.TextTruncate = root.TextTruncate
-		face.ZIndex = root.ZIndex + 1
+		edge.ZIndex = root.ZIndex
+		top.ZIndex = root.ZIndex + 1
+		plate.ZIndex = root.ZIndex + 1
+		face.ZIndex = root.ZIndex + 2
+		if icon then
+			icon.ZIndex = root.ZIndex + 3
+		end
 		placeIcon()
 	end
 
 	for _, prop in ipairs({ "Text", "Font", "TextSize", "TextXAlignment", "TextTruncate", "ZIndex" }) do
 		root:GetPropertyChangedSignal(prop):Connect(mirror)
 	end
-	root:GetPropertyChangedSignal("BackgroundColor3"):Connect(paint)
+	root:GetPropertyChangedSignal("BackgroundColor3"):Connect(function()
+		paint(true)
+	end)
 	root:GetPropertyChangedSignal("AbsoluteSize"):Connect(placeIcon)
 	face:GetPropertyChangedSignal("TextBounds"):Connect(placeIcon)
-	root:GetAttributeChangedSignal("Disabled"):Connect(paint)
+	root:GetAttributeChangedSignal("Disabled"):Connect(function()
+		paint()
+	end)
 
 	local function setPressed(value)
-		TweenService:Create(scale, TweenInfo.new(0.08, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-			Scale = value and 0.96 or 1,
-		}):Play()
+		pressed = value
+		if value then
+			settle(0.05)
+		else
+			settle(0.2, Enum.EasingStyle.Back)
+		end
 	end
 
 	root.InputBegan:Connect(function(input)
@@ -540,7 +837,8 @@ function UITheme.depthButton(parent, text, color, props, options)
 	end)
 	root.MouseEnter:Connect(function()
 		hovered = true
-		paint()
+		paint(true)
+		settle(0.1)
 		if options.sound ~= false and root:GetAttribute("Disabled") ~= true then
 			UITheme.play("Hover")
 		end
@@ -548,7 +846,7 @@ function UITheme.depthButton(parent, text, color, props, options)
 	root.MouseLeave:Connect(function()
 		hovered = false
 		setPressed(false)
-		paint()
+		paint(true)
 	end)
 	root.Activated:Connect(function()
 		if options.sound ~= false then

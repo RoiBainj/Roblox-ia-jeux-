@@ -13,3 +13,9 @@
 - Envoyées par Open Cloud (27 pièces au total, toutes Approved) et autorisées pour l'univers 10792684789.
 - `DecorMeshes` : décors `Counter`, `HubPad`, `Bin`. `MarketBuilder` : comptoir Blender dans les 6 départements (le modèle garde le nom `Counter`) ; 12 quais de l'atrium en Blender, le cylindre `HubPad_i` reste (collision, invite, attribut) mais invisible. `PlatformBuilder` : une poubelle à côté de chaque banc des parcs. `StudioBuilder` non modifié (fichier en cours de travail dans une autre session).
 - Vérifié : stylua, selene (0/0), luau-lsp (0 erreur), `rojo build`. **Non publié, non vérifié en jeu.**
+
+## 0.5.10 — 2026-12-22 — interfaces plus belles et plus vivantes
+- `UITheme` : palette bleu nuit (à la place du charbon chaud), corail pour l'action principale, or pour les DevBux, une couleur par application (`UITheme.Tints`) ; boutons en relief, ombres `UIShadow`, apparitions en ressort, compteurs animés, confettis (respecte « Réduire les animations »).
+- DevOS : fond d'écran au crépuscule, dock flottant, solde animé, menu Démarrer, fenêtres arrondies. Boutique : décors illustrés, prix en rouge si trop cher. Stats, BloxHub, Assistant (points de saisie, barre d'étapes), HUD de jeu et panneaux de la ville repris sur ce thème.
+- Vérifié (test44) : 146 tests réussis, 0 échec ; stylua, selene 0/0. Play sur ordinateur et iPhone 13 simulé pendant le travail.
+- **Non vérifié** : icônes et sons réels (ne se chargent pas en place locale), onglet Publicité, « Mes projets », fenêtres vendeur et invitation, vrai écran tactile. **Non publié.**

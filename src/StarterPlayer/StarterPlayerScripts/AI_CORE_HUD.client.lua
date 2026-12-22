@@ -43,21 +43,21 @@ local function makeLabel(name, position, size, maxText)
 	label.Font = UITheme.MediumFont
 	label.TextScaled = true
 	label.Parent = gui
-	UITheme.stylePanel(label, 10) -- même surface que le panneau AI Studio (style Claude Code)
+	UITheme.stylePanel(label, 12) -- même surface que les fenêtres
 	label.BackgroundTransparency = 0.08
 	local constraint = Instance.new("UITextSizeConstraint")
 	constraint.MaxTextSize = maxText or 22
 	constraint.Parent = label
 	local padding = Instance.new("UIPadding")
 	padding.PaddingLeft, padding.PaddingRight = UDim.new(0, 14), UDim.new(0, 14)
-	padding.PaddingTop, padding.PaddingBottom = UDim.new(0, 4), UDim.new(0, 4)
+	padding.PaddingTop, padding.PaddingBottom = UDim.new(0, 2), UDim.new(0, 3)
 	padding.Parent = label
 	return label
 end
 
 local objectiveLabel = makeLabel("Objective", UDim2.fromScale(0.5, 0.02), UDim2.fromScale(0.5, 0.06))
-local counterLabel = makeLabel("Counter", UDim2.fromScale(0.5, 0.09), UDim2.fromScale(0.25, 0.05))
-local statsLabel = makeLabel("Stats", UDim2.fromScale(0.5, 0.15), UDim2.fromScale(0.36, 0.045), 18)
+local counterLabel = makeLabel("Counter", UDim2.fromScale(0.5, 0.09), UDim2.fromScale(0.25, 0.06))
+local statsLabel = makeLabel("Stats", UDim2.fromScale(0.5, 0.16), UDim2.fromScale(0.36, 0.045), 18)
 statsLabel.Font = UITheme.MonoFont -- chrono / vies / contrôles : chiffres alignés
 statsLabel.TextColor3 = COLORS.muted
 objectiveLabel.Font = UITheme.Font
@@ -71,14 +71,18 @@ local toastLabel = makeLabel("Toast", UDim2.fromScale(0.5, 0.22), UDim2.fromScal
 toastLabel.Parent = toastGui
 toastLabel.BackgroundColor3 = COLORS.steel
 toastLabel.Visible = false
-local winLabel = makeLabel("Win", UDim2.fromScale(0.5, 0.4), UDim2.fromScale(0.5, 0.15), 40)
+local winLabel = makeLabel("Win", UDim2.fromScale(0.5, 0.4), UDim2.fromScale(0.4, 0.15), 40)
 winLabel.Text = "Victoire !"
 winLabel.Visible = false
 winLabel.Font = UITheme.Font
 winLabel.TextColor3 = COLORS.ok
-winLabel:FindFirstChildOfClass("UIStroke").Color = COLORS.ok -- liseré vert : seul repère coloré
+local winStroke = winLabel:FindFirstChildOfClass("UIStroke")
+winStroke.Color = COLORS.ok -- liseré vert
+winStroke.Thickness = 2
+UITheme.popOnShow(winLabel, 0.6)
+UITheme.popOnShow(toastLabel, 0.85)
 
--- boutons plats (au-dessus du bouton « AI Studio ») ; « Rejouer » = action principale, « Quitter » secondaire
+-- boutons (au-dessus du bouton « AI Studio ») ; « Rejouer » = action principale, « Quitter » secondaire
 local replayButton = UITheme.depthButton(gui, "Rejouer", COLORS.accent, {
 	Name = "Replay",
 	AnchorPoint = Vector2.new(0, 1),
@@ -113,17 +117,17 @@ if UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled then
 end
 
 -- le compteur d'objets « saute » quand il augmente (retour visuel immédiat)
-local counterScale = Instance.new("UIScale")
-counterScale.Parent = counterLabel
-local TweenService = game:GetService("TweenService")
+-- et une barre fine montre ce qu'il reste à trouver
+local counterTrack, setCounterProgress = UITheme.progress(counterLabel, COLORS.accent2, 3)
+counterTrack.AnchorPoint = Vector2.new(0, 1)
+counterTrack.Position = UDim2.new(0, 0, 1, 4) -- au ras du bord : le texte garde sa taille sur téléphone
+local counterPad = counterLabel:FindFirstChildOfClass("UIPadding")
+counterPad.PaddingTop, counterPad.PaddingBottom = UDim.new(0, 2), UDim.new(0, 5)
 local lastCollected = player:GetAttribute(Attr.Collected) or 0
 player:GetAttributeChangedSignal(Attr.Collected):Connect(function()
 	local value = player:GetAttribute(Attr.Collected) or 0
 	if value > lastCollected then
-		counterScale.Scale = 1.25
-		TweenService:Create(counterScale, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-			Scale = 1,
-		}):Play()
+		UITheme.pop(counterLabel, 1.25, 0.25)
 	end
 	lastCollected = value
 end)
@@ -273,12 +277,14 @@ local function refresh()
 	objectiveLabel.Text = objective
 	counterLabel.Text = required > 0 and ("Objets : %d / %d"):format(collected, required) or ""
 	counterLabel.Visible = required > 0
+	setCounterProgress(required > 0 and collected / required or 0)
 	local stats = statsText()
 	statsLabel.Text = stats
 	statsLabel.Visible = stats ~= ""
 	local won = player:GetAttribute(Attr.Won) == true
 	if won and not winLabel.Visible then
 		UITheme.play("Win") -- victoire posée par le serveur : résultat confirmé
+		UITheme.burst(gui, 40)
 	end
 	winLabel.Visible = won
 	local finish = player:GetAttribute(Attr.FinishTime)

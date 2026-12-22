@@ -4,7 +4,7 @@
 
 	Quand le serveur assoit le joueur au PC (attribut AIC_AtPC), la caméra glisse vers l'écran
 	du poste (PCScreen) puis le bureau apparaît en fondu : fond d'écran, fenêtres
-	(WindowManager), barre des tâches centrée (Démarrer, une icône par app, horloge, solde
+	(WindowManager), dock flottant centré (Démarrer, une icône par app, horloge, solde
 	DevBux) et menu Démarrer avec « Éteindre ». Quand AIC_AtPC disparaît (Éteindre, test,
 	réapparition), le bureau se ferme et la caméra redevient normale.
 
@@ -26,7 +26,7 @@ local WindowManager = require(DevOS:WaitForChild("WindowManager"))
 
 local player = Players.LocalPlayer
 local C = UITheme.Colors
-local TASKBAR_H = 48
+local TASKBAR_H = 64
 local CAMERA_TIME = 0.6
 
 local remote -- RemoteEvent AI_CORE_PC (créé par le serveur)
@@ -69,13 +69,53 @@ root.BackgroundColor3 = Color3.new(1, 1, 1)
 root.BorderSizePixel = 0
 root.Parent = gui
 local wallpaper = Instance.new("UIGradient")
-wallpaper.Rotation = 125
+wallpaper.Rotation = 90
 wallpaper.Color = ColorSequence.new({
-	ColorSequenceKeypoint.new(0, Color3.fromRGB(92, 52, 40)),
-	ColorSequenceKeypoint.new(0.5, Color3.fromRGB(40, 38, 44)),
-	ColorSequenceKeypoint.new(1, Color3.fromRGB(34, 52, 84)),
+	ColorSequenceKeypoint.new(0, Color3.fromRGB(20, 20, 46)),
+	ColorSequenceKeypoint.new(0.55, Color3.fromRGB(64, 42, 104)),
+	ColorSequenceKeypoint.new(0.85, Color3.fromRGB(176, 78, 104)),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(240, 134, 92)),
 })
 wallpaper.Parent = root
+
+-- Developer City au crépuscule : silhouette de tours et fenêtres allumées (dessin fixe, même
+-- tirage à chaque ouverture)
+do
+	local skyline = Instance.new("Frame")
+	skyline.Name = "Skyline"
+	skyline.BackgroundTransparency = 1
+	skyline.Size = UDim2.fromScale(1, 1)
+	skyline.ClipsDescendants = true
+	skyline.Parent = root
+	local random = Random.new(12)
+	local lights = {
+		Color3.fromRGB(255, 208, 128),
+		Color3.fromRGB(104, 226, 255),
+		Color3.fromRGB(255, 122, 206),
+	}
+	local function layer(count, color, minH, maxH, windows)
+		for i = 0, count - 1 do
+			local tower = Instance.new("Frame")
+			tower.BorderSizePixel = 0
+			tower.BackgroundColor3 = color
+			tower.AnchorPoint = Vector2.new(0, 1)
+			tower.Position = UDim2.fromScale(i / count, 1)
+			tower.Size = UDim2.fromScale((0.75 + random:NextNumber() * 0.3) / count, random:NextNumber(minH, maxH))
+			tower.Parent = skyline
+			for _ = 1, windows do
+				local w = Instance.new("Frame")
+				w.BorderSizePixel = 0
+				w.BackgroundColor3 = lights[random:NextInteger(1, #lights)]
+				w.BackgroundTransparency = random:NextNumber(0.25, 0.7)
+				w.Size = UDim2.fromOffset(4, 6)
+				w.Position = UDim2.fromScale(random:NextInteger(1, 8) / 10, random:NextInteger(1, 14) / 16)
+				w.Parent = tower
+			end
+		end
+	end
+	layer(17, Color3.fromRGB(66, 42, 92), 0.2, 0.46, 0)
+	layer(13, Color3.fromRGB(28, 24, 52), 0.12, 0.34, 7)
+end
 
 -- téléphone en paysage (≈ 375 px de haut) : tout est réduit proportionnellement.
 -- La UIScale réduit aussi son propre parent : le calque est agrandi d'autant (1 / échelle)
@@ -117,7 +157,7 @@ brand.Size = UDim2.fromOffset(400, 80)
 brand.Font = UITheme.Font
 brand.TextSize = 56
 brand.TextColor3 = C.text
-brand.TextTransparency = 0.88
+brand.TextTransparency = 0.8
 brand.Text = "DevOS"
 brand.Parent = layer
 
@@ -160,87 +200,92 @@ taskbar.Name = "Taskbar"
 taskbar.AnchorPoint = Vector2.new(0, 1)
 taskbar.Position = UDim2.fromScale(0, 1)
 taskbar.Size = UDim2.new(1, 0, 0, TASKBAR_H)
-taskbar.BackgroundColor3 = C.panel
-taskbar.BackgroundTransparency = 0.08
-taskbar.BorderSizePixel = 0
+taskbar.BackgroundTransparency = 1
 taskbar.ZIndex = 1000
 taskbar.Parent = layer
-local topLine = Instance.new("Frame")
-topLine.BackgroundColor3 = C.border
-topLine.BorderSizePixel = 0
-topLine.Size = UDim2.new(1, 0, 0, 1)
-topLine.Parent = taskbar
 
-local center = Instance.new("Frame")
-center.Name = "Apps"
-center.BackgroundTransparency = 1
-center.AnchorPoint = Vector2.new(0.5, 0)
-center.Position = UDim2.fromScale(0.5, 0)
-center.AutomaticSize = Enum.AutomaticSize.X
-center.Size = UDim2.fromScale(0, 1)
-center.Parent = taskbar
-local centerLayout = Instance.new("UIListLayout")
-centerLayout.FillDirection = Enum.FillDirection.Horizontal
-centerLayout.VerticalAlignment = Enum.VerticalAlignment.Center
-centerLayout.SortOrder = Enum.SortOrder.LayoutOrder
-centerLayout.Padding = UDim.new(0, 4)
-centerLayout.Parent = center
+-- îlots flottants : applications au centre, solde et horloge à droite
+local function island(name, anchorX, position, gap)
+	local f = Instance.new("Frame")
+	f.Name = name
+	f.AnchorPoint = Vector2.new(anchorX, 0)
+	f.Position = position
+	f.AutomaticSize = Enum.AutomaticSize.X
+	f.Size = UDim2.fromOffset(0, 54)
+	UITheme.stylePanel(f, 16)
+	f.BackgroundTransparency = 0.06
+	local pad = Instance.new("UIPadding")
+	pad.PaddingLeft, pad.PaddingRight = UDim.new(0, 8), UDim.new(0, 8)
+	pad.Parent = f
+	local layout = Instance.new("UIListLayout")
+	layout.FillDirection = Enum.FillDirection.Horizontal
+	layout.VerticalAlignment = Enum.VerticalAlignment.Center
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Padding = UDim.new(0, gap)
+	layout.Parent = f
+	f.Parent = taskbar
+	return f
+end
+local center = island("Apps", 0.5, UDim2.fromScale(0.5, 0), 4)
 
 local function taskButton(name, order)
 	local b = Instance.new("TextButton")
 	b.Name = name
 	b.AutoButtonColor = false
-	b.BackgroundColor3 = C.steel
 	b.BackgroundTransparency = 1
 	b.BorderSizePixel = 0
-	b.Size = UDim2.fromOffset(40, 40)
+	b.Size = UDim2.fromOffset(46, 54)
 	b.LayoutOrder = order
 	b.Text = ""
 	b.Parent = center
-	UITheme.corner(b, 6)
 	local dot = Instance.new("Frame")
 	dot.Name = "Indicator"
 	dot.AnchorPoint = Vector2.new(0.5, 1)
-	dot.Position = UDim2.new(0.5, 0, 1, -2)
+	dot.Position = UDim2.new(0.5, 0, 1, -3)
 	dot.Size = UDim2.fromOffset(6, 3)
 	dot.BackgroundColor3 = C.muted
 	dot.BorderSizePixel = 0
 	dot.Visible = false
 	dot.Parent = b
 	UITheme.corner(dot, 2)
-	b.MouseEnter:Connect(function()
-		b.BackgroundTransparency = 0.4
-		UITheme.play("Hover")
-	end)
-	b.MouseLeave:Connect(function()
-		b.BackgroundTransparency = b:GetAttribute("Active") and 0.6 or 1
-	end)
 	return b, dot
 end
 
--- icône de l'app ; tant que l'image n'est pas chargée (ou si elle ne se charge pas), sa
--- première lettre la remplace pour que le bouton reste lisible
-local function glyph(button, iconName, fallback)
-	local letter = Instance.new("TextLabel")
-	letter.Name = "Letter"
-	letter.BackgroundTransparency = 1
-	letter.Size = UDim2.fromScale(1, 1)
-	letter.Font = UITheme.Font
-	letter.TextSize = 18
-	letter.TextColor3 = C.text
-	letter.Text = fallback
-	letter.Parent = button
-	local icon = UITheme.icon(iconName, 22, C.text)
-	if icon then
-		icon.AnchorPoint = Vector2.new(0.5, 0.5)
-		icon.Position = UDim2.fromScale(0.5, 0.5)
-		icon.Parent = button
-		local function refresh()
-			letter.Visible = not icon.IsLoaded
-		end
-		icon:GetPropertyChangedSignal("IsLoaded"):Connect(refresh)
-		refresh()
+-- la tuile grossit au survol, se tasse à l'appui et rebondit au relâchement
+local function springy(button, tile)
+	tile.AnchorPoint = Vector2.new(0.5, 0.5)
+	tile.Position = UDim2.new(0.5, 0, 0.5, -2)
+	local tileScale = Instance.new("UIScale")
+	tileScale.Parent = tile
+	local hovered = false
+	local function to(value, duration, style)
+		UITheme.tween(tileScale, duration, { Scale = value }, style)
 	end
+	button.MouseEnter:Connect(function()
+		hovered = true
+		to(1.14, 0.18, Enum.EasingStyle.Back)
+		UITheme.play("Hover")
+	end)
+	button.MouseLeave:Connect(function()
+		hovered = false
+		to(1, 0.15)
+	end)
+	button.InputBegan:Connect(function(input)
+		if
+			input.UserInputType == Enum.UserInputType.MouseButton1
+			or input.UserInputType == Enum.UserInputType.Touch
+		then
+			to(0.88, 0.06)
+		end
+	end)
+	button.InputEnded:Connect(function(input)
+		if
+			input.UserInputType == Enum.UserInputType.MouseButton1
+			or input.UserInputType == Enum.UserInputType.Touch
+		then
+			to(hovered and 1.14 or 1, 0.25, Enum.EasingStyle.Back)
+		end
+	end)
 end
 
 -- bouton Démarrer : quatre carreaux corail (aucun logo de marque)
@@ -248,36 +293,41 @@ local startButton = taskButton("Start", 0)
 do
 	local grid = Instance.new("Frame")
 	grid.BackgroundTransparency = 1
-	grid.AnchorPoint = Vector2.new(0.5, 0.5)
-	grid.Position = UDim2.fromScale(0.5, 0.5)
-	grid.Size = UDim2.fromOffset(18, 18)
+	grid.Size = UDim2.fromOffset(24, 24)
 	grid.Parent = startButton
 	for i = 0, 3 do
 		local tile = Instance.new("Frame")
 		tile.BorderSizePixel = 0
 		tile.BackgroundColor3 = i == 0 and C.accent or C.accent2
-		tile.Position = UDim2.fromOffset((i % 2) * 10, math.floor(i / 2) * 10)
-		tile.Size = UDim2.fromOffset(8, 8)
+		tile.Position = UDim2.fromOffset((i % 2) * 13, math.floor(i / 2) * 13)
+		tile.Size = UDim2.fromOffset(11, 11)
 		tile.Parent = grid
-		UITheme.corner(tile, 2)
+		UITheme.corner(tile, 3)
 	end
+	springy(startButton, grid)
 end
 
 -- zone de droite : solde DevBux et horloge
-local right = Instance.new("Frame")
-right.Name = "Tray"
-right.BackgroundTransparency = 1
-right.AnchorPoint = Vector2.new(1, 0)
-right.Position = UDim2.new(1, -14, 0, 0)
-right.Size = UDim2.new(0, 220, 1, 0)
-right.Parent = taskbar
-local trayLayout = Instance.new("UIListLayout")
-trayLayout.FillDirection = Enum.FillDirection.Horizontal
-trayLayout.HorizontalAlignment = Enum.HorizontalAlignment.Right
-trayLayout.VerticalAlignment = Enum.VerticalAlignment.Center
-trayLayout.Padding = UDim.new(0, 14)
-trayLayout.SortOrder = Enum.SortOrder.LayoutOrder
-trayLayout.Parent = right
+local right = island("Tray", 1, UDim2.new(1, -12, 0, 0), 10)
+do -- pièce d'or devant le solde
+	local coin = Instance.new("Frame")
+	coin.Name = "Coin"
+	coin.LayoutOrder = 0
+	coin.Size = UDim2.fromOffset(18, 18)
+	coin.BackgroundColor3 = C.accent2
+	coin.BorderSizePixel = 0
+	UITheme.corner(coin, 9)
+	UITheme.sheen(coin, 0.75)
+	coin.Parent = right
+	local hole = Instance.new("Frame")
+	hole.AnchorPoint = Vector2.new(0.5, 0.5)
+	hole.Position = UDim2.fromScale(0.5, 0.5)
+	hole.Size = UDim2.fromOffset(6, 6)
+	hole.Rotation = 45
+	hole.BackgroundColor3 = UITheme.shade(C.accent2, 0.6)
+	hole.BorderSizePixel = 0
+	hole.Parent = coin
+end
 local function trayLabel(name, order, font, color)
 	local l = Instance.new("TextLabel")
 	l.Name = name
@@ -286,16 +336,22 @@ local function trayLabel(name, order, font, color)
 	l.Size = UDim2.fromOffset(0, 20)
 	l.LayoutOrder = order
 	l.Font = font
-	l.TextSize = 14
+	l.TextSize = 16
 	l.TextColor3 = color
 	l.Parent = right
 	return l
 end
-local balance = trayLabel("Balance", 1, UITheme.MonoFont, C.accent2)
+local balance = trayLabel("Balance", 1, UITheme.Font, C.accent2)
 local clock = trayLabel("Clock", 2, UITheme.MediumFont, C.text)
 local function refreshBalance()
 	local value = player:GetAttribute("AIC_DevBux")
-	balance.Text = type(value) == "number" and (tostring(math.floor(value)) .. " DB") or "— DB"
+	if type(value) ~= "number" then
+		balance.Text = "— DB"
+		return
+	end
+	UITheme.countTo(balance, math.floor(value), function(n)
+		return UITheme.number(n) .. " DB"
+	end)
 end
 player:GetAttributeChangedSignal("AIC_DevBux"):Connect(refreshBalance)
 refreshBalance()
@@ -311,17 +367,18 @@ local menu = Instance.new("Frame")
 menu.Name = "StartMenu"
 menu.AnchorPoint = Vector2.new(0.5, 1)
 menu.Position = UDim2.new(0.5, 0, 1, -TASKBAR_H - 10)
-menu.Size = UDim2.fromOffset(340, 300)
+menu.Size = UDim2.fromOffset(340, 366)
 menu.Visible = false
 menu.ZIndex = 1001
 menu.Parent = layer
-UITheme.stylePanel(menu, 10)
+UITheme.stylePanel(menu, 16)
+UITheme.popOnShow(menu, 0.92)
 local menuTitle = Instance.new("TextLabel")
 menuTitle.BackgroundTransparency = 1
 menuTitle.Position = UDim2.fromOffset(18, 12)
 menuTitle.Size = UDim2.new(1, -36, 0, 22)
 menuTitle.Font = UITheme.Font
-menuTitle.TextSize = 15
+menuTitle.TextSize = 18
 menuTitle.TextColor3 = C.text
 menuTitle.TextXAlignment = Enum.TextXAlignment.Left
 menuTitle.Text = "Applications"
@@ -345,8 +402,14 @@ footer.BackgroundColor3 = C.bg
 footer.BorderSizePixel = 0
 footer.AnchorPoint = Vector2.new(0, 1)
 footer.Position = UDim2.fromScale(0, 1)
-footer.Size = UDim2.new(1, 0, 0, 52)
+footer.Size = UDim2.new(1, 0, 0, 56)
 footer.Parent = menu
+UITheme.corner(footer, 16) -- coins bas arrondis comme le menu ; le haut reste droit
+local footerTop = Instance.new("Frame")
+footerTop.BackgroundColor3 = C.bg
+footerTop.BorderSizePixel = 0
+footerTop.Size = UDim2.fromScale(1, 0.5)
+footerTop.Parent = footer
 local power = UITheme.depthButton(footer, "Éteindre", C.steel, {
 	AnchorPoint = Vector2.new(1, 0.5),
 	Position = UDim2.new(1, -12, 0.5, 0),
@@ -407,7 +470,11 @@ local function rebuildApps()
 	for i, app in ipairs(AppRegistry.list()) do
 		local id = app.id
 		local button, dot = taskButton("App_" .. id, i)
-		glyph(button, app.icon, app.title:sub(1, 1))
+		local letter = app.title:sub(1, 1)
+		springy(
+			button,
+			UITheme.tile(button, { color = UITheme.Tints[id], size = 38, icon = app.icon, letter = letter })
+		)
 		button.Activated:Connect(function()
 			setMenu(false)
 			openFromTaskbar(id)
@@ -420,25 +487,29 @@ local function rebuildApps()
 		row.BackgroundColor3 = C.steel
 		row.BackgroundTransparency = 1
 		row.BorderSizePixel = 0
-		row.Size = UDim2.new(1, -6, 0, 40)
+		row.Size = UDim2.new(1, -8, 0, 46)
 		row.LayoutOrder = i
-		row.Font = UITheme.MediumFont
-		row.TextSize = 14
-		row.TextColor3 = C.text
-		row.TextXAlignment = Enum.TextXAlignment.Left
-		row.Text = "        " .. app.title
+		row.Text = ""
 		row.Parent = appList
-		UITheme.corner(row, 6)
-		local icon = UITheme.icon(app.icon, 20, C.accent)
-		if icon then
-			icon.Position = UDim2.fromOffset(10, 10)
-			icon.Parent = row
-		end
+		UITheme.corner(row, 10)
+		local tile = UITheme.tile(row, { color = UITheme.Tints[id], size = 34, icon = app.icon, letter = letter })
+		tile.Position = UDim2.fromOffset(6, 6)
+		local name = Instance.new("TextLabel")
+		name.BackgroundTransparency = 1
+		name.Position = UDim2.fromOffset(52, 0)
+		name.Size = UDim2.new(1, -60, 1, 0)
+		name.Font = UITheme.MediumFont
+		name.TextSize = 16
+		name.TextColor3 = C.text
+		name.TextXAlignment = Enum.TextXAlignment.Left
+		name.Text = app.title
+		name.Parent = row
 		row.MouseEnter:Connect(function()
-			row.BackgroundTransparency = 0.3
+			UITheme.tween(row, 0.1, { BackgroundTransparency = 0.3 })
+			UITheme.play("Hover")
 		end)
 		row.MouseLeave:Connect(function()
-			row.BackgroundTransparency = 1
+			UITheme.tween(row, 0.15, { BackgroundTransparency = 1 })
 		end)
 		row.Activated:Connect(function()
 			setMenu(false)
@@ -452,10 +523,10 @@ local function refreshIndicators()
 	for id, entry in pairs(appButtons) do
 		local open = wm:isOpen(id)
 		entry.dot.Visible = open
-		entry.dot.Size = UDim2.fromOffset(id == front and 16 or 6, 3)
-		entry.dot.BackgroundColor3 = id == front and C.accent or C.muted
-		entry.button:SetAttribute("Active", id == front)
-		entry.button.BackgroundTransparency = id == front and 0.6 or 1
+		UITheme.tween(entry.dot, 0.18, {
+			Size = UDim2.fromOffset(id == front and 18 or 6, 3),
+			BackgroundColor3 = id == front and C.text or C.muted,
+		})
 	end
 end
 AppRegistry.changed.Event:Connect(function()

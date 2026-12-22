@@ -37,7 +37,7 @@ end
 local requestRemote = remotes:WaitForChild(Constants.Remotes.Request)
 local updateRemote = remotes:WaitForChild(Constants.Remotes.Update)
 
-local COLORS = UITheme.Colors -- palette tirée de Developer City (métal sombre + néon cyan)
+local COLORS = UITheme.Colors -- palette commune (UITheme)
 
 local STATUS_TEXT = {
 	Pending = { "en attente", COLORS.muted },
@@ -120,7 +120,7 @@ local function label(parent, props)
 	return l
 end
 
--- bouton plat (style Claude Code) : accent = action principale, steel = secondaire
+-- bouton en relief : accent = action principale, steel = secondaire
 local function button(parent, text, color, props, icon)
 	return UITheme.depthButton(parent, text, color, props, icon and { icon = icon } or nil)
 end
@@ -297,6 +297,7 @@ chips.BorderSizePixel = 0
 chips.Position = UDim2.fromOffset(0, CHAT_TOP + CHAT_H + 8)
 chips.Size = UDim2.new(1, 0, 0, 32)
 chips.ScrollBarThickness = 0
+chips.ScrollBarImageTransparency = 1 -- sinon un trait blanc reste visible, même à 0
 chips.ScrollingDirection = Enum.ScrollingDirection.X
 chips.CanvasSize = UDim2.fromOffset(0, 0)
 chips.AutomaticCanvasSize = Enum.AutomaticSize.X
@@ -306,6 +307,7 @@ chipsLayout.FillDirection = Enum.FillDirection.Horizontal
 chipsLayout.Padding = UDim.new(0, 6)
 chipsLayout.SortOrder = Enum.SortOrder.LayoutOrder
 chipsLayout.Parent = chips
+padded(chips, 1, 1) -- filets et survol non rognés
 
 -- zone de saisie façon composer : champ + barre d'actions dans le même cadre
 local COMPOSER_TOP = CHAT_TOP + CHAT_H + 46
@@ -335,10 +337,10 @@ input.Size = UDim2.new(1, -24, 0, 52)
 input.Parent = composer
 -- le cadre s'éclaire quand on écrit
 input.Focused:Connect(function()
-	composerStroke.Color = COLORS.muted
+	UITheme.tween(composerStroke, 0.15, { Color = COLORS.accent })
 end)
 input.FocusLost:Connect(function()
-	composerStroke.Color = COLORS.border
+	UITheme.tween(composerStroke, 0.2, { Color = COLORS.border })
 end)
 
 local counter = label(composer, {
@@ -407,7 +409,23 @@ local summaryLabel = label(panel, {
 	TextWrapped = false,
 })
 
-local scroll = scrollList(panel, UDim2.fromOffset(0, STATUS_TOP + 24), UDim2.new(1, 0, 1, -(STATUS_TOP + 24)), 3)
+-- avancement : étapes terminées / étapes prévues
+local stepTrack, setStepProgress = UITheme.progress(panel, COLORS.accent, 6)
+stepTrack.Position = UDim2.fromOffset(0, STATUS_TOP + 22)
+stepTrack.Visible = false
+
+local scroll = scrollList(panel, UDim2.fromOffset(0, STATUS_TOP + 34), UDim2.new(1, 0, 1, -(STATUS_TOP + 34)), 3)
+-- tant qu'il n'y a rien à suivre, la zone dit à quoi elle sert
+local emptyHint = label(panel, {
+	Text = "La construction de ton jeu s'affichera ici, étape par étape.",
+	TextColor3 = COLORS.faint,
+	TextSize = 14,
+	TextXAlignment = Enum.TextXAlignment.Center,
+	TextYAlignment = Enum.TextYAlignment.Center,
+	Position = scroll.Position + UDim2.fromOffset(12, 0),
+	Size = scroll.Size - UDim2.fromOffset(24, 0),
+	ZIndex = 2,
+})
 
 -- ------------------------------------------------------------------ état local
 
@@ -461,7 +479,67 @@ local function clearChat()
 	chatOrder = 0
 end
 
+-- descend au dernier message, et y reste pendant que sa bulle prend sa taille finale
+local followUntil = 0
+local function stickToEnd()
+	if os.clock() < followUntil then
+		chatScroll.CanvasPosition = Vector2.new(0, math.max(0, chatScroll.AbsoluteCanvasSize.Y))
+	end
+end
+chatScroll:GetPropertyChangedSignal("AbsoluteCanvasSize"):Connect(stickToEnd)
+local function scrollToEnd()
+	followUntil = os.clock() + 0.5
+	task.defer(stickToEnd)
+end
+
+-- trois points qui sautent pendant que l'assistant prépare sa réponse
+local typingRow = nil
+local function setTyping(on)
+	if typingRow then
+		typingRow:Destroy()
+		typingRow = nil
+	end
+	if not on then
+		return
+	end
+	local row = Instance.new("Frame")
+	row.Name = "Typing"
+	row.BackgroundTransparency = 1
+	row.Size = UDim2.new(1, 0, 0, 20)
+	row.LayoutOrder = 1e6 -- toujours sous le dernier message
+	row.Parent = chatScroll
+	typingRow = row
+	local dots = {}
+	for i = 1, 3 do
+		local dot = Instance.new("Frame")
+		dot.Size = UDim2.fromOffset(7, 7)
+		dot.Position = UDim2.fromOffset(4 + (i - 1) * 12, 8)
+		dot.BackgroundColor3 = COLORS.accent
+		dot.BorderSizePixel = 0
+		dot.Parent = row
+		corner(dot, 4)
+		dots[i] = dot
+	end
+	task.spawn(function()
+		local started = os.clock()
+		while typingRow == row and os.clock() - started < 20 do -- garde-fou : réponse perdue
+			for i, dot in ipairs(dots) do
+				local wave = math.max(0, math.sin((os.clock() - started) * 7 - i * 0.9))
+				dot.Position = UDim2.fromOffset(4 + (i - 1) * 12, 8 - wave * 5)
+			end
+			task.wait()
+		end
+		if typingRow == row then
+			setTyping(false)
+		end
+	end)
+	scrollToEnd()
+end
+
 local function addBubble(role, text, color)
+	if role ~= "user" then
+		setTyping(false)
+	end
 	chatOrder += 1
 	-- comme Claude Code : le joueur dans une bulle relevée à droite, l'assistant en texte libre
 	-- précédé d'une pastille corail
@@ -488,24 +566,23 @@ local function addBubble(role, text, color)
 		padded(bubble, 8, 12)
 	else
 		local dot = Instance.new("Frame")
-		dot.Size = UDim2.fromOffset(6, 6)
-		dot.Position = UDim2.fromOffset(2, 7)
+		dot.Size = UDim2.fromOffset(8, 8)
+		dot.Position = UDim2.fromOffset(2, 5)
 		dot.BackgroundColor3 = color or COLORS.accent
 		dot.BorderSizePixel = 0
 		dot.Parent = row
-		corner(dot, 3)
+		corner(dot, 4)
 		bubble = label(row, {
 			Text = text,
 			TextColor3 = color or COLORS.text,
-			Position = UDim2.fromOffset(16, 0),
+			Position = UDim2.fromOffset(18, 0),
 			Size = UDim2.new(1, -18, 0, 0),
 			AutomaticSize = Enum.AutomaticSize.Y,
 			LineHeight = 1.1,
 		})
 	end
-	task.defer(function()
-		chatScroll.CanvasPosition = Vector2.new(0, math.max(0, chatScroll.AbsoluteCanvasSize.Y))
-	end)
+	UITheme.pop(bubble, 0.94, 0.2)
+	scrollToEnd()
 	return bubble
 end
 
@@ -522,11 +599,13 @@ local function clearList()
 			child:Destroy()
 		end
 	end
+	emptyHint.Visible = true
 end
 
 local lineOrder = 0
 local function addLine(text, color, bold, mono)
 	lineOrder += 1
+	emptyHint.Visible = false
 	return label(scroll, {
 		Text = text,
 		TextColor3 = color or COLORS.text,
@@ -564,11 +643,20 @@ local function render(status)
 
 	clearList()
 	lineOrder = 0
+	local done, total = 0, 0
 	for _, step in ipairs(status.steps or {}) do
+		total += 1
+		if step.status == "Completed" or step.status == "NeedsReview" then
+			done += 1
+		end
 		local info = STATUS_TEXT[step.status] or STATUS_TEXT.Pending
 		local mark = STEP_MARK[step.status] or "○"
 		addLine(("%s %s  %s"):format(mark, step.name, info[1]), info[2], step.id == status.currentStep, true)
 	end
+	stepTrack.Visible = total > 0
+	setStepProgress(total > 0 and done / total or 0)
+	stepTrack.Fill.BackgroundColor3 = isActive(status.state) and COLORS.accent
+		or (STATUS_TEXT[status.state] or STATUS_TEXT.Pending)[2]
 
 	for _, e in ipairs(status.errors or {}) do
 		addLine(("× Erreur %s : %s"):format(tostring(e.code), tostring(e.message)), COLORS.danger, false, true)
@@ -617,6 +705,7 @@ end
 local function showMessage(text, color)
 	clearList()
 	lineOrder = 0
+	stepTrack.Visible = false
 	summaryLabel.Text = text
 	summaryLabel.TextColor3 = color or COLORS.text
 end
@@ -869,6 +958,7 @@ function sendMessage(text)
 	end
 	hideOverlays()
 	showMessage("Message envoyé...", COLORS.accent)
+	setTyping(true)
 	requestRemote:FireServer("Chat", { message = text, mode = mode, conversationId = currentChat })
 end
 
@@ -910,6 +1000,7 @@ newButton.Activated:Connect(function()
 	renderChips()
 	showGreeting()
 	clearList()
+	stepTrack.Visible = false
 	summaryLabel.Text = ""
 	refreshControls()
 end)
@@ -919,6 +1010,7 @@ end)
 -- Assistant IA : le panneau entier, reparenté dans la fenêtre (et rendu au ScreenGui avant
 -- qu'elle soit détruite, sinon fermer la fenêtre détruirait le panneau)
 local panelStroke = panel:FindFirstChildOfClass("UIStroke")
+local panelShadow = panel:FindFirstChildOfClass("UIShadow") -- la fenêtre DevOS a déjà la sienne
 AppRegistry.register({
 	id = "assistant",
 	title = "Assistant IA",
@@ -928,6 +1020,7 @@ AppRegistry.register({
 	mount = function(container)
 		sizeLimit.Parent = nil
 		panelStroke.Enabled = false
+		panelShadow.Enabled = false
 		panel.BackgroundTransparency = 1
 		panel.Parent = container
 		panel.Visible = true
@@ -939,6 +1032,7 @@ AppRegistry.register({
 		panel.Parent = gui
 		sizeLimit.Parent = panel
 		panelStroke.Enabled = true
+		panelShadow.Enabled = true
 		panel.BackgroundTransparency = 0
 		panel.AnchorPoint = Vector2.new(1, 0)
 		panel.Size = UDim2.new(0.42, 0, 1, -112)
@@ -1092,6 +1186,7 @@ updateRemote.OnClientEvent:Connect(function(message)
 			end
 			return
 		end
+		setTyping(false)
 		currentChat = message.conversationId
 		for _, turn in ipairs(message.added or {}) do
 			addBubble(turn.role, tostring(turn.text))
@@ -1136,6 +1231,7 @@ updateRemote.OnClientEvent:Connect(function(message)
 			render(message.status)
 		end
 	elseif message.type == "Error" then
+		setTyping(false)
 		UITheme.play("Fail")
 		-- erreur de validation/autorisation avant ou pendant la génération
 		if currentState ~= nil and not isActive(currentState) then

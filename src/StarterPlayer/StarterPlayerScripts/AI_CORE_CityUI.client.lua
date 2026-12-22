@@ -29,7 +29,7 @@ if not remote then
 	return
 end
 
--- palette commune (UITheme, style Claude Code / Codex) ; anciens noms gardés pour la lisibilité
+-- palette commune (UITheme) ; anciens noms gardés pour la lisibilité
 local THEME = UITheme.Colors
 local COLORS = {
 	bg = THEME.field,
@@ -82,12 +82,12 @@ local function label(parent, text, size, color, font)
 	return l
 end
 
--- bouton plat du thème (sons survol / appui, réduction à l'appui)
+-- bouton en relief du thème (sons survol / appui, enfoncement)
 local function button(parent, text, color, width, icon)
 	-- avec une icône importée, le bouton s'élargit de sa place (icône 16 + écart 6)
 	local extra = icon and UITheme.hasIcon(icon) and 22 or 0
 	return UITheme.depthButton(parent, text, color or COLORS.cyan, {
-		Size = UDim2.fromOffset((width or 110) + extra, 28),
+		Size = UDim2.fromOffset((width or 110) + extra, 30),
 		TextSize = 14,
 	}, icon and { icon = icon } or nil)
 end
@@ -115,8 +115,9 @@ note.TextSize = 16
 note.TextWrapped = true
 note.Visible = false
 note.Parent = gui
-corner(note)
+UITheme.stylePanel(note, 12)
 stroke(note, COLORS.red) -- refus : seul le filet est rouge
+UITheme.popOnShow(note, 0.85)
 UITheme.labelIcon(note, "info", { size = 18, color = COLORS.red })
 local noteToken = 0
 -- confettis autour du personnage (studio fondé ou rejoint) : effet local uniquement
@@ -206,6 +207,7 @@ local function showBanner(text, color)
 		bannerIcon.ImageColor3 = color or COLORS.cyan
 		bannerIcon.ImageTransparency = 0
 	end
+	UITheme.pop(banner, 0.8, 0.3)
 	local info = TweenInfo.new(0.8, Enum.EasingStyle.Quad, Enum.EasingDirection.In, 0, false, 2.2)
 	TweenService:Create(banner, info, { TextTransparency = 1, BackgroundTransparency = 1 }):Play()
 	TweenService:Create(bannerBar, info, { BackgroundTransparency = 1 }):Play()
@@ -233,7 +235,8 @@ info.Size = UDim2.fromOffset(460, 0)
 info.AutomaticSize = Enum.AutomaticSize.Y
 info.Visible = false
 info.Parent = gui
-UITheme.stylePanel(info, 14)
+UITheme.stylePanel(info, 16)
+UITheme.popOnShow(info)
 local infoPad = Instance.new("UIPadding")
 infoPad.PaddingLeft, infoPad.PaddingRight = UDim.new(0, 20), UDim.new(0, 20)
 infoPad.PaddingTop, infoPad.PaddingBottom = UDim.new(0, 18), UDim.new(0, 18)
@@ -369,6 +372,7 @@ panel.AutomaticCanvasSize = Enum.AutomaticSize.Y
 panel.CanvasSize = UDim2.new()
 panel.Visible = false
 panel.Parent = gui
+UITheme.popOnShow(panel, 0.94)
 local pad = Instance.new("UIPadding")
 pad.PaddingLeft, pad.PaddingRight, pad.PaddingTop, pad.PaddingBottom =
 	UDim.new(0, 14), UDim.new(0, 14), UDim.new(0, 14), UDim.new(0, 14)
@@ -394,13 +398,9 @@ end
 local function row(height)
 	local f = Instance.new("Frame")
 	f.Size = UDim2.new(1, 0, 0, height or 36)
-	f.BackgroundColor3 = COLORS.row
-	f.BorderSizePixel = 0
 	f.LayoutOrder = nextOrder()
 	f.Parent = panel
-	corner(f, 8)
-	stroke(f)
-	f:FindFirstChildOfClass("UIStroke").Transparency = 0.5
+	UITheme.styleCard(f, 10)
 	return f
 end
 
@@ -535,8 +535,13 @@ function refreshPanel()
 				send("Rename", { name = box.Text })
 			end)
 		end
-		local leave =
-			button(panel, state.role == "owner" and "Fermer mon studio" or "Quitter le studio", COLORS.red, 200, "exit")
+		local leave = button(
+			panel,
+			state.role == "owner" and "Fermer mon studio" or "Quitter le studio",
+			COLORS.steel,
+			200,
+			"exit"
+		)
 		leave.LayoutOrder = nextOrder()
 		leave.Activated:Connect(function()
 			send("Leave")
@@ -594,7 +599,8 @@ invitePanel.Position = UDim2.fromScale(0.5, 0.16)
 invitePanel.Size = UDim2.fromOffset(440, 96)
 invitePanel.Visible = false
 invitePanel.Parent = gui
-UITheme.stylePanel(invitePanel, 14)
+UITheme.stylePanel(invitePanel, 16)
+UITheme.popOnShow(invitePanel, 0.8)
 local inviteText = label(invitePanel, "", 44, COLORS.text, UITheme.MediumFont)
 inviteText.Position = UDim2.fromOffset(14, 6)
 inviteText.Size = UDim2.new(1, -28, 0, 44)

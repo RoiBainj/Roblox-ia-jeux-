@@ -28,7 +28,7 @@ local AppRegistry = require(script.Parent.AppRegistry)
 local UITheme = require(Shared.UITheme)
 
 local C = UITheme.Colors
-local TITLE_H = 32
+local TITLE_H = 36
 
 local WindowManager = {}
 WindowManager.__index = WindowManager
@@ -60,22 +60,37 @@ local function titleButton(parent, name, text, order, hoverColor)
 	local b = Instance.new("TextButton")
 	b.Name = name
 	b.AutoButtonColor = false
-	b.BackgroundColor3 = hoverColor
 	b.BackgroundTransparency = 1
 	b.BorderSizePixel = 0
 	b.Size = UDim2.fromOffset(44, TITLE_H)
 	b.LayoutOrder = order
+	b.ZIndex = 2
 	b.Font = UITheme.BodyFont
 	b.TextSize = 16
 	b.TextColor3 = C.muted
 	b.Text = text
 	b.Parent = parent
+	-- pastille de survol plus petite que la zone cliquable, avec le signe recopié par-dessus
+	local pill = Instance.new("TextLabel")
+	pill.Name = "Pill"
+	pill.AnchorPoint = Vector2.new(0.5, 0.5)
+	pill.Position = UDim2.fromScale(0.5, 0.5)
+	pill.Size = UDim2.new(1, -8, 1, -10)
+	pill.BackgroundColor3 = hoverColor
+	pill.BackgroundTransparency = 1
+	pill.Font = b.Font
+	pill.TextSize = b.TextSize
+	pill.TextColor3 = C.text
+	pill.TextTransparency = 1
+	pill.Text = text
+	pill.Parent = b
+	UITheme.corner(pill, 8)
 	b.MouseEnter:Connect(function()
-		b.BackgroundTransparency = 0
+		UITheme.tween(pill, 0.1, { BackgroundTransparency = 0, TextTransparency = 0 })
 		b.TextColor3 = C.text
 	end)
 	b.MouseLeave:Connect(function()
-		b.BackgroundTransparency = 1
+		UITheme.tween(pill, 0.15, { BackgroundTransparency = 1, TextTransparency = 1 })
 		b.TextColor3 = C.muted
 	end)
 	return b
@@ -97,7 +112,7 @@ function WindowManager:_build(app)
 	frame.Position = UDim2.new(0.5, (k - 2) * 26, 0.47, (k - 2) * 22)
 	frame.Size = app.size or UDim2.fromScale(0.62, 0.76)
 	frame.ClipsDescendants = true
-	UITheme.stylePanel(frame, 8)
+	UITheme.stylePanel(frame, 12)
 	local limit = Instance.new("UISizeConstraint")
 	limit.MinSize = Vector2.new(300, 200)
 	limit.Parent = frame
@@ -108,15 +123,28 @@ function WindowManager:_build(app)
 	bar.BorderSizePixel = 0
 	bar.Size = UDim2.new(1, 0, 0, TITLE_H)
 	bar.Parent = frame
-	local icon = UITheme.icon(app.icon, 16, C.accent)
-	if icon then
-		icon.Position = UDim2.fromOffset(12, (TITLE_H - 16) / 2)
-		icon.Parent = bar
-	end
+	-- coins hauts arrondis comme la fenêtre ; le bas de la barre reste droit
+	UITheme.corner(bar, 12)
+	local square = Instance.new("Frame")
+	square.BackgroundColor3 = C.bg
+	square.BorderSizePixel = 0
+	square.AnchorPoint = Vector2.new(0, 1)
+	square.Position = UDim2.fromScale(0, 1)
+	square.Size = UDim2.fromScale(1, 0.5)
+	square.Parent = bar
+	local tile = UITheme.tile(bar, {
+		color = UITheme.Tints[app.id],
+		size = 22,
+		icon = app.icon,
+		letter = app.title:sub(1, 1),
+	})
+	tile.Position = UDim2.fromOffset(10, (TITLE_H - 22) / 2)
+	tile.ZIndex = 2
 	local title = Instance.new("TextLabel")
 	title.Name = "Title"
 	title.BackgroundTransparency = 1
-	title.Position = UDim2.fromOffset(icon and 36 or 12, 0)
+	title.Position = UDim2.fromOffset(42, 0)
+	title.ZIndex = 2
 	title.Size = UDim2.new(1, -180, 1, 0)
 	title.Font = UITheme.MediumFont
 	title.TextSize = 14
@@ -132,6 +160,7 @@ function WindowManager:_build(app)
 	buttons.AnchorPoint = Vector2.new(1, 0)
 	buttons.Position = UDim2.fromScale(1, 0)
 	buttons.Size = UDim2.new(0, 132, 1, 0)
+	buttons.ZIndex = 2
 	buttons.Parent = bar
 	local layout = Instance.new("UIListLayout")
 	layout.FillDirection = Enum.FillDirection.Horizontal
@@ -224,6 +253,7 @@ end
 
 function WindowManager:open(appId)
 	local w = self._windows[appId]
+	local appearing = not w or not w.frame.Visible
 	if not w then
 		local app = self._registry.get(appId)
 		if not app then
@@ -233,7 +263,7 @@ function WindowManager:open(appId)
 		w = { frame = frame, content = content, maximized = false }
 		self._windows[appId] = w
 		if self._compact() then
-			self:toggleMaximize(appId) -- téléphone : une fenêtre à la fois, en plein bureau
+			self:toggleMaximize(appId, true) -- téléphone : une fenêtre à la fois, en plein bureau
 		end
 		local ok, err = pcall(app.mount, content)
 		if not ok then
@@ -241,8 +271,11 @@ function WindowManager:open(appId)
 		end
 	end
 	w.frame.Visible = true
-	self:_clamp(w.frame)
+	self:_clamp(w.frame) -- avant le rebond : la taille mesurée doit être la taille finale
 	self:_front(appId)
+	if appearing then
+		UITheme.pop(w.frame, 0.92)
+	end
 	self.changed:Fire()
 	return w.frame
 end
@@ -255,16 +288,30 @@ function WindowManager:minimize(appId)
 	end
 end
 
-function WindowManager:toggleMaximize(appId)
+function WindowManager:toggleMaximize(appId, instant)
 	local w = self._windows[appId]
 	if not w then
 		return
 	end
+	local position, size = UDim2.fromScale(0.5, 0.5), UDim2.fromScale(1, 1)
 	if w.maximized then
-		w.frame.Position, w.frame.Size = w.saved[1], w.saved[2]
+		position, size = w.saved[1], w.saved[2]
 	else
-		w.saved = { w.frame.Position, w.frame.Size }
-		w.frame.Position, w.frame.Size = UDim2.fromScale(0.5, 0.5), UDim2.fromScale(1, 1)
+		-- cible en cours si on reclique pendant l'animation, sinon place actuelle
+		w.saved = w.moving and w.saved or { w.frame.Position, w.frame.Size }
+	end
+	if instant then
+		w.frame.Position, w.frame.Size = position, size
+	else
+		local tween = UITheme.tween(w.frame, 0.2, { Position = position, Size = size }, Enum.EasingStyle.Quint)
+		w.moving = tween
+		if tween then
+			tween.Completed:Once(function()
+				if w.moving == tween then
+					w.moving = nil
+				end
+			end)
+		end
 	end
 	w.maximized = not w.maximized
 end
