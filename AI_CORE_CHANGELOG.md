@@ -103,3 +103,10 @@
 - Vérifié en Play (un joueur) : les 7 menus, achat d'un modèle et de matériel, jeu créé avec Zénith, affichage sur iPhone 6 Plus simulé.
 - **Non vérifié** : place publiée, sauvegarde réelle (DataStore indisponible en local), vrai écran tactile.
 - Les nouveaux genres de mini-jeux sont enrichis aussi ; en « facile », pas d'ennemis en plus ni de labyrinthe agrandi. Fusionné dans `pc-devos` : 232 tests, 0 échec.
+
+## 0.5.20 — 2026-12-22 — icônes 3D et fonds animés des fenêtres
+- 16 logos en version 3D et 14 images d'effets (`assets/logos/png3d`, `assets/fx`, `tools/icons/make_fx.py`), envoyés par Open Cloud et autorisés pour l'univers 10792684789.
+- `Backdrop` : un fond animé par fenêtre de la ville (Boutique, Jeux, Mes jeux, Progrès, Studios), gerbe de pièces après un achat, un cadeau ou une quête. Il s'efface pendant la marche, s'allège sur téléphone ou si le jeu rame, et reste fixe avec « Réduire les animations ».
+- Ouverture des fenêtres en ressort, lignes en cascade, boutons du HUD animés. Le conseil du haut se cache quand une fenêtre est ouverte.
+- Vérifié : 233 tests, 0 échec ; stylua, selene 0/0. Play sur une copie avec les images intégrées : les 5 fenêtres, achat, cadeau, marche, fermeture, iPhone 13 simulé, animations réduites (forcées dans la copie).
+- **Non vérifié** : chargement des images envoyées dans la place publiée, vrai téléphone, fenêtres du PC en jeu. **Non publié.**
