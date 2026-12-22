@@ -222,6 +222,39 @@ return function()
 		ok(powers[5] > powers[1], "plus de pouvoirs avec Zénith")
 	end)
 
+	T:test("Zénith : chaque genre de mini-jeu reste valide et reçoit ses 4 surprises", function()
+		for i, idea in ipairs({
+			"obby",
+			"tour",
+			"tour avec lave qui monte",
+			"zombies",
+			"survie",
+			"labyrinthe hanté",
+			"course",
+			"simulateur",
+			"chasse au trésor",
+			"obby avec des zombies",
+			"labyrinthe facile",
+		}) do
+			TestEnv.with(nil, function(env)
+				local profile = { model = "ModelZenith", purchases = { ModelZenith = true }, games = {} }
+				local req = generate(env, 4500 + i, profile, idea)
+				ok(req and req.state == "Completed", idea .. " : " .. tostring(req and req.state))
+				local container = env.deps.RequestManager:Get(req.id).data.buildResult.container
+				local n, seen = 0, {}
+				for _, d in ipairs(container:GetDescendants()) do
+					if CollectionService:HasTag(d, Constants.Tags.PowerUp) then
+						local index = d:GetAttribute("AIC_Index")
+						no(seen[index], idea .. " : numéro de pouvoir en double")
+						seen[index] = true
+						n += d:GetAttribute("AIC_Mechanic") == "ModelBoost" and 1 or 0
+					end
+				end
+				eq(n, 4, idea .. " : surprises")
+			end)
+		end
+	end)
+
 	T:test("Décor : jamais solide, remplacé sans doublon, absent des anciens jeux", function()
 		TestEnv.with(nil, function(env)
 			local builder = env.deps.GameBuilder

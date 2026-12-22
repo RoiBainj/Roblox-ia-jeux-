@@ -2,26 +2,24 @@
 --[[
 	ConversationManager — suivi de conversation par jeu, avec sauvegarde.
 
-	Une conversation = un jeu. Le joueur décrit son jeu en plusieurs messages ; l'assistant
-	(règles déterministes, aucun modèle externe) pose au plus MaxClarifyRounds tours de questions
-	sur ce qui manque (type de jeu, but, difficulté/durée), puis lance la génération avec la
-	demande reconstruite à partir de TOUS les messages du joueur. Après une première génération,
-	chaque nouveau message est une modification : la demande est reconstruite (messages
-	précédents + nouveau) et enregistrée comme nouvelle VERSION du même projet.
+	Une conversation = un jeu. Une idée de quelques mots suffit (« zombies », « tour de lave ») :
+	la génération part tout de suite, sans question ; ce qui n'est pas dit est choisi par la recette
+	du genre (Engines/Recipes). « go » sans idée ou « surprise » : l'assistant invente l'idée.
+	Après une première génération, chaque nouveau message est une modification : la demande est
+	reconstruite (messages précédents + nouveau) et enregistrée comme nouvelle VERSION du projet.
 
 	LIMITES ASSUMÉES
-	  - Les questions et réponses sont des règles de mots-clés, pas une compréhension du langage.
-	  - On peut AJOUTER ou préciser (« ajoute des pièces », « sans zombies », « plus difficile »),
-	    pas retirer un élément déjà demandé (aucune édition fine du jeu déjà construit : il est
-	    reconstruit depuis la demande complète).
+	  - Les réponses sont des règles de mots-clés, pas une compréhension du langage.
+	  - On peut ajouter, préciser ou retirer (« ajoute des pièces », « sans zombies »), mais le jeu
+	    est reconstruit depuis la demande complète (aucune édition fine du jeu déjà construit).
 	  - Sauvegarde : DataStore via SaveManager ; en Studio sans accès aux API, la conversation
 	    reste en mémoire et l'erreur est exposée (saveError), jamais masquée.
 
 	API :
-		ConversationManager.new({ errors, config, promptEngine, registry, save?, clock?, idGenerator? })
+		ConversationManager.new({ errors, config, promptEngine, registry, save?, clock?, idGenerator?, random? })
 		:Message(userId, text, conversationId?) -> (reply) | (nil, ErrorRecord)
 			reply = { conversationId, title, action = "ask" | "build", prompt?, added = { turn... },
-			          questions = { string }, detected = { ... } }
+			          detected = { ... } }
 		:RecordResult(userId, conversationId, requestResult)   ajoute le résumé du jeu construit
 		:AddAssistant(userId, conversationId, text)
 		:GetProjectId(userId, conversationId) / :SetProjectId(userId, conversationId, projectId)
@@ -33,6 +31,7 @@
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("AI_CORE_Shared")
 local Constants = require(Shared:WaitForChild("Constants"))
 local Code = Constants.ErrorCode
+local Recipes = require(script.Parent.Parent.Engines.Recipes)
 local Themes = require(script.Parent.Parent.Engines.Themes)
 
 local ConversationManager = {}
@@ -132,6 +131,25 @@ local function isGo(text)
 	return core
 end
 
+-- « surprise », « surprends-moi », « un jeu au hasard » : l'assistant choisit l'idée.
+local SURPRISE = {
+	surprise = true,
+	surprends = true,
+	surprend = true,
+	hasard = true,
+	aleatoire = true,
+	random = true,
+}
+
+local function isSurprise(text)
+	local count, found = 0, false
+	for tok in normalize(text):gmatch("%S+") do
+		count += 1
+		found = found or SURPRISE[tok] == true
+	end
+	return found and count <= 6
+end
+
 function ConversationManager.new(deps)
 	assert(
 		type(deps) == "table" and deps.errors and deps.config and deps.promptEngine and deps.registry,
@@ -145,6 +163,7 @@ function ConversationManager.new(deps)
 		_registry = deps.registry,
 		_save = deps.save,
 		_clock = deps.clock or os.time,
+		_random = deps.random or Random.new(),
 		_newId = deps.idGenerator or function()
 			counter += 1
 			return ("chat-%d-%04d"):format(os.time(), counter) .. tostring(math.random(1000, 9999))
@@ -245,44 +264,35 @@ end
 
 -- ------------------------------------------------------------------------------ style des réponses
 --[[
-	Les réponses suivent le déroulé d'un assistant comme Claude (gabarits fixes, aucun modèle) :
-	  1. récapituler ce qui a été compris (liste à puces) ;
-	  2. poser quelques questions numérotées, chacune avec des exemples, et laisser « go » pour
-	     choisir à la place du joueur ;
-	  3. annoncer le plan avant de construire ;
-	  4. pour une modification : lister précisément ce qui change (avant → après) ;
-	  5. faire un bilan honnête (fait / pas fait / à savoir) et proposer la suite.
+	Gabarits fixes, aucun modèle. Première demande : dire en deux phrases le jeu qui se construit.
+	Modification : lister ce qui change (avant → après). Fin : bilan honnête (fait / pas fait / à
+	savoir) et idées de suite.
 ]]
 
-local GOAL_LABEL = {
-	ReachGoal = "atteindre l'arrivée",
-	CollectItems = "ramasser des objets",
-	Survive = "survivre",
-	Escape = "s'échapper",
-	Win = "gagner",
-	Explore = "explorer",
-	Build = "construire",
-	Defeat = "battre des ennemis",
-}
 local QUANTITY_LABEL = {
 	platforms = "plateformes",
 	collectibles = "objets à ramasser",
 	hazards = "dangers",
 	checkpoints = "points de contrôle",
 	lives = "vies",
-	seconds = "secondes (objectif chrono)",
+	seconds = "secondes",
+	enemies = "ennemis",
+	waves = "vagues",
 }
-local QUANTITY_ORDER = { "platforms", "collectibles", "hazards", "checkpoints", "lives", "seconds" }
+local QUANTITY_ORDER = { "platforms", "collectibles", "hazards", "checkpoints", "lives", "seconds", "enemies", "waves" }
 local PARAM_LABEL = {
 	["Parkour.platformCount"] = "plateformes",
-	["Parkour.maxGap"] = "studs d'écart max",
 	["Parkour.hazardCount"] = "dangers",
 	["Collectibles.count"] = "objets",
 	["Checkpoints.count"] = "points de contrôle",
 	["Lives.lives"] = "vies",
 	["Timer.parSeconds"] = "s d'objectif chrono",
 	["Progression.requiredPercent"] = "% des objets requis",
-	["Exploration.mapSize"] = "studs de carte",
+	["Enemies.count"] = "ennemis",
+	["Enemies.waves"] = "vague(s)",
+	["Survival.seconds"] = "s à survivre",
+	["Race.lanes"] = "lignes droites",
+	["Economy.goalPrice"] = "pièces pour le monument",
 }
 local SMALLTALK = {
 	merci = true,
@@ -388,12 +398,10 @@ end
 
 -- Ce qui a été compris, sous une forme comparable d'un message à l'autre (sauvegardable).
 function ConversationManager:_detect(analysis)
-	local d = { genre = analysis.genre, mechanics = {}, goals = {}, quantities = {} }
+	local recipe = Recipes.Get(analysis.recipe) or Recipes.Fallback(analysis.seedText)
+	local d = { recipe = recipe.id, genre = analysis.genre, mechanics = {}, excluded = {}, quantities = {} }
 	for _, m in ipairs(analysis.mechanics) do
 		table.insert(d.mechanics, m.id)
-	end
-	for _, g in ipairs(analysis.goals or {}) do
-		table.insert(d.goals, g)
 	end
 	for _, c in ipairs(analysis.constraints or {}) do
 		local theme = c:match("^Theme:(%w+)$")
@@ -405,6 +413,12 @@ function ConversationManager:_detect(analysis)
 			d.difficulty = "difficile"
 		elseif c == "Length:Short" then
 			d.length = "court"
+		elseif c == "Length:Long" then
+			d.length = "long"
+		elseif c == "Twist:Boss" then
+			d.boss = true
+		elseif c:sub(1, 8) == "Exclude:" then
+			table.insert(d.excluded, c:sub(9))
 		end
 	end
 	for k, v in pairs(analysis.quantities or {}) do
@@ -414,126 +428,41 @@ function ConversationManager:_detect(analysis)
 	return d
 end
 
-function ConversationManager:_bullets(d)
-	local lines = {}
-	table.insert(lines, "• Type de jeu : " .. (d.genre or "pas encore précisé"))
-	if #d.goals > 0 then
-		local goals = {}
-		for _, g in ipairs(d.goals) do
-			table.insert(goals, GOAL_LABEL[g] or g)
+-- Annonce de la première construction : le jeu imaginé, en clair.
+function ConversationManager:_planText(d)
+	local recipe = Recipes.Get(d.recipe)
+	local lines = { ("C'est parti ! Je te construis un jeu de type « %s » : %s."):format(recipe.label, recipe.pitch) }
+	local extras, planned = {}, {}
+	for _, id in ipairs(d.mechanics) do
+		local def = self._registry:Get(id)
+		if def and def.status ~= Constants.MechanicStatus.Implemented then
+			table.insert(planned, self:_mechanicName(id))
+		elseif id ~= "Exploration" and not table.find(recipe.mechanics, id) then
+			table.insert(extras, self:_mechanicName(id))
 		end
-		table.insert(lines, "• But : " .. table.concat(goals, ", "))
-	end
-	if #d.mechanics > 0 then
-		local names = {}
-		for _, id in ipairs(d.mechanics) do
-			table.insert(names, self:_mechanicName(id))
-		end
-		table.insert(lines, "• Éléments : " .. table.concat(names, ", "))
-	end
-	local settings = {}
-	if d.difficulty then
-		table.insert(settings, d.difficulty)
-	end
-	if d.length then
-		table.insert(settings, d.length)
 	end
 	for _, k in ipairs(QUANTITY_ORDER) do
 		if d.quantities[k] then
-			table.insert(settings, ("%d %s"):format(d.quantities[k], QUANTITY_LABEL[k]))
+			table.insert(extras, ("%d %s"):format(d.quantities[k], QUANTITY_LABEL[k]))
 		end
 	end
-	if #settings > 0 then
-		table.insert(lines, "• Réglages : " .. table.concat(settings, ", "))
+	for _, setting in ipairs({ d.difficulty or false, d.length or false }) do
+		if setting then
+			table.insert(extras, setting)
+		end
+	end
+	if #extras > 0 then
+		table.insert(lines, "Avec aussi : " .. table.concat(extras, ", ") .. ".")
 	end
 	if d.theme then
-		table.insert(lines, "• Décor : " .. themeName(d.theme))
+		table.insert(lines, "Décor : " .. themeName(d.theme) .. ".")
 	end
-	return lines
-end
-
-function ConversationManager:_missing(analysis)
-	local questions = {}
-	if #analysis.mechanics == 0 then
-		table.insert(
-			questions,
-			"Quel type de jeu veux-tu ? Par exemple : un obby (parcours d'obstacles), une aventure à explorer, un jeu de collecte de pièces."
-		)
-	end
-	if #analysis.goals == 0 then
-		table.insert(
-			questions,
-			"Quel est le but du joueur ? Par exemple : atteindre l'arrivée, ramasser tous les objets, survivre."
-		)
-	end
-	local hasDifficulty, hasLength, hasTheme = false, false, false
-	for _, c in ipairs(analysis.constraints) do
-		if c:sub(1, 11) == "Difficulty:" then
-			hasDifficulty = true
-		elseif c:sub(1, 7) == "Length:" then
-			hasLength = true
-		elseif c:sub(1, 6) == "Theme:" then
-			hasTheme = true
-		end
-	end
-	if not hasDifficulty and not hasLength then
-		table.insert(
-			questions,
-			"Plutôt facile ou difficile, court ou long ? Tu peux aussi donner des nombres : « 15 plateformes », « 20 pièces », « 3 vies »."
-		)
-	end
-	-- le décor n'est demandé que s'il y a déjà d'autres questions (il ne bloque jamais la génération)
-	if #questions > 0 and not hasTheme then
-		table.insert(questions, "Un décor ? Volcan (lave), glace, jungle, espace, bonbons ou nuit.")
-	end
-	return questions
-end
-
--- Plan annoncé avant la première construction.
-function ConversationManager:_planText(d)
-	local implemented, planned = {}, {}
-	for _, id in ipairs(d.mechanics) do
-		local def = self._registry:Get(id)
-		if def and def.status == Constants.MechanicStatus.Implemented then
-			if id ~= "Exploration" then
-				table.insert(implemented, def.name)
-			end
-		else
-			table.insert(planned, self:_mechanicName(id))
-		end
-	end
-	local lines = { "Parfait, j'ai ce qu'il me faut. Voici le plan :" }
-	local n = 0
-	local function step(text)
-		n += 1
-		table.insert(lines, ("%d. %s"):format(n, text))
-	end
-	step("Créer la carte et le point de départ dans ta base")
-	if #implemented > 0 then
-		step("Installer : " .. table.concat(implemented, ", "))
-	end
-	if d.theme then
-		step("Appliquer le décor " .. themeName(d.theme))
-	end
-	step("Vérifier que tout est jouable (écarts de saut, arrivée atteignable...)")
-	step("Sauvegarder le projet")
 	if #planned > 0 then
-		table.insert(
-			lines,
-			"À savoir : je ne sais pas encore construire "
-				.. table.concat(planned, ", ")
-				.. " (c'est prévu, je le note)."
-		)
+		table.insert(lines, "Je ne sais pas encore construire : " .. table.concat(planned, ", ") .. ".")
 	end
 	if #d.unknown > 0 then
-		table.insert(
-			lines,
-			"Je n'ai pas reconnu : « "
-				.. table.concat(d.unknown, " » ; « ")
-				.. " ». Je le garde comme idée pour plus tard."
-		)
+		table.insert(lines, "Je n'ai pas reconnu : « " .. table.concat(d.unknown, " » ; « ") .. " ».")
 	end
-	table.insert(lines, "Je m'y mets, je te fais un bilan dès que c'est prêt.")
 	return table.concat(lines, "\n")
 end
 
@@ -548,6 +477,36 @@ function ConversationManager:_diffText(before, after)
 		if not had[id] then
 			table.insert(changes, "• Ajout : " .. self:_mechanicName(id))
 		end
+	end
+	local has, removed = {}, {}
+	for _, id in ipairs(after.mechanics) do
+		has[id] = true
+	end
+	for _, id in ipairs(before.mechanics or {}) do
+		if not has[id] then
+			removed[id] = true
+		end
+	end
+	for _, id in ipairs(after.excluded or {}) do
+		if not table.find(before.excluded or {}, id) then
+			removed[id] = true
+		end
+	end
+	for id in pairs(removed) do
+		table.insert(changes, "• Retrait : " .. self:_mechanicName(id))
+	end
+	-- anciennes conversations : genre de mini-jeu non mémorisé
+	if before.recipe and after.recipe ~= before.recipe then
+		table.insert(
+			changes,
+			("• Type de jeu : %s → %s"):format(Recipes.Get(before.recipe).label, Recipes.Get(after.recipe).label)
+		)
+	end
+	if after.boss and not before.boss then
+		table.insert(changes, "• Ajout : un boss")
+	end
+	if after.length ~= before.length and after.length then
+		table.insert(changes, ("• Durée : %s → %s"):format(before.length or "normale", after.length))
 	end
 	if after.theme ~= before.theme and after.theme then
 		table.insert(
@@ -571,15 +530,17 @@ function ConversationManager:_diffText(before, after)
 		end
 	end
 	if #changes == 0 then
-		return "Je reconstruis le jeu avec ta demande, mais je n'y ai pas repéré de changement précis. "
-			.. "Pour être sûr que je comprenne, essaie par exemple « ajoute un chrono », « décor glace », « 20 pièces » ou « plus difficile »."
+		return "Je te prépare une autre version du même jeu. "
+			.. "Pour changer quelque chose de précis : « ajoute un boss », « sans pièces », « décor glace », « plus difficile »."
 	end
-	return "D'accord, je modifie ton jeu :\n"
-		.. table.concat(changes, "\n")
-		.. "\nJe reconstruis une nouvelle version et je te fais le bilan."
+	return "D'accord, je modifie ton jeu :\n" .. table.concat(changes, "\n")
 end
 
 function ConversationManager:_helpText()
+	local kinds = {}
+	for _, recipe in ipairs(Recipes.List()) do
+		table.insert(kinds, recipe.label)
+	end
 	local names = {}
 	for _, def in ipairs(self._registry:List(Constants.MechanicStatus.Implemented)) do
 		table.insert(names, def.name)
@@ -590,11 +551,12 @@ function ConversationManager:_helpText()
 	end
 	return table.concat({
 		"Voici ce que je sais faire pour l'instant :",
+		"• Types de jeux : " .. table.concat(kinds, ", "),
 		"• Construire : " .. table.concat(names, ", "),
 		"• Décors : " .. table.concat(themes, ", "),
-		"• Régler la difficulté, la durée et les quantités (« 15 plateformes », « 3 vies », « en 60 secondes »)",
+		"• Régler la difficulté, la durée et les quantités (« 15 plateformes », « 3 vies », « 20 zombies »)",
 		"• Modifier le jeu au fil de la conversation : chaque modification est une nouvelle version sauvegardée",
-		"Décris-moi ton jeu en une phrase, par exemple : « un obby de lave difficile avec un chrono et 3 vies ».",
+		"Quelques mots suffisent : « zombies », « tour de lave », « labyrinthe hanté »... ou « surprise ».",
 	}, "\n")
 end
 
@@ -626,7 +588,6 @@ function ConversationManager:Message(userId, text, conversationId)
 			title = text:gsub("%s+", " "):sub(1, 40),
 			turns = {},
 			brief = {},
-			rounds = 0,
 			builds = 0,
 			createdAt = self._clock(),
 			updatedAt = self._clock(),
@@ -637,10 +598,11 @@ function ConversationManager:Message(userId, text, conversationId)
 
 	local added = {}
 	table.insert(added, self:_addTurn(conv, "user", text))
-	local reply = { conversationId = conv.id, title = conv.title, added = added, questions = {} }
+	local reply = { conversationId = conv.id, title = conv.title, added = added }
 
 	-- petites phrases (remerciements) et demandes d'aide : réponse directe, rien n'est construit
-	local go = isGo(text)
+	local surprise = isSurprise(text)
+	local go = surprise or isGo(text)
 	if not go and isHelp(text) then
 		table.insert(added, self:_addTurn(conv, "assistant", self:_helpText()))
 		reply.action = "ask"
@@ -662,17 +624,14 @@ function ConversationManager:Message(userId, text, conversationId)
 		end
 	end
 
-	if #conv.brief == 0 then
-		table.insert(
-			added,
-			self:_addTurn(
-				conv,
-				"assistant",
-				"Avec plaisir, mais décris-moi d'abord le jeu que tu veux (type de jeu, but, éléments), puis dis « go »."
-			)
-		)
-		reply.action = "ask"
-		return reply
+	local invented = nil
+	if surprise or #conv.brief == 0 then
+		invented = Recipes.Surprise(self._random)
+		conv.brief = { invented }
+		if conv.builds == 0 then
+			conv.title = invented:sub(1, 40)
+			reply.title = conv.title
+		end
 	end
 
 	local prompt = self:_effectivePrompt(conv)
@@ -698,37 +657,12 @@ function ConversationManager:Message(userId, text, conversationId)
 	}
 
 	local followUp = conv.builds > 0
-	local questions = (not go and not followUp and conv.rounds < self._config.MaxClarifyRounds)
-			and self:_missing(analysis)
-		or {}
-	if #questions > 0 then
-		local intro = conv.rounds == 0 and "Bonne idée ! Voici ce que j'ai compris :"
-			or "Merci, c'est plus clair. Voici où on en est :"
-		conv.rounds += 1
-		reply.action = "ask"
-		reply.questions = questions
-		local lines = { intro }
-		for _, line in ipairs(self:_bullets(detected)) do
-			table.insert(lines, line)
-		end
-		table.insert(
-			lines,
-			(
-				#questions == 1 and "Avant de construire, une question :"
-				or ("Avant de construire, %d questions :"):format(#questions)
-			)
-		)
-		for i, q in ipairs(questions) do
-			table.insert(lines, ("%d. %s"):format(i, q))
-		end
-		table.insert(lines, "Réponds comme tu veux, ou dis « go » et je choisis pour toi.")
-		table.insert(added, self:_addTurn(conv, "assistant", table.concat(lines, "\n")))
-		return reply
-	end
-
 	reply.action = "build"
 	reply.prompt = prompt
 	local message = followUp and self:_diffText(conv.lastDetected or {}, detected) or self:_planText(detected)
+	if invented then
+		message = ("Mon idée : %s.\n%s"):format(invented, message)
+	end
 	conv.lastDetected = detected
 	table.insert(added, self:_addTurn(conv, "assistant", message))
 	return reply
@@ -778,11 +712,9 @@ function ConversationManager:RecordResult(userId, conversationId, state, result,
 				for mech, params in pairs(result.settings) do
 					for name, value in pairs(params) do
 						local label = PARAM_LABEL[mech .. "." .. name]
-						table.insert(
-							parts,
-							label and ("%s %s"):format(tostring(value), label)
-								or ("%s.%s = %s"):format(mech, name, tostring(value))
-						)
+						if label then -- les réglages internes n'aident pas le joueur
+							table.insert(parts, ("%s %s"):format(tostring(value), label))
+						end
 					end
 				end
 				table.sort(parts)
@@ -835,8 +767,8 @@ function ConversationManager:RecordResult(userId, conversationId, state, result,
 		end
 		local ideas = {}
 		for _, idea in ipairs({
+			{ "Enemies", "« ajoute des zombies »" },
 			{ "Timer", "« ajoute un chrono »" },
-			{ "Checkpoints", "« ajoute des points de contrôle »" },
 			{ "Lives", "« mets 3 vies »" },
 		}) do
 			if not built[idea[1]] then
@@ -876,7 +808,6 @@ function ConversationManager:Persist(userId, conversationId)
 		title = conv.title,
 		turns = conv.turns,
 		brief = conv.brief,
-		rounds = conv.rounds,
 		builds = conv.builds,
 		projectId = conv.projectId,
 		lastDetected = conv.lastDetected, -- pour décrire les modifications suivantes (avant → après)

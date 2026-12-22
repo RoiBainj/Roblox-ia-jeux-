@@ -644,8 +644,8 @@ function Core:Generate(player, prompt, mode)
 	return self:StartRequest(created.id, player)
 end
 
--- Conversation : un message du joueur. Selon le cas, l'assistant pose des questions (action "ask")
--- ou une demande de génération est créée (action "build", reply.requestId) ; l'appelant la démarre
+-- Conversation : un message du joueur. Selon le cas, l'assistant répond seulement (action "ask") ou une
+-- demande de génération est créée (action "build", reply.requestId) ; l'appelant la démarre
 -- avec StartRequest(reply.requestId, player).
 function Core:Chat(player, text, conversationId, mode)
 	if not self._initialized then

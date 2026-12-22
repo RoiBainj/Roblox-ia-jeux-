@@ -273,7 +273,7 @@ local function render()
 		local b = UITheme.depthButton(
 			f,
 			not open and ("Niveau %d"):format(trail.level) or worn and "Retirer" or "Porter",
-			worn and C.steel or C.accent,
+			(worn or not open) and C.steel or C.accent,
 			{
 				AnchorPoint = Vector2.new(0.5, 1),
 				Position = UDim2.new(0.5, 0, 1, -8),

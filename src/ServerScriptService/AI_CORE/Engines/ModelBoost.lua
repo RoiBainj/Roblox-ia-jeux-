@@ -7,7 +7,7 @@
 		Toujours dans les bornes de MechanicRegistry. Ne change jamais une quantité demandée par le
 		joueur ni un jeu demandé « court ». Une seule fois par plan (reprise d'une demande).
 	ModelBoost.decorate({ container, state, random, tier, theme? }) -> nombre de pièces
-		après les builders, jeu à l'origine : bonus surprises (parcours seulement) et décor des bords.
+		après les builders, jeu à l'origine : bonus surprises et décor des bords.
 		Remplace ce qui avait déjà été posé. Le décor n'est jamais solide : il ne bloque personne.
 ]]
 
@@ -25,10 +25,16 @@ local SURPRISE_SIDE = 20 -- plus loin que les zones de danger (16) et les trampo
 local SURPRISE_HEIGHT = 11
 local PROPS_PER_LEVEL = 8
 
--- paramètres multipliés par boost.rich
+-- paramètres multipliés par boost.rich ; gentle : effet adouci (terrain, difficulté) ;
+-- harder : laissé tel quel si le joueur a demandé un jeu facile
+local GENTLE = 0.25
 local RICH = {
-	{ "Parkour", "platformCount" },
-	{ "Collectibles", "count" },
+	{ id = "Parkour", param = "platformCount" },
+	{ id = "Collectibles", param = "count" },
+	{ id = "Relief", param = "count", gentle = true },
+	{ id = "Maze", param = "size", gentle = true, harder = true },
+	{ id = "Enemies", param = "count", gentle = true, harder = true },
+	{ id = "Zombies", param = "count", gentle = true, harder = true },
 }
 
 local ModelBoost = {}
@@ -67,13 +73,15 @@ function ModelBoost.enrich(plan, analysis, model, registry)
 		return false
 	end
 
+	local easy = table.find(analysis.constraints or {}, "Difficulty:Easy") ~= nil
 	for _, target in ipairs(RICH) do
-		local mechanicId, param = target[1], target[2]
+		local mechanicId, param = target.id, target.param
 		local limits = spec(mechanicId, param)
-		if limits then
+		local factor = target.gentle and 1 + (boost.rich - 1) * GENTLE or boost.rich
+		if limits and not (target.harder and easy) then
 			local current = (plan.paramOverrides[mechanicId] or {})[param]
 			if current == nil or not requested(current, limits) then
-				set(mechanicId, param, (current or limits.default) * boost.rich, limits)
+				set(mechanicId, param, (current or limits.default) * factor, limits)
 			end
 		end
 	end
@@ -120,9 +128,81 @@ local function clearOfHazards(container, position)
 	return true
 end
 
+local function surpriseOrb(ctx, k, index, position)
+	local kind = ProgressRules.POWER_ORDER[ctx.random:NextInteger(1, #ProgressRules.POWER_ORDER)]
+	local orb = Util.part(
+		ctx,
+		ID,
+		"Surprise_" .. k,
+		Vector3.new(2, 2, 2),
+		position,
+		ProgressRules.POWERS[kind].color,
+		Tags.PowerUp
+	)
+	orb.Shape = Enum.PartType.Ball
+	orb.Material = Enum.Material.Neon
+	orb.CanCollide = false
+	orb.CastShadow = false
+	orb:SetAttribute("AIC_Index", index)
+	orb:SetAttribute("AIC_Kind", kind)
+end
+
+-- endroits où le joueur passe, selon le terrain (nil : parcours en ligne droite, voir surprises)
+local function reachableSpots(container, state)
+	local spots = {}
+	if state.platforms then
+		if not state.bonusSpots then
+			return nil
+		end
+		for i = 2, #state.platforms do
+			table.insert(spots, state.platforms[i] + Vector3.new(0, 2.2, 0))
+		end
+	elseif state.itemSpots then
+		table.move(state.itemSpots, 1, #state.itemSpots, 1, spots)
+	elseif state.track then
+		for _, spot in ipairs(state.enemySpots or {}) do
+			table.insert(spots, spot + Vector3.new(0, 2.4, 0))
+		end
+		for _, part in ipairs(container:GetChildren()) do -- piste chargée : aussi sur les portes
+			if part:IsA("BasePart") and CollectionService:HasTag(part, Tags.Checkpoint) then
+				table.insert(spots, part.Position + Vector3.new(0, 2.4, 0))
+			end
+		end
+	else
+		for i = 1, 12 do -- terrain ouvert : un cercle autour du centre
+			local a = i / 12 * 2 * math.pi
+			local r = state.mapSize * 0.28
+			table.insert(spots, Vector3.new(math.cos(a) * r, state.groundTop + 2.4, math.sin(a) * r))
+		end
+	end
+	return spots
+end
+
+-- place libre : rien d'autre à ramasser, ni danger, ni mur ou abri à cet endroit
+local function isFree(container, position)
+	for _, part in ipairs(container:GetChildren()) do
+		if part:IsA("BasePart") and part.Name ~= "Ground" and part:GetAttribute("AIC_Mechanic") ~= "Scenery" then
+			local tagged = CollectionService:HasTag(part, Tags.Collectible)
+				or CollectionService:HasTag(part, Tags.PowerUp)
+				or CollectionService:HasTag(part, Tags.Bonus)
+			if tagged and (part.Position - position).Magnitude < 4 then
+				return false
+			end
+			if part.CanCollide then
+				local p = part.CFrame:PointToObjectSpace(position)
+				local half = part.Size / 2 + Vector3.one
+				if math.abs(p.X) < half.X and math.abs(p.Y) < half.Y and math.abs(p.Z) < half.Z then
+					return false
+				end
+			end
+		end
+	end
+	return clearOfHazards(container, position)
+end
+
 local function surprises(ctx, count)
 	local container, state = ctx.container, ctx.state
-	if not state.platforms or not state.startX or not state.groundTop then
+	if not state.startX or not state.groundTop then
 		return 0
 	end
 	-- numéros à la suite des pouvoirs déjà posés : chaque joueur ramasse les siens
@@ -133,12 +213,32 @@ local function surprises(ctx, count)
 		end
 	end
 	local made = 0
+	local spots = reachableSpots(container, state)
+	if spots then
+		-- parcours : réparties du départ à l'arrivée ; ailleurs : au hasard
+		if not state.platforms then
+			Util.shuffle(spots, ctx.random)
+		end
+		for k = 1, count do
+			local first = state.platforms and math.floor(#spots * k / (count + 1)) or 0
+			for i = 1, 2 * #spots do
+				-- tout est pris : au deuxième tour, au-dessus (à portée d'un saut)
+				local lift = i > #spots and 4.2 or 0
+				local spot = spots[(first + i - 1) % #spots + 1] + Vector3.new(0, lift, 0)
+				if isFree(container, spot) then
+					index += 1
+					surpriseOrb(ctx, k, index, spot)
+					made += 1
+					break
+				end
+			end
+		end
+		return made
+	end
 	for k = 1, count do
 		local x = state.startX + (state.endX - state.startX) * k / (count + 1)
 		local spot = Vector3.new(x, state.groundTop + 0.2, (k % 2 == 0 and 1 or -1) * SURPRISE_SIDE)
 		if clearOfHazards(container, spot) then
-			local kind = ProgressRules.POWER_ORDER[ctx.random:NextInteger(1, #ProgressRules.POWER_ORDER)]
-			local power = ProgressRules.POWERS[kind]
 			local pad = Util.part(
 				ctx,
 				ID,
@@ -152,21 +252,7 @@ local function surprises(ctx, count)
 			pad.CanCollide = false
 			pad.CastShadow = false
 			index += 1
-			local orb = Util.part(
-				ctx,
-				ID,
-				"Surprise_" .. k,
-				Vector3.new(2, 2, 2),
-				spot + Vector3.new(0, SURPRISE_HEIGHT, 0),
-				power.color,
-				Tags.PowerUp
-			)
-			orb.Shape = Enum.PartType.Ball
-			orb.Material = Enum.Material.Neon
-			orb.CanCollide = false
-			orb.CastShadow = false
-			orb:SetAttribute("AIC_Index", index)
-			orb:SetAttribute("AIC_Kind", kind)
+			surpriseOrb(ctx, k, index, spot + Vector3.new(0, SURPRISE_HEIGHT, 0))
 			made += 2
 		end
 	end
@@ -219,7 +305,7 @@ local function scenery(ctx, level)
 	for i = 1, perSide do
 		for _, side in ipairs({ -1, 1 }) do
 			local x = -halfX + (i - 0.5) * 2 * halfX / perSide + ctx.random:NextNumber(-1.5, 1.5)
-			local z = side * (halfZ - ctx.random:NextNumber(0, 8))
+			local z = side * (halfZ + 2 - ctx.random:NextNumber(0, 2)) -- bordure : hors des terrains
 			made += prop(ctx, ("Decor_%d_%s"):format(i, side < 0 and "a" or "b"), x, z, top, look)
 		end
 	end

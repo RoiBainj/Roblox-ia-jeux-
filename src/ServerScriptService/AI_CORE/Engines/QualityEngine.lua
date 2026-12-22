@@ -191,7 +191,9 @@ local function defaultChecks()
 			end,
 			fn = function(c)
 				local n = #taggedIn(c.buildResult.container, Tags.Goal)
-				return n == 1, n ~= 1 and (n .. " zones d'arrivée") or nil
+				-- goalZone = 0 : jeu sans arrivée (arène, survie, simulateur)
+				local expected = paramsOf(c.structure, "Progression").goalZone == 0 and 0 or 1
+				return n == expected, n ~= expected and (n .. " zones d'arrivée") or nil
 			end,
 		},
 		{
@@ -204,6 +206,15 @@ local function defaultChecks()
 				local percent = c.buildResult.container:GetAttribute("AIC_RequiredPercent")
 				if type(percent) ~= "number" or percent < 0 or percent > 100 then
 					return false, "AIC_RequiredPercent absent ou hors bornes"
+				end
+				-- sans arrivée, il faut un autre but réellement présent
+				local container = c.buildResult.container
+				if paramsOf(c.structure, "Progression").goalZone == 0 then
+					local monument = container:FindFirstChild("Monument_1") ~= nil
+					local fight = container:GetAttribute("AIC_EnemyMustKill") == true
+					if not (monument or fight or container:GetAttribute("AIC_SurviveSeconds")) then
+						return false, "aucun moyen de gagner"
+					end
 				end
 				-- les objets requis ne peuvent pas dépasser les objets existants
 				local total = #taggedIn(c.buildResult.container, Tags.Collectible)
@@ -251,6 +262,69 @@ local function defaultChecks()
 					end
 				end
 				return true
+			end,
+		},
+		{
+			id = "enemies_ready",
+			name = "Les ennemis ont où apparaître",
+			applies = function(c)
+				return builtSet(c.buildResult).Enemies
+			end,
+			fn = function(c)
+				local container = c.buildResult.container
+				local spawns = #taggedIn(container, "AIC_EnemySpawn")
+				local count = container:GetAttribute("AIC_EnemyCount") or 0
+				return spawns > 0 and count > 0, ("%d ennemis, %d points d'apparition"):format(count, spawns)
+			end,
+		},
+		{
+			id = "maze_solvable",
+			name = "La sortie du labyrinthe est atteignable",
+			applies = function(c)
+				return builtSet(c.buildResult).Maze
+			end,
+			fn = function(c)
+				-- on repart des murs réellement posés, pas du tirage du builder
+				local maze = c.buildResult.state.maze
+				local container = c.buildResult.container
+				local origin = container:GetAttribute("AIC_Origin") or Vector3.zero
+				local walls = {}
+				for _, inst in ipairs(container:GetChildren()) do
+					if inst:GetAttribute("AIC_Mechanic") == "Maze" then
+						table.insert(walls, inst)
+					end
+				end
+				local function blocked(position)
+					for _, wall in ipairs(walls) do
+						local d = position - wall.Position
+						if math.abs(d.X) < wall.Size.X / 2 and math.abs(d.Z) < wall.Size.Z / 2 then
+							return true
+						end
+					end
+					return false
+				end
+				local goal = taggedIn(container, Tags.Goal)[1]
+				local queue, seen = { maze.start + origin }, {}
+				seen[math.round(queue[1].X) .. "," .. math.round(queue[1].Z)] = true
+				local index = 0
+				while queue[index + 1] do
+					index += 1
+					local at = queue[index]
+					if goal and Vector2.new(at.X - goal.Position.X, at.Z - goal.Position.Z).Magnitude < 2 then
+						return true
+					end
+					for _, side in ipairs({ Vector3.xAxis, -Vector3.xAxis, Vector3.zAxis, -Vector3.zAxis }) do
+						local nextAt = at + side * maze.cell
+						local key = math.round(nextAt.X) .. "," .. math.round(nextAt.Z)
+						local local_ = nextAt - maze.start - origin
+						local inside = local_.X > -1 and local_.X < maze.size * maze.cell - 1
+						if not seen[key] and inside and not blocked(at + side * maze.cell / 2) then
+							seen[key] = true
+							table.insert(queue, nextAt)
+						end
+					end
+				end
+				return false, "sortie introuvable"
 			end,
 		},
 		{

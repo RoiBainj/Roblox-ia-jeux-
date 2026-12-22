@@ -74,13 +74,16 @@ local function refresh()
 	button.Text = input == Enum.PreferredInput.Touch and "Ruée"
 		or input == Enum.PreferredInput.Gamepad and "Ruée (R1)"
 		or "Ruée (F)"
-	-- tactile : au-dessus du bouton de saut
-	button.Position = input == Enum.PreferredInput.Touch and UDim2.new(1, -24, 1, -190) or UDim2.new(1, -16, 1, -16)
+	-- tactile : juste au-dessus du bouton de saut de Roblox, plus grand et plus haut sur tablette
+	local size = gui.AbsoluteSize
+	local lift = math.min(size.X, size.Y) <= 500 and 104 or 226
+	button.Position = input == Enum.PreferredInput.Touch and UDim2.new(1, -24, 1, -lift) or UDim2.new(1, -16, 1, -16)
 end
 for _, name in ipairs({ Constants.PlayerAttr.Objective, Constants.PlayerAttr.Won, "AIC_Level" }) do
 	player:GetAttributeChangedSignal(name):Connect(refresh)
 end
 UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(refresh)
+gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(refresh)
 refresh()
 
 -- ------------------------------------------------------------------ ruée

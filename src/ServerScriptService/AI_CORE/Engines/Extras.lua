@@ -4,6 +4,7 @@
 	  - 3 étoiles bonus en hauteur, chacune au-dessus d'un trampoline au sol à côté du parcours ;
 	  - des pouvoirs (vitesse, aimant, bouclier) sur le bord de certaines plateformes.
 	Ce n'est pas une mécanique du plan : les jeux déjà sauvegardés en profitent à leur reconstruction.
+	Un terrain peut imposer l'emplacement des trampolines : state.bonusSpots.
 	Règles : AdventureRuntime. Élan du trampoline : AI_CORE_Abilities (côté joueur).
 
 	Extras.Apply({ container, state, random }) -> nombre de pièces (remplace celles déjà posées).
@@ -45,6 +46,7 @@ local function badge(part, text)
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "Badge"
 	gui.Size = UDim2.fromScale(2.6, 2.6)
+	gui.StudsOffset = Vector3.new(0, 2.2, 0) -- au-dessus de la boule
 	gui.LightInfluence = 0
 	gui.MaxDistance = 120
 	local label = Instance.new("TextLabel")
@@ -70,17 +72,22 @@ function Extras.Apply(ctx)
 	local count = 0
 
 	for k = 1, BONUS_COUNT do
+		local reserved = state.bonusSpots and state.bonusSpots[k]
+		if state.bonusSpots and not reserved then
+			continue -- parcours travaillé sans place pour cette étoile
+		end
 		local base = platforms[math.clamp(math.floor(#platforms * (k - 0.5) / BONUS_COUNT) + 1, 1, #platforms)]
 		local side = k % 2 == 0 and -1 or 1
 		-- on s'écarte des zones de danger posées au hasard sur les côtés
 		local spot = Vector3.new(base.X, state.groundTop + 0.2, side * SIDE)
-		for _, shift in ipairs({ 0, 4, -4, 8, -8 }) do
+		for _, shift in ipairs(reserved and {} or { 0, 4, -4, 8, -8 }) do
 			local try = spot + Vector3.new(shift, 0, 0)
 			if clearOf(container, try, Tags.Hazard, 7) then
 				spot = try
 				break
 			end
 		end
+		spot = reserved or spot -- le terrain a prévu la place (Builders/_Course)
 		local pad = Util.part(
 			ctx,
 			"Extras",
@@ -100,6 +107,7 @@ function Extras.Apply(ctx)
 			Color3.fromRGB(255, 214, 70),
 			Tags.Bonus
 		)
+		star.Shape = Enum.PartType.Ball
 		ghost(star)
 		star:SetAttribute("AIC_Index", k)
 		badge(star, "⭐")

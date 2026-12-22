@@ -44,15 +44,20 @@ function RepairEngine.new(deps)
 		end
 		return true
 	end)
-	self:RegisterFix("spawn_present", "Reconstruire Exploration", function(c)
-		return c.builder:RebuildMechanics(c.structure, c.buildResult, { "Exploration" })
+	self:RegisterFix("spawn_present", "Reconstruire le terrain", function(c)
+		-- le départ et l'arrivée dépendent du terrain posé par-dessus la carte
+		local ids = {}
+		for _, m in ipairs(c.structure.mechanics) do
+			table.insert(ids, m.id)
+		end
+		return c.builder:RebuildMechanics(c.structure, c.buildResult, ids)
 	end)
 	self:RegisterFix("platforms_reachable", "Reconstruire Parkour avec un écart réduit", function(c)
-		-- les objets posés sur les plateformes sont reconstruits avec elles
+		-- tout ce qui est posé sur les plateformes est reconstruit avec elles
 		return c.builder:RebuildMechanics(
 			c.structure,
 			c.buildResult,
-			{ "Parkour", "Collectibles" },
+			{ "Parkour", "Checkpoints", "Collectibles", "Progression" },
 			{ Parkour = { maxGap = 3 } }
 		)
 	end)

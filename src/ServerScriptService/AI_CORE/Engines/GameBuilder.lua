@@ -40,6 +40,7 @@ local Constants = require(Shared:WaitForChild("Constants"))
 local Code = Constants.ErrorCode
 local Extras = require(script.Parent.Extras)
 local ModelBoost = require(script.Parent.ModelBoost)
+local Scenery = require(script.Parent.Scenery)
 local Themes = require(script.Parent.Themes)
 
 local GameBuilder = {}
@@ -137,6 +138,7 @@ function GameBuilder:CreateStructure(plan, requestId, overrides)
 		mechanics = mechanics,
 		seed = hashString(requestId),
 		theme = theme,
+		scenery = plan.scenery == true, -- végétation et rochers autour (absent des anciens jeux)
 		origin = nil,
 	}
 end
@@ -262,6 +264,13 @@ function GameBuilder:Build(structure)
 	end
 
 	self:_applyExtras(container, state, structure)
+	if structure.scenery then
+		local decorated, why =
+			pcall(Scenery.Apply, container, state, structure.theme, Random.new(structure.seed + hashString("Scenery")))
+		if not decorated then
+			warn("[AI_CORE] Décor non posé : " .. tostring(why)) -- le jeu reste jouable sans lui
+		end
+	end
 	if structure.theme then
 		Themes.Apply(container, structure.theme)
 	end

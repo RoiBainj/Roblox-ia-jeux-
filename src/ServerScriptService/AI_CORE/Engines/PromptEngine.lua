@@ -20,6 +20,7 @@
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("AI_CORE_Shared")
 local Constants = require(Shared:WaitForChild("Constants"))
+local Recipes = require(script.Parent.Recipes)
 
 local PromptEngine = {}
 PromptEngine.__index = PromptEngine
@@ -141,7 +142,7 @@ end
 
 -- Familles de contraintes exclusives : si plusieurs sont citées (conversation cumulée :
 -- « facile » puis « plus difficile », « décor lave » puis « décor espace »), la DERNIÈRE citée gagne.
-local EXCLUSIVE_FAMILIES = { "Difficulty:", "Theme:" }
+local EXCLUSIVE_FAMILIES = { "Difficulty:", "Theme:", "Length:" }
 
 local function matchedKeywords(padded, keywords)
 	local found = {}
@@ -165,7 +166,7 @@ function PromptEngine.new(errorManager)
 	self:AddGenreRule("adventure", { "aventure", "adventure", "quete", "quest" }, { "Exploration" })
 	self:AddGenreRule("tycoon", { "tycoon", "usine", "factory" }, { "Economy" })
 	self:AddGenreRule("simulator", { "simulator", "simulateur", "simulation" }, { "Progression" })
-	self:AddGenreRule("racing", { "course", "racing", "race", "circuit" }, { "Vehicles" })
+	self:AddGenreRule("racing", { "course", "racing", "race", "circuit" }, {})
 	self:AddGenreRule("fighting", { "combat*", "fighting", "arene", "arena", "pvp" }, { "Combat" })
 	self:AddGenreRule("farming", { "ferme", "farm*", "agricul*" }, { "Farming" })
 
@@ -181,9 +182,11 @@ function PromptEngine.new(errorManager)
 	self:AddConstraintRule("Platform:Mobile", { "mobile", "telephone", "phone" })
 	self:AddConstraintRule("Players:Solo", { "solo", "seul", "single player" })
 	self:AddConstraintRule("Players:Multiplayer", { "multijoueur", "multiplayer", "coop*" })
-	self:AddConstraintRule("Length:Short", { "court", "short", "rapide", "quick" })
-	self:AddConstraintRule("Difficulty:Hard", { "difficile", "hard", "dur" })
-	self:AddConstraintRule("Difficulty:Easy", { "facile", "easy" })
+	self:AddConstraintRule("Length:Short", { "court", "courte", "short", "rapide", "quick" })
+	self:AddConstraintRule("Length:Long", { "long", "longue", "immense", "geant", "huge" })
+	self:AddConstraintRule("Twist:Boss", { "boss", "dragon" })
+	self:AddConstraintRule("Difficulty:Hard", { "difficile", "hard", "dur", "impossible", "extreme", "hardcore" })
+	self:AddConstraintRule("Difficulty:Easy", { "facile", "easy", "simple", "tranquille" })
 	-- Décors (appliqués après construction : couleurs et matériaux uniquement)
 	self:AddConstraintRule("Theme:Lava", { "lave", "lava", "volcan*", "feu", "fire", "magma" })
 	self:AddConstraintRule(
@@ -205,7 +208,10 @@ function PromptEngine.new(errorManager)
 		"spatiale",
 	})
 	self:AddConstraintRule("Theme:Candy", { "bonbon*", "candy", "sucre*", "gateau*", "cake", "pastel", "friandise*" })
-	self:AddConstraintRule("Theme:Night", { "nuit", "night", "nocturne", "sombre", "dark" })
+	self:AddConstraintRule(
+		"Theme:Night",
+		{ "nuit", "night", "nocturne", "sombre", "dark", "hante", "hantee", "horreur", "horror" }
+	)
 
 	return self
 end
@@ -322,6 +328,11 @@ local QUANTITY_NOUNS = {
 	},
 	{ stems = { "danger", "piege", "trap", "hazard", "obstacle" }, key = "hazards" },
 	{ stems = { "checkpoint", "drapeau", "flag" }, key = "checkpoints" },
+	{
+		stems = { "zombie", "monstre", "monster", "ennemi", "enem", "fantome", "ghost", "robot", "alien" },
+		key = "enemies",
+	},
+	{ stems = { "vague", "wave" }, key = "waves" },
 	{ stems = { "vie", "coeur", "heart", "live", "life" }, key = "lives" },
 	{ stems = { "seconde", "second", "sec" }, key = "seconds" },
 	{ stems = { "minute", "min" }, key = "seconds", factor = 60 },
@@ -347,6 +358,77 @@ local function detectQuantities(tokens)
 	return out
 end
 
+-- Retraits : « sans zombies », « enlève les zombies ». Le mot nié et ses mentions PRÉCÉDENTES
+-- disparaissent du texte ; une mention plus tardive (« ajoute des zombies ») le remet.
+-- Renvoie le texte restant (entouré d'espaces) et les mécaniques retirées.
+local NEGATIONS = {}
+for w in ("sans without no enleve enlever retire retirer supprime supprimer vire virer remove delete"):gmatch("%S+") do
+	NEGATIONS[w] = true
+end
+local ARTICLES = { les = true, le = true, la = true, l = true, des = true, de = true, d = true, un = true, une = true }
+ARTICLES.the, ARTICLES.a, ARTICLES.any, ARTICLES.du, ARTICLES.aucun = true, true, true, true, true
+
+local function sameWord(a, b)
+	return a == b or a:gsub("[sx]$", "") == b:gsub("[sx]$", "")
+end
+
+local function applyNegations(tokens, catalog)
+	local kept = table.clone(tokens)
+	local removed = {}
+	for i, tok in ipairs(tokens) do
+		if NEGATIONS[tok] or (tok == "pas" and (tokens[i + 1] == "de" or tokens[i + 1] == "d")) then
+			local j = i + 1
+			while tokens[j] and ARTICLES[tokens[j]] and j <= i + 3 do
+				j += 1
+			end
+			local word = tokens[j]
+			if word then
+				local entries = {}
+				for _, entry in ipairs(catalog) do
+					if #matchedKeywords(" " .. word .. " ", entry.keywords or {}) > 0 then
+						table.insert(entries, entry)
+						removed[entry.id] = entry
+					end
+				end
+				for k = 1, j do
+					local same = sameWord(tokens[k], word)
+					for _, entry in ipairs(entries) do
+						same = same or #matchedKeywords(" " .. tokens[k] .. " ", entry.keywords) > 0
+					end
+					if same then
+						kept[k] = ""
+					end
+				end
+			end
+		end
+	end
+	local text = (" " .. table.concat(kept, " ") .. " "):gsub("%s+", " ")
+	local excluded = {}
+	for id, entry in pairs(removed) do
+		if #matchedKeywords(text, entry.keywords) == 0 then
+			excluded[id] = true
+		end
+	end
+	return text, excluded
+end
+
+-- Recette citée : le dernier mot fort gagne, sinon le dernier mot faible.
+local function findRecipe(padded)
+	for _, strength in ipairs({ "strong", "weak" }) do
+		local best, bestPosition = nil, 0
+		for _, recipe in ipairs(Recipes.List()) do
+			local position = lastPosition(padded, recipe[strength])
+			if position > bestPosition then
+				best, bestPosition = recipe.id, position
+			end
+		end
+		if best then
+			return best
+		end
+	end
+	return nil
+end
+
 function PromptEngine:Analyze(prompt, mechanicCatalog)
 	if type(prompt) ~= "string" or prompt:match("^%s*$") then
 		return nil, self._errors:Create(Constants.ErrorCode.InvalidPrompt, "Prompt vide ou invalide.", "PromptEngine")
@@ -357,21 +439,10 @@ function PromptEngine:Analyze(prompt, mechanicCatalog)
 	end
 
 	local normalized = normalize(prompt)
-	local padded = " " .. normalized .. " "
 	local tokens = splitTokens(normalized)
 
 	-- Mécaniques demandées
-	local excluded = {}
-	for i, tok in ipairs(tokens) do
-		local word = tokens[i + 1]
-		if word and (tok == "sans" or tok == "without" or tok == "no") then
-			for _, entry in ipairs(mechanicCatalog) do
-				if #matchedKeywords(" " .. word .. " ", entry.keywords or {}) > 0 then
-					excluded[entry.id] = true
-				end
-			end
-		end
-	end
+	local padded, excluded = applyNegations(tokens, mechanicCatalog)
 
 	local mechanics, byId = {}, {}
 	local function addMechanic(id, matched, confidence)
@@ -390,14 +461,10 @@ function PromptEngine:Analyze(prompt, mechanicCatalog)
 		byId[id] = entry
 		table.insert(mechanics, entry)
 	end
-	local matchedAnyKeyword = {} -- mots-clés repérés (pour les clauses non reconnues)
 	for _, entry in ipairs(mechanicCatalog) do
 		local found = matchedKeywords(padded, entry.keywords or {})
 		if #found > 0 then
 			addMechanic(entry.id, found, 0.9)
-			for _, f in ipairs(found) do
-				matchedAnyKeyword[f] = true
-			end
 		end
 	end
 
@@ -425,8 +492,14 @@ function PromptEngine:Analyze(prompt, mechanicCatalog)
 		end
 	end
 	local familyWinner = {} -- [préfixe] = { id, position }
+	-- « tour avec lave qui monte », « le sol est de la lave » : des règles du jeu, pas un décor volcan
+	local themeText = padded
+	for _, phrase in ipairs({ " lave qui monte ", " sol est de la lave ", " floor is lava ", " rising lava " }) do
+		themeText = themeText:gsub(phrase, " ")
+	end
 	for _, rule in ipairs(self._constraints) do
-		if #matchedKeywords(padded, rule.keywords) > 0 then
+		local text = rule.id:sub(1, 6) == "Theme:" and themeText or padded
+		if #matchedKeywords(text, rule.keywords) > 0 then
 			local family = nil
 			for _, prefix in ipairs(EXCLUSIVE_FAMILIES) do
 				if rule.id:sub(1, #prefix) == prefix then
@@ -434,7 +507,7 @@ function PromptEngine:Analyze(prompt, mechanicCatalog)
 				end
 			end
 			if family then
-				local pos = lastPosition(padded, rule.keywords)
+				local pos = lastPosition(text, rule.keywords)
 				local current = familyWinner[family]
 				if not current or pos > current.position then
 					familyWinner[family] = { id = rule.id, position = pos }
@@ -469,6 +542,10 @@ function PromptEngine:Analyze(prompt, mechanicCatalog)
 		for _, kw in ipairs(c.keywords) do
 			table.insert(allGenreKeywords, kw)
 		end
+	end
+	for _, recipe in ipairs(Recipes.List()) do
+		table.move(recipe.strong, 1, #recipe.strong, #allGenreKeywords + 1, allGenreKeywords)
+		table.move(recipe.weak, 1, #recipe.weak, #allGenreKeywords + 1, allGenreKeywords)
 	end
 	for _, clause in ipairs(splitClauses(prompt)) do
 		local cp = " " .. clause .. " "
@@ -525,6 +602,8 @@ function PromptEngine:Analyze(prompt, mechanicCatalog)
 		unknownFeatures = unknown,
 		quantities = detectQuantities(tokens),
 		normalizedPrompt = normalized,
+		recipe = findRecipe(padded),
+		seedText = normalize(prompt:match("^[^%.\n]*") or prompt), -- premier message : stable d'une version à l'autre
 	}
 end
 
