@@ -19,7 +19,7 @@ Kit.Palette = {
 	MetalLight = Color3.fromRGB(158, 165, 180),
 	Steel = Color3.fromRGB(92, 100, 118),
 	Dark = Color3.fromRGB(18, 22, 34),
-	Navy = Color3.fromRGB(24, 34, 60),
+	Navy = Color3.fromRGB(44, 58, 96),
 	Glass = Color3.fromRGB(130, 178, 220),
 	Concrete = Color3.fromRGB(138, 143, 154),
 	Stone = Color3.fromRGB(104, 110, 124),
@@ -36,18 +36,18 @@ Kit.Palette = {
 
 -- Couleur d'accent assourdie : les néons soulignent, ils ne dominent pas.
 function Kit.soft(color)
-	return color:Lerp(Kit.Palette.Navy, 0.35)
+	return color:Lerp(Color3.fromRGB(74, 84, 108), 0.5)
 end
 
 -- Fenêtres de nuit : bureaux allumés (chaud, froid) ou éteints. Suite fixe : même ville à chaque fois.
 local WINDOW_COLORS = {
-	Color3.fromRGB(168, 134, 88),
-	Color3.fromRGB(34, 44, 68),
-	Color3.fromRGB(104, 132, 160),
-	Color3.fromRGB(186, 150, 100),
-	Color3.fromRGB(26, 34, 54),
-	Color3.fromRGB(120, 98, 70),
-	Color3.fromRGB(42, 56, 84),
+	Color3.fromRGB(126, 116, 102),
+	Color3.fromRGB(28, 36, 56),
+	Color3.fromRGB(96, 104, 114),
+	Color3.fromRGB(116, 104, 88),
+	Color3.fromRGB(24, 32, 50),
+	Color3.fromRGB(80, 72, 64),
+	Color3.fromRGB(38, 48, 70),
 }
 function Kit.windowColor(seed)
 	return WINDOW_COLORS[(seed * 5 + math.floor(seed / 3)) % #WINDOW_COLORS + 1]
@@ -253,7 +253,7 @@ end
 function Kit.ring(parent, name, radius, width, thickness, y, segments, color, material, props)
 	local parts = {}
 	local step = 2 * math.pi / segments
-	local length = 2 * radius * math.tan(step / 2) + 0.05
+	local length = 2 * (radius + width / 2) * math.tan(step / 2) + 0.05 -- jointif au bord extérieur
 	for i = 0, segments - 1 do
 		local a = i * step
 		local pos = Vector3.new(radius * math.sin(a), y, -radius * math.cos(a))
@@ -338,6 +338,7 @@ function Kit.tower(parent, name, cf, size, opts)
 	opts = opts or {}
 	local w, h, d = size.X, size.Y, size.Z
 	local seed = opts.seed or 1
+	local detail = opts.detail or 1 -- épaisseur des montants (réduite pour les maquettes)
 	local trim = opts.trim or Kit.Palette.MetalLight
 	Kit.part(parent, name, size, cf * CFrame.new(0, h / 2, 0), opts.color or Kit.Palette.Navy, Enum.Material.Metal)
 	local floors = math.max(1, math.floor(h / (opts.floor or 7)))
@@ -347,18 +348,32 @@ function Kit.tower(parent, name, cf, size, opts)
 			Kit.neon(
 				parent,
 				"Windows",
-				Vector3.new(w / 2 + 0.1, fh * 0.55, d + 0.2),
-				cf * CFrame.new(s * w / 4, (k - 0.5) * fh, 0),
+				Vector3.new(w / 2 + 0.05, fh * 0.55, d + 0.2),
+				cf * CFrame.new(s * (w / 4 + 0.025), (k - 0.5) * fh, 0),
 				Kit.windowColor(seed * 3 + k * 2 + s)
 			)
 		end
 	end
 	local fins = opts.fins or 5
 	for i = 0, fins - 1 do
-		local x = fins == 1 and 0 or -w / 2 + i * w / (fins - 1)
-		Kit.deco(parent, "Fin", Vector3.new(0.5, h, d + 0.8), cf * CFrame.new(x, h / 2, 0), trim, Enum.Material.Metal)
+		local x = fins == 1 and 0 or (w / 2 - 0.3 * detail) * (2 * i / (fins - 1) - 1) -- montants, façades latérales libres
+		Kit.deco(
+			parent,
+			"Fin",
+			Vector3.new(0.5 * detail, h, d + 0.8 * detail),
+			cf * CFrame.new(x, h / 2, 0),
+			trim,
+			Enum.Material.Metal
+		)
 	end
-	Kit.part(parent, "Cap", Vector3.new(w + 1, 0.8, d + 1), cf * CFrame.new(0, h + 0.4, 0), trim, Enum.Material.Metal)
+	Kit.part(
+		parent,
+		"Cap",
+		Vector3.new(w + detail, 0.8 * detail, d + detail),
+		cf * CFrame.new(0, h + 0.4 * detail, 0),
+		trim,
+		Enum.Material.Metal
+	)
 end
 
 -- Écran : fond dégradé, titre et sous-titre sur une face d'une pièce.
@@ -495,9 +510,9 @@ local SHIRTS = {
 	Color3.fromRGB(176, 140, 80),
 }
 local SKINS = {
-	Color3.fromRGB(238, 200, 170),
+	Color3.fromRGB(204, 166, 138),
 	Color3.fromRGB(140, 96, 70),
-	Color3.fromRGB(204, 158, 122),
+	Color3.fromRGB(176, 132, 100),
 	Color3.fromRGB(94, 64, 50),
 }
 local HAIRS = {
@@ -551,15 +566,12 @@ function Kit.person(parent, cf, pose, seed)
 			skin
 		)
 	end
-	for _, x in ipairs({ -0.5, 0.5 }) do
-		limb(
-			"Leg",
-			Vector3.new(0.95, 2, 0.95),
-			sit and CFrame.new(x, 2.5, -1.2) * CFrame.Angles(math.rad(90), 0, 0)
-				or CFrame.new(x, 1, x * (seed % 3) * 0.3),
-			Kit.Palette.Dark
-		)
-	end
+	limb(
+		"Legs",
+		Vector3.new(1.95, 2, 0.95),
+		sit and CFrame.new(0, 2.5, -1.2) * CFrame.Angles(math.rad(90), 0, 0) or CFrame.new(0, 1, 0),
+		Kit.Palette.Dark
+	)
 	return m
 end
 

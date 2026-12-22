@@ -61,3 +61,13 @@
 - Serveur (`Store/`) : catalogue partagé entre serveurs (`AIC_Store_v1`), jeux rejoués dans 8 zones à part même si le créateur est absent. Voter ou écrire un avis demande d'avoir joué ; jamais sur son propre jeu ; avis filtrés.
 - Vérifié en Studio : 174 tests réussis (dont 18 du store) ; Play avec 8 jeux de démonstration : jouer, quitter, fiche rouverte, pouce, abonnement, avis ; accueil et fiche sur iPhone simulé en paysage.
 - **Non vérifié** : DataStore réel, deux joueurs ou deux serveurs réels, recherche au clavier, pages créateur et « Suivis » à l'écran, vrai téléphone, icônes des jeux (ne se chargent pas en place locale). **Publié le 2026-12-22 : version 15** de la place `100553233811972` (`Published`, expérience toujours privée) : store du commit a87f9ad, ville du commit 4d43639 (sans la refonte en cours) ; 174 tests réussis sur ce fichier. Pas encore contrôlé en jeu dans la place publiée.
+
+## 0.5.16 — 2026-12-22 — refonte visuelle « Neo Developer City »
+- Seuls les 5 scripts qui dessinent la ville changent (`CityKit`, `CityAtmosphere`, `PlatformBuilder`, `StudioBuilder`, `MarketBuilder`) ; aucun service, remote, sauvegarde ou interface modifié, aucun script ajouté.
+- Nuit bleue, matières sobres, néons réduits aux contours et enseignes. Parcs (haies, terrasses, pergolas), métro décoratif (rail circulaire, 4 stations, rames à l'arrêt), promenade derrière les studios, panneaux publicitaires, habitants immobiles.
+- 12 studios : façade et couronnement propres à chacun, support de logo, vitrine de récompense, abri de métro. Intérieurs inchangés.
+- Centre : Developer Tower (4 écrans géants), galerie (Hall of Fame, Awards, statistiques, classement : emplacements vides), terrasse (Event Center, maquettes des 5 niveaux de siège), 2 grands escaliers, 5 stands.
+- Corrigé : le garde-corps en verre du toit masquait le bas des enseignes des studios ; fentes d'herbe entre les dalles de la route.
+- Vérifié en Studio : 174 tests, 0 échec ; invites, portes, ascenseurs, sièges et bases identiques à avant (371 éléments : mêmes noms, attributs et positions). En Play : 2 escaliers montés et descendus, entrée à pied dans les 12 studios, transport, ascenseur, 4 boutons, création et lancement d'un jeu.
+- 8 868 pièces (5 901 avant), 75 lumières (79 avant).
+- **Non publié. Non vérifié** : place publiée avec les décors Blender, fluidité sur un vrai téléphone.

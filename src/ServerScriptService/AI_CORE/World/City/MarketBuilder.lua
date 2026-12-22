@@ -906,7 +906,7 @@ local function grandStair(m, a)
 			m,
 			"TopLanding",
 			Vector3.new(8, 0.6, 9.4),
-			face * CFrame.new(s * 7, TERRACE - 0.3, 3.5),
+			face * CFrame.new(s * 7, TERRACE - 0.28, 3.5),
 			P.Tile,
 			Enum.Material.Concrete
 		)
@@ -1106,19 +1106,14 @@ local function prestige(m, cf, level)
 	Kit.part(m, "ModelBase", Vector3.new(7, 2.4, 7), cf * CFrame.new(0, 1.2, 0), P.White, Enum.Material.Marble)
 	local c = cf * CFrame.new(0, 2.4, 0)
 	local function block(w, h, d, x, z, seed)
-		Kit.tower(
-			m,
-			"ScaleModel",
-			c * CFrame.new(x, 0, z),
-			Vector3.new(w, h, d),
-			{
-				seed = seed,
-				floor = 1.3,
-				fins = 3,
-				trim = level >= 4 and P.Gold or P.MetalLight,
-				color = level % 2 == 0 and P.Navy or P.Stone,
-			}
-		)
+		Kit.tower(m, "ScaleModel", c * CFrame.new(x, 0, z), Vector3.new(w, h, d), {
+			seed = seed,
+			floor = 1.3,
+			detail = 0.35,
+			fins = 3,
+			trim = level >= 4 and P.Gold or P.MetalLight,
+			color = level % 2 == 0 and P.Navy or P.Stone,
+		})
 	end
 	if level == 1 then
 		block(3, 1.3, 2.4, 0, 0, 1)

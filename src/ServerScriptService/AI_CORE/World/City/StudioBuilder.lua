@@ -281,16 +281,6 @@ local function building(model, cf, accent, index, prompts)
 		P.MetalLight,
 		Enum.Material.DiamondPlate
 	)
-	for k = 0, 9 do
-		Kit.deco(
-			model,
-			"StepEdge",
-			Vector3.new(7, 0.1, 0.25),
-			at(-W + 4.5, 1.6 + k * 1.33, mz0 - 18 + k * 1.9) * CFrame.Angles(math.atan2(FLOOR2, 19), 0, 0),
-			P.Dark,
-			Enum.Material.Metal
-		)
-	end
 
 	-- rez-de-chaussée : salle de développement
 	local lead =
@@ -407,7 +397,7 @@ local function dressFacade(model, cf, accent, index)
 			end
 			deco("FacadeLintel", Vector3.new(21, 2, 3.4), s * 22, H - 1, D0 - 2)
 		elseif style.facade == "Portal" then
-			deco("PortalPylon", Vector3.new(4, H + 1, 4.4), s * 31, (H + 1) / 2, D0 - 1.8)
+			deco("PortalPylon", Vector3.new(4, H + 0.8, 4.4), s * 31, (H + 0.8) / 2, D0 - 1.8)
 			deco("PortalBand", Vector3.new(17, 1, 1.4), s * 20.5, FLOOR2, D0 - 1)
 			for k = 0, 2 do
 				deco("FacadeFin", Vector3.new(0.5, H - 2, 1.4), s * (13 + k * 5), H / 2, D0 - 1)
@@ -938,7 +928,11 @@ function StudioBuilder.build(parent, index, count)
 	local function p(x, z)
 		return at(x, roofTop, z).Position
 	end
-	rail(p(-rw, rz0), p(rw, rz0))
+	-- à l'avant, le verre s'arrête à l'enseigne : placé devant, il en masquerait le texte
+	for _, s in ipairs({ -1, 1 }) do
+		rail(p(s * rw, rz0), p(s * 20.6, rz0))
+		rail(p(s * 20.6, rz0), p(s * 20.6, D0 + 1.4))
+	end
 	rail(p(-rw, rz1), p(rw, rz1))
 	rail(p(-rw, rz0), p(-rw, rz1))
 	rail(p(rw, rz0), p(rw, EZ - 3.4)) -- l'ouverture mène à la passerelle de l'ascenseur

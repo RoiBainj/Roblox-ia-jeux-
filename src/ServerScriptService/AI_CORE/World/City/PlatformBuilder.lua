@@ -75,7 +75,7 @@ local function tree(parent, pos, scale)
 end
 
 local function bench(parent, cf)
-	local mesh = Decor.place(parent, "Bench", cf)
+	local mesh = Decor.place(parent, "Bench", cf, 1, Kit.soft(P.Warm))
 	if mesh then
 		return mesh
 	end
@@ -99,7 +99,7 @@ local function train(parent, angle)
 		local pos = Layout.polar(METRO_RADIUS, angle + i * 15 / METRO_RADIUS)
 		local cf = CFrame.lookAt(pos, Vector3.new(0, 0, 0))
 		Kit.part(m, "Body", Vector3.new(14, 3.2, 6.4), cf * CFrame.new(0, 3.8, 0), P.White, Enum.Material.SmoothPlastic)
-		Kit.neon(m, "Windows", Vector3.new(14, 2.8, 6.2), cf * CFrame.new(0, 6.8, 0), Color3.fromRGB(150, 160, 170))
+		Kit.neon(m, "Windows", Vector3.new(14, 2.8, 6.2), cf * CFrame.new(0, 6.8, 0), Color3.fromRGB(92, 98, 106))
 		Kit.part(m, "Roof", Vector3.new(14, 1.4, 6.4), cf * CFrame.new(0, 8.9, 0), P.White, Enum.Material.SmoothPlastic)
 		Kit.neon(m, "Stripe", Vector3.new(14, 0.3, 6.5), cf * CFrame.new(0, 5.1, 0), P.Cyan)
 		Kit.part(m, "Hanger", Vector3.new(3, 4.6, 1), cf * CFrame.new(0, 11.8, 0), P.Metal, Enum.Material.Metal)
@@ -215,7 +215,6 @@ end
 local function metroLine(root, count)
 	local line = Kit.model(root, "MetroLine")
 	Kit.ring(line, "Rail", METRO_RADIUS, 2, 1.6, 15, 48, P.MetalLight, Enum.Material.Metal)
-	Kit.ring(line, "RailGlow", METRO_RADIUS, 0.4, 0.2, 14.1, 48, Kit.soft(P.Cyan), Enum.Material.Neon)
 	for i = 1, count do
 		for _, d in ipairs({ -8, 8 }) do
 			local pos = Layout.polar(METRO_RADIUS, Layout.parkAngle(i, count) + math.rad(d))
@@ -410,11 +409,9 @@ function PlatformBuilder.build(folder, count)
 
 	-- esplanade du Market
 	Kit.cylinder(root, "Plaza", Layout.PLAZA_RADIUS * 2, 0.3, Vector3.new(0, 0.1, 0), P.Tile, Enum.Material.Pavement)
-	Kit.ring(root, "PlazaEdge", Layout.PLAZA_RADIUS, 1.5, 0.3, 0.2, 64, P.Stone, Enum.Material.Concrete)
-	-- calepinage : deux cercles et des joints rayonnants
-	for _, r in ipairs({ 103, 124 }) do
-		Kit.ring(root, "PlazaInlay", r, 0.6, 0.04, 0.26, 48, P.Steel, Enum.Material.Metal, { CanCollide = false })
-	end
+	Kit.ring(root, "PlazaEdge", Layout.PLAZA_RADIUS - 0.5, 3, 0.3, 0.2, 64, P.Stone, Enum.Material.Concrete)
+	-- calepinage : un cercle et des joints rayonnants
+	Kit.ring(root, "PlazaInlay", 124, 0.6, 0.04, 0.26, 48, P.Steel, Enum.Material.Metal, { CanCollide = false })
 	for i = 0, 23 do
 		local a = math.rad(i * 15 + 7.5)
 		Kit.span(
@@ -592,7 +589,6 @@ function PlatformBuilder.build(folder, count)
 				root,
 				CFrame.lookAt(Layout.polar(345, b, 0.1) + side * s * 7, Layout.polar(400, b, 0.1) + side * s * 7)
 			)
-			Kit.bollard(root, Layout.polar(345, b, 0.1) + side * s * 12)
 		end
 		for k, spot in ipairs({ { 402, 8 }, { 440, -7 }, { 492, 6 }, { 548, -8 } }) do
 			tree(root, Layout.polar(spot[1], b) + side * spot[2], 1 + k % 2 * 0.3)
