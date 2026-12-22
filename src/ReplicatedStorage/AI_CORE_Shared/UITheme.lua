@@ -587,7 +587,7 @@ local function rattle(t)
 end
 local function hop(t)
 	local s = wobble(t, 2) * 0.16
-	return 0, hops(t, 2) * 0.55, wobble(t, 2) * 14, 1 - s, 1 + s
+	return 0, hops(t, 2) * 0.3, wobble(t, 2) * 14, 1 - s, 1 + s
 end
 UITheme.Moves = {
 	default = jelly,
@@ -600,7 +600,7 @@ UITheme.Moves = {
 		return 0, 0, -bell(t) * 20 + wobble(t, 2) * 8, 1, 1
 	end,
 	["robot-fete"] = function(t) -- salto
-		return 0, -bell(t) * 0.7, 360 * easeOut(t), 1, 1
+		return 0, -bell(t) * 0.2, 360 * easeOut(t), 1, 1
 	end,
 	-- l'atelier
 	terminal = flip,
@@ -1124,7 +1124,9 @@ function UITheme.depthButton(parent, text, color, props, options)
 		-- TextBounds aussi ; leur rapport donne l'échelle réelle.
 		local shown = face.TextBounds.X
 		local k = (shown > 0 and w > 0) and shown / w or 1
-		local width = root.AbsoluteSize.X / k
+		-- largeur fixe : lue directement (à l'appui, l'échelle change et la mesure ne serait plus juste)
+		local fixed = root.Size.X.Scale == 0 and root.AutomaticSize == Enum.AutomaticSize.None
+		local width = fixed and root.Size.X.Offset or root.AbsoluteSize.X / k / scale.Scale
 		local fits = width <= 0 or w + iconSize + ICON_GAP + 20 <= width + 0.5
 		icon.Visible = fits
 		if not fits or not icon.IsLoaded then -- image absente : le texte reste centré

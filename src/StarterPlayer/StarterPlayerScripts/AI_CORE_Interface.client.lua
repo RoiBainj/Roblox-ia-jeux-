@@ -127,7 +127,7 @@ end
 
 -- largeur d'un bouton à logo : marges + logo + écart + texte
 local function iconWidth(text, iconSize)
-	return math.ceil(UITheme.textWidth(text, 13, UITheme.Font)) + (iconSize or 24) + 28
+	return math.ceil(UITheme.textWidth(text, 13, UITheme.Font)) + (iconSize or 24) + 36
 end
 
 local function padded(frame, top, side)
@@ -586,7 +586,8 @@ local function addBubble(role, text, color)
 	row.LayoutOrder = chatOrder
 	row.Parent = chatScroll
 	local bubble
-	if not isUser and not isActive(currentState) and pose == "robot-pense" and not color then
+	local settled = not isActive(currentState) and not canResume(currentState) -- ni en cours, ni en échec
+	if not isUser and settled and pose == "robot-pense" and not color then
 		setPose("robot") -- la réponse est là : la mascotte ne réfléchit plus
 	end
 	if isUser then

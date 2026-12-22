@@ -46,3 +46,11 @@
 - luau-lsp : 2 alertes, sur des lignes non modifiées ici (`Core.lua:524`, `AI_CORE_Interface.client.lua:955`).
 - **Non vérifié** : logos chargés depuis Roblox dans la place publiée, invitation de studio, onglet Publicité, vrai téléphone.
 - **Publié le 2026-12-22 : version 13** de la place `100553233811972` (`Published`, commit 7ac5395, `RobloxAIStudio_test48.rbxl`). Contient aussi les 10 sons Sonniss de la version 12. Expérience toujours privée. Pas encore contrôlé en jeu dans la place publiée.
+
+## 0.5.14 — 2026-12-22 — mascotte, icônes de l'atelier IA et animations au clic
+- 16 icônes découpées dans `assets/icones_ia/planche.webp` (`tools/icons/cut_sheet.py`), envoyées par Open Cloud et autorisées pour l'univers 10792684789.
+- Assistant : robot mascotte cliquable, qui change de pose (réfléchit, construit, fête, échec) ; onglets, Tester, Publier, Générer, Envoyer avec logo ; confettis quand un jeu est terminé.
+- `UITheme.Moves` : un mouvement par icône au clic, avec étincelles ; clics rapprochés = son plus aigu et plus d'étincelles. Coupé par « Réduire les animations ». L'action du bouton n'est pas retardée.
+- Corrigé : à l'appui, un bouton de largeur fixe pouvait cacher son icône. `upload_ui_assets.py` : plantage sur les sons `v2_`.
+- Vérifié : 156 tests réussis, 0 échec ; stylua, selene 0/0 ; vrais clics sur ordinateur (ville, Assistant, dock) ; mise en page sur iPhone 7 simulé. Ensuite, seule la largeur de 4 boutons a changé (+8 px, contrôlée en direct).
+- **Non vérifié** : images et sons dans la place publiée, vrai téléphone, pose « fête » en fin de génération (la sauvegarde manque en local, donc « à revoir »). **Non publié.**
