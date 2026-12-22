@@ -62,6 +62,11 @@ end
 
 -- ------------------------------------------------------------------ outils
 
+-- profil chargé d'un joueur connecté (ou nil) : achats, solde... (Core : décors débloqués)
+function BloxHubService:GetProfile(userId)
+	return self._loaded[userId]
+end
+
 function BloxHubService:_profile(userId)
 	return self._loaded[userId]
 end

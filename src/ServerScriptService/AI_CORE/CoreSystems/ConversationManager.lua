@@ -793,6 +793,15 @@ function ConversationManager:RecordResult(userId, conversationId, state, result,
 			if result.theme then
 				table.insert(lines, "• Décor : " .. themeName(result.theme))
 			end
+			if result.lockedTheme then
+				table.insert(
+					lines,
+					("Le décor %s est à débloquer dans la Boutique, j'ai utilisé %s."):format(
+						themeName(result.lockedTheme),
+						themeName(result.theme)
+					)
+				)
+			end
 			if result.qualityScore then
 				table.insert(
 					lines,

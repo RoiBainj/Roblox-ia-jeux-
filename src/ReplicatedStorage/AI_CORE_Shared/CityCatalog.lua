@@ -37,6 +37,24 @@ local Catalog = {}
 -- une seule monnaie dans le jeu : gagnée avec les jeux publiés sur BloxHub (BloxHubRules)
 Catalog.Currency = { id = "DevBux", symbol = "DB", name = "DevBux" }
 
+-- Décors de l'Assistant IA (ids = clés de Engines/Themes.lua). Les décors « starter » sont
+-- débloqués d'office ; les autres s'achètent en Boutique, à partir du niveau de studio indiqué.
+Catalog.Themes = {
+	{ id = "Jungle", name = "Jungle", price = 0, level = 1, starter = true },
+	{ id = "Ice", name = "Glace", price = 0, level = 1, starter = true },
+	{ id = "Night", name = "Nuit", price = 0, level = 1, starter = true },
+	{ id = "Lava", name = "Volcan", price = 150, level = 2 },
+	{ id = "Candy", name = "Bonbons", price = 250, level = 3 },
+	{ id = "Space", name = "Espace", price = 400, level = 4 },
+}
+
+-- Campagnes de publicité BloxHub : multiplient les visites d'un jeu pendant quelques minutes
+-- (une campagne à la fois par jeu)
+Catalog.Ads = {
+	{ id = "Ad10", name = "Pub 10 min", minutes = 10, mult = 2, price = 100 },
+	{ id = "Ad30", name = "Pub 30 min", minutes = 30, mult = 3, price = 400 },
+}
+
 Catalog.Tools = {
 	{
 		id = "AIBuilder",

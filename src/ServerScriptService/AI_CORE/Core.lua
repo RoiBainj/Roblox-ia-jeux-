@@ -40,6 +40,7 @@ local Constants = require(Shared:WaitForChild("Constants"))
 local DefaultConfig = require(Shared:WaitForChild("Config"))
 local ModuleRegistryClass = require(script.Parent.CoreSystems.ModuleRegistry)
 local DependencyManagerClass = require(script.Parent.CoreSystems.DependencyManager)
+local ThemeGate = require(script.Parent.Economy.ThemeGate)
 
 local Code = Constants.ErrorCode
 local RS = Constants.RequestState
@@ -106,6 +107,7 @@ function Core.new(dependencies, config)
 	self._plotProject = {} -- userId -> projectId construit sur le terrain
 	self._structureCache = {} -- userId -> { [projectId] = structure } (reconstruction sans DataStore)
 	self._plotBuilds = 0
+	self._profileSource = nil -- function(userId) -> Profile? (BloxHub) ; nil = aucun décor verrouillé
 	self._errors = dependencies.ErrorManager
 	-- Sans ErrorManager, Initialize() échouera proprement avec une erreur de module manquant.
 	self._registry = dependencies.ModuleRegistry
@@ -467,6 +469,12 @@ function Core:JoinGame(player, ownerUserId)
 		return self:_fail(Code.RequestNotFound, tostring(why or "Jeu introuvable."))
 	end
 	return true
+end
+
+-- Boutique : profils des joueurs (achats de décors). Sans source, tous les décors sont permis
+-- (tests, Studio sans hub) ; avec une source, un profil absent ne débloque que les décors de départ.
+function Core:SetProfileSource(fn)
+	self._profileSource = fn
 end
 
 -- Dernier jeu généré par ce joueur (brouillon que BloxHub peut publier), ou nil.
@@ -843,6 +851,16 @@ function Core:_installHandlers()
 	end, isTable)
 
 	pipeline:SetHandler("structure", function(request)
+		-- décor verrouillé (pas acheté en Boutique) : remplacé par le décor de repli, et signalé
+		local plan = request.data.plan
+		if self._profileSource and plan.theme then
+			local ok, profile = pcall(self._profileSource, request.userId)
+			local theme, locked = ThemeGate.resolve(plan.theme, ok and profile or nil)
+			if locked then
+				plan.theme = theme
+				request.data.lockedTheme = locked
+			end
+		end
 		local builder = self:_mod("GameBuilder")
 		local structure, err = builder:CreateStructure(request.data.plan, request.id, request.data.plan.paramOverrides)
 		if not structure then
@@ -992,6 +1010,7 @@ function Core:_installHandlers()
 			savedVersion = d.savedVersion,
 			settings = d.plan.paramOverrides,
 			theme = d.structure and d.structure.theme,
+			lockedTheme = d.lockedTheme,
 			note = "Analyse par règles et mots-clés ; mécaniques non construites listées dans notBuilt.",
 		}
 		-- brouillon BloxHub : le jeu construit sur le terrain peut être publié ou remplacer un jeu publié

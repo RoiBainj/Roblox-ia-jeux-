@@ -46,6 +46,10 @@ if hub then
 		studios = hub.studios,
 	})
 	EconomyNet.new({ bloxhub = bloxhub }):Init()
+	-- Boutique : l'Assistant IA n'utilise que les décors débloqués par le joueur
+	core:SetProfileSource(function(userId)
+		return bloxhub:GetProfile(userId)
+	end)
 	hub.onPlay = function(player, ownerUserId)
 		local joined, err = core:JoinGame(player, ownerUserId)
 		if not joined and err then
