@@ -70,12 +70,20 @@ mais jamais utilisée dans `CityCatalog` (`Catalog.Currency`) : une seule monnai
 - **Hors ligne** : au retour, rattrapage des gains limité à **8 h**.
 
 **Dépenses (Boutique), par priorité.**
-1. **Déblocages** pour l'Assistant IA : décors (aujourd'hui 6) et réglages ; seules des choses
-   réellement construites sont vendues. Des décors de départ restent gratuits.
+1. **Déblocages** pour l'Assistant IA : les **décors** (6 aujourd'hui). *Choix de Claude* : Jungle,
+   Glace et Nuit gratuits au départ ; Volcan, Bonbons et Espace payants. Nouvelle section `Themes`
+   dans `CityCatalog`. Pas de « réglages » vendus tant qu'aucun n'existe vraiment ; les mécaniques
+   futures (quand elles seront construites) rejoindront cette section.
 2. **Publicité BloxHub** : campagnes de durée limitée (ex. 10 min ×2 visites), une à la fois par jeu.
 3. **Améliorations du studio** : articles `Hardware` (PC Starter → AI Supercomputer, écrans…) et
    `Tools` déjà listés dans `CityCatalog`, avec leurs prix. Effet visible : le PC 3D change, et un
    meilleur PC donne un petit bonus (qualité perçue ou vitesse de génération).
+
+**Niveau du studio** (*choix de Claude*). `CityCatalog` verrouille déjà des articles par niveau
+(`level`, `unlock = "level"`), mais rien ne fait monter le niveau. Le niveau monte avec le **total de
+visites cumulées** de tous les jeux publiés (paliers croissants). La Boutique respecte les verrous :
+un article au-dessus du niveau est visible mais grisé (« Niveau N requis »). Les articles
+`unlock = "level"` restent gratuits une fois le niveau atteint.
 
 **Règles.** Tout achat et tout gain sont décidés par le serveur, prix lus dans `CityCatalog`. Solde,
 jeux publiés, stats cumulées et achats sont sauvegardés (DataStore, via le SaveManager existant ou un
