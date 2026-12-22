@@ -6,7 +6,7 @@
 	et l'économie les vendent (étapes 6-7, prix vérifiés côté serveur). Aucune valeur n'est
 	dupliquée ailleurs.
 
-	unlock = "purchase" : achat avec la monnaie du jeu (Credits)
+	unlock = "purchase" : achat avec la monnaie du jeu (DevBux)
 	unlock = "level"    : débloqué gratuitement au niveau de studio indiqué
 ]]
 
@@ -34,7 +34,8 @@ export type Hardware = {
 
 local Catalog = {}
 
-Catalog.Currency = { id = "Credits", symbol = "₵", name = "Crédits" }
+-- une seule monnaie dans le jeu : gagnée avec les jeux publiés sur BloxHub (BloxHubRules)
+Catalog.Currency = { id = "DevBux", symbol = "DB", name = "DevBux" }
 
 Catalog.Tools = {
 	{
@@ -291,11 +292,11 @@ Catalog.Departments = {
 	},
 	AIToolShop = {
 		vendor = "NEXUS",
-		summary = "Les outils IA du AI CORE : certains se débloquent avec le niveau du studio, les autres s'achètent en Crédits.",
+		summary = "Les outils IA du AI CORE : certains se débloquent avec le niveau du studio, les autres s'achètent en DevBux.",
 		lines = {
 			"Chaque socle présente un outil IA : approche-toi et consulte sa fiche.",
 			"AI Builder et AI Map Generator se débloquent avec le niveau de ton studio.",
-			"Les autres outils s'achètent avec des Crédits gagnés en développant.",
+			"Les autres outils s'achètent avec des DevBux gagnés grâce à tes jeux publiés.",
 		},
 	},
 	ModelMarket = {
@@ -320,7 +321,7 @@ Catalog.Departments = {
 		vendor = "ATLAS",
 		summary = "Missions du jour, événements entre studios et classement de la ville.",
 		lines = {
-			"Les missions rapporteront des Crédits et de l'expérience à ton studio.",
+			"Les missions rapporteront des DevBux et de l'expérience à ton studio.",
 			"Les événements opposent les studios autour de concours de création.",
 			"Le classement suit les jeux publiés, les joueurs accueillis et les missions.",
 		},
