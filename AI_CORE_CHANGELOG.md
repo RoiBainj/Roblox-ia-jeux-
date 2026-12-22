@@ -93,7 +93,8 @@
 - Course : toutes les portes sont obligatoires, dans l'ordre. Deuxième étoile de l'écran de fin possible dans tous les genres (chrono en course, victoire en arène).
 - Les jeux déjà sauvegardés gardent leur ancien terrain (réglages absents = ancien comportement).
 - Vérifié : 233 tests, 0 échec ; stylua, selene 0/0. Play (test60 à test66) : zombies, tour avec lave, labyrinthe, simulateur, course, surprise ; un clic sur une idée puis « Jouer », vagues et boss jusqu'à la victoire, lave mortelle, achat, retour au PC.
-- **Non vérifié** : téléphone et manette, plusieurs joueurs dans le même jeu, sauvegarde réelle (DataStore absent en local), équilibrage par de vrais joueurs. **Non publié.**
+- **Non vérifié** : téléphone et manette, plusieurs joueurs dans le même jeu, sauvegarde réelle (DataStore absent en local), équilibrage par de vrais joueurs.
+- **Publié le 2026-12-22 : version 18** de la place `100553233811972` (`Published`, `RobloxAIStudio_test66.rbxl` ; 233 tests réussis sur ce fichier). Contient aussi les stands (0.5.19) et le fond animé en cours, avant ses retouches du commit 712acc4. Expérience toujours privée. Pas encore contrôlé en jeu dans la place publiée.
 
 ## 0.5.19 — 2026-12-22 — stands utilisables
 - Chaque stand et chaque vendeur de la ville a une invite « Ouvrir » : Modèles IA, Matériel, Décors, Business Center (chiffres et pub) ; Game Market, Publish Center et Mission Center ouvrent l'application correspondante. Fenêtre : `AI_CORE_Stands.client.lua` ; pièces communes avec la Boutique du PC : `ShopUI`, `ThemeScenes`.
