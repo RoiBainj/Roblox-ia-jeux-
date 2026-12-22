@@ -35,6 +35,9 @@
         },
         "AI_CORE_WorldFX": {
           "$path": "src/StarterPlayer/StarterPlayerScripts/AI_CORE_WorldFX.client.lua"
+        },
+        "AI_CORE_DevOS": {
+          "$path": "src/StarterPlayer/StarterPlayerScripts/AI_CORE_DevOS.client.lua"
         }
       }
     },
