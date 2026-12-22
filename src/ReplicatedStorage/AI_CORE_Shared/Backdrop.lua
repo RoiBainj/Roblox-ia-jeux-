@@ -436,14 +436,14 @@ end
 
 -- ------------------------------------------------------------------ morceaux communs
 
-function Fx:rays(alpha)
+function Fx:rays(alpha, heart)
 	for i, turn in ipairs({ 0.42, -0.27 }) do
 		local size = i == 1 and 1500 or 1875
 		local pulse = 0.88 + 0.12 * math.sin(self.t * 5)
 		local e = self:el("rays" .. i, "rays", Z_SCENE)
 		self:put(e, CX, CY, size, size, self.t * turn, alpha * pulse * (i == 1 and 1 or 0.55))
 	end
-	self:glow("heart", self.look.glow, CX, CY, 620, 0.5 + 0.12 * math.sin(self.t * 4))
+	self:glow("heart", self.look.glow, CX, CY, 620, (heart or 0.5) + 0.12 * math.sin(self.t * 4))
 end
 
 function Fx:twinkles(rate, dt)
@@ -704,7 +704,7 @@ local SPOTS = {
 	{ 1220, 1.4, 1, hex("#FFE9A8") },
 }
 function Scenes.progres(self, dt)
-	self:rays(0.24)
+	self:rays(0.2, 0.35)
 	for i, spot in ipairs(SPOTS) do
 		local x, y = spot[1], H + 30
 		local a = math.sin(self.t * spot[2] * 1.5 + spot[3]) * 0.62 + (CX - x) / 2600
@@ -772,7 +772,7 @@ local TRAINS = {
 	{ 1210, 640, "orange", -1, { -1.92, "green" }, { -1.16, "blue" }, { -2.12, "steel" } },
 }
 function Scenes.studios(self, dt)
-	self:rays(0.18)
+	self:rays(0.12, 0.15)
 	local wire, pulse = hex("#9FE8FF"), hex("#CFFAFF")
 	for i = 0, 8 do -- circuits parcourus par des impulsions
 		local s = i % 2 == 1 and 1 or -1
@@ -792,7 +792,7 @@ function Scenes.studios(self, dt)
 		self:line("tail" .. i, at, py, at - s * 90, py, 5, pulse, (run < 0 or run > 140) and 0.7 or 0, Z_SCENE + 1)
 	end
 	local big = self:el("big", "gear_steel", Z_SCENE + 1)
-	self:put(big, CX + self.px * 0.3, CY + self.py * 0.3, 1120, 1120, self.t * 0.5, 0.2)
+	self:put(big, CX + self.px * 0.3, CY + self.py * 0.3, 1120, 1120, self.t * 0.5, 0.1)
 	for t, train in ipairs(TRAINS) do
 		local x, y, angle = train[1], train[2], self.t * 2.1 * train[4]
 		local function gear(i, color)
@@ -943,13 +943,17 @@ local slow, moving = 0, 0
 local function fit()
 	local size = gui.AbsoluteSize
 	fx.cover = math.max(size.X / W, size.Y / H, 0.1)
+	if size.Y > 1 and size.Y < 500 then
+		fx.light = true -- téléphone
+	end
 end
 
 local function setup()
 	gui = Instance.new("ScreenGui")
 	gui.Name = "AI_CORE_Backdrop"
 	gui.ResetOnSpawn = false
-	gui.IgnoreGuiInset = true
+	gui.ScreenInsets = Enum.ScreenInsets.None -- tout l'écran, encoche comprise
+	gui.ClipToDeviceSafeArea = false
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	gui.DisplayOrder = 13 -- juste derrière AI_CORE_CityHUD (14) et AI_CORE_CityUI (15)
 	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
@@ -974,7 +978,7 @@ end
 
 local function frame(rawDt)
 	slow = slow * 0.97 + math.min(rawDt, 0.25) * 0.03
-	if slow > 0.027 then -- moins de 37 images par seconde en moyenne
+	if slow > 0.036 then -- moins de 28 images par seconde en moyenne
 		if not fx.light then
 			fx.light = true
 			for _, e in pairs(fx.els) do -- les éléments que la version allégée ne dessine plus

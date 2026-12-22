@@ -304,6 +304,22 @@ return function()
 		end)
 	end)
 
+	h:test("M15. Course : les portes se franchissent toutes, dans l'ordre", function()
+		withGame("course", function(container, ctl, p)
+			local gates = tagged(container, Tags.Checkpoint)
+			table.sort(gates, function(a, b)
+				return a:GetAttribute("AIC_Order") < b:GetAttribute("AIC_Order")
+			end)
+			h.ok(#gates >= 2, "portes")
+			h.no(ctl.reachGoal(p), "pas de victoire sans les portes")
+			h.no(ctl.reachCheckpoint(p, gates[#gates]), "porte sautée")
+			for _, gate in ipairs(gates) do
+				h.ok(ctl.reachCheckpoint(p, gate))
+			end
+			h.ok(ctl.reachGoal(p), "victoire")
+		end)
+	end)
+
 	h:test("M14. Quitter ou relancer remet tout à zéro", function()
 		withGame("simulateur", function(_, ctl, p)
 			ctl.mode.state(p).money = 50

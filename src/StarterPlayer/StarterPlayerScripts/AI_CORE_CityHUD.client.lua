@@ -195,6 +195,7 @@ local function refreshBackdrop()
 	else
 		Backdrop.hide()
 	end
+	hint.Visible = not id and player:GetAttribute("AIC_TotalVisits") == 0
 end
 wm.changed.Event:Connect(refreshBackdrop)
 player:GetAttributeChangedSignal("AIC_StudiosOpen"):Connect(refreshBackdrop)
@@ -270,7 +271,7 @@ player:GetAttributeChangedSignal("AIC_AtPC"):Connect(refreshVisible)
 player:GetAttributeChangedSignal("AIC_Objective"):Connect(refreshVisible)
 
 local function refreshHint()
-	hint.Visible = player:GetAttribute("AIC_TotalVisits") == 0
+	refreshBackdrop() -- le conseil laisse la place à une fenêtre ouverte
 	hint.Text = player:GetAttribute("AIC_HasStudio") and "Va créer ton jeu au PC !" or "Fonde ton studio !"
 end
 player:GetAttributeChangedSignal("AIC_TotalVisits"):Connect(refreshHint)

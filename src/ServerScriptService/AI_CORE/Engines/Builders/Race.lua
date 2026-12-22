@@ -129,6 +129,7 @@ return {
 			pad.Material = Enum.Material.Neon
 			pad.CanCollide = false
 			pad:SetAttribute("AIC_Order", lane - 1)
+			pad:SetAttribute("AIC_Gate", true) -- à franchir, dans l'ordre
 		end
 
 		local start = Vector3.new(-reach + 7, 1, laneZ(1))

@@ -90,7 +90,10 @@
 - **Écran simplifié** : idées en un clic, une seule ligne de texte (Entrée pour envoyer), une phrase d'avancement, un grand bouton « Jouer ». Les réglages de mode, le bouton « Générer » et le journal d'étapes ont disparu.
 - Côté joueur : `AI_CORE_GameWorld` (ennemis animés, lave, plateformes, boutique), ligne d'état dans le HUD, guide limité au jeu en cours et pointé vers le prochain point de contrôle.
 - Correction : « Retour au PC » pendant une mort laissait le joueur debout et sans bouton ; il est maintenant refusé jusqu'à la réapparition.
+- Course : toutes les portes sont obligatoires, dans l'ordre. Deuxième étoile de l'écran de fin possible dans tous les genres (chrono en course, victoire en arène).
 - Les jeux déjà sauvegardés gardent leur ancien terrain (réglages absents = ancien comportement).
+- Vérifié : 233 tests, 0 échec ; stylua, selene 0/0. Play (test60 à test66) : zombies, tour avec lave, labyrinthe, simulateur, course, surprise ; un clic sur une idée puis « Jouer », vagues et boss jusqu'à la victoire, lave mortelle, achat, retour au PC.
+- **Non vérifié** : téléphone et manette, plusieurs joueurs dans le même jeu, sauvegarde réelle (DataStore absent en local), équilibrage par de vrais joueurs. **Non publié.**
 
 ## 0.5.19 — 2026-12-22 — stands utilisables
 - Chaque stand et chaque vendeur de la ville a une invite « Ouvrir » : Modèles IA, Matériel, Décors, Business Center (chiffres et pub) ; Game Market, Publish Center et Mission Center ouvrent l'application correspondante. Fenêtre : `AI_CORE_Stands.client.lua` ; pièces communes avec la Boutique du PC : `ShopUI`, `ThemeScenes`.

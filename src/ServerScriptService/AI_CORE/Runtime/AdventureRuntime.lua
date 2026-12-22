@@ -535,6 +535,10 @@ function AdventureRuntime.Start(container)
 		if not s or s.won or order <= s.checkpoint then
 			return false
 		end
+		if part:GetAttribute("AIC_Gate") and order > s.checkpoint + 1 then
+			toast(player, ("Tu as raté la porte %d !"):format(s.checkpoint + 1))
+			return false
+		end
 		s.checkpoint = order
 		player:SetAttribute(Attr.Checkpoint, order)
 		toast(player, ("Point de contrôle %d / %d"):format(order, #checkpoints))
@@ -545,6 +549,11 @@ function AdventureRuntime.Start(container)
 	local function missing(player, s)
 		if s.collected < required then
 			return ("Objets encore à ramasser avant l'arrivée : %d."):format(required - s.collected)
+		end
+		for _, part in ipairs(checkpoints) do -- course : sauter un mur ne suffit pas
+			if part:GetAttribute("AIC_Gate") and part:GetAttribute("AIC_Order") > s.checkpoint then
+				return ("Passe d'abord par la porte %d."):format(s.checkpoint + 1)
+			end
 		end
 		return mode and mode.missing(player) or nil
 	end
@@ -754,6 +763,19 @@ function AdventureRuntime.Start(container)
 					local root = humanoid and humanoid.RootPart
 					if root and humanoid.Health > 0 then
 						controller.magnet(player, root.Position)
+						for _, part in ipairs(checkpoints) do
+							-- porte de course : franchie aussi en sautant par-dessus
+							local offset = part.CFrame:PointToObjectSpace(root.Position)
+							if
+								part:GetAttribute("AIC_Gate")
+								and part:GetAttribute("AIC_Order") == states[player].checkpoint + 1
+								and math.abs(offset.X) <= part.Size.X / 2 + 1.5
+								and math.abs(offset.Z) <= part.Size.Z / 2 + 1.5
+								and offset.Y < 16
+							then
+								controller.reachCheckpoint(player, part)
+							end
+						end
 						for _, part in ipairs(bonuses) do
 							if (part.Position - root.Position).Magnitude <= MAGNET_RADIUS then
 								controller.takeBonus(player, part)
