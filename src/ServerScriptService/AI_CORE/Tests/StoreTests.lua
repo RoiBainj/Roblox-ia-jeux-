@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local TestHarness = require(script.Parent.TestHarness)
 local TestEnv = require(script.Parent.TestEnv)
+local Modes = require(ReplicatedStorage:WaitForChild("AI_CORE_Shared"):WaitForChild("Constants")).Modes
 local Rules = require(ReplicatedStorage:WaitForChild("AI_CORE_Shared"):WaitForChild("StoreRules"))
 local StoreService = require(script.Parent.Parent.Store.StoreService)
 local ArenaService = require(script.Parent.Parent.Store.ArenaService)
@@ -343,7 +344,9 @@ return function()
 	T:test("Core : un jeu de zone ne touche pas le terrain du créateur", function()
 		TestEnv.with(nil, function(env)
 			local owner = env.player(1001)
-			env.core:Generate(owner, "un obby facile dans la jungle avec des pièces")
+			local req, why =
+				env.core:Generate(owner, "Une grande aventure avec des plateformes et des pièces", Modes.CompleteGame)
+			ok(req, why and why.message)
 			local draft = env.core:GetLastDraft(1001)
 			ok(draft, "brouillon généré")
 			local structure = env.core:GetProjectStructure(1001, draft.projectId)
