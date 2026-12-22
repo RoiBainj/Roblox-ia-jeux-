@@ -7,6 +7,7 @@
 	    occupe le bas) ;
 	  - Boutique et Mes jeux ouvrent en ville les mêmes applications qu'au PC (AppRegistry). Une
 	    application n'est montée qu'à un endroit : l'ouvrir ici la ferme au PC, et inversement.
+	  - derrière la fenêtre ouverte, un fond animé à son thème (Backdrop).
 	Masqué au PC (AIC_AtPC) et pendant un jeu généré (AIC_Objective).
 	Le client ne décide de rien : soldes et visites sont des attributs posés par le serveur.
 ]]
@@ -18,6 +19,7 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("AI_CORE_Shared")
 local UITheme = require(Shared:WaitForChild("UITheme"))
+local Backdrop = require(Shared:WaitForChild("Backdrop"))
 local DevOS = Shared:WaitForChild("DevOS")
 local AppRegistry = require(DevOS:WaitForChild("AppRegistry"))
 local WindowManager = require(DevOS:WaitForChild("WindowManager"))
@@ -184,6 +186,20 @@ desktop.ChildAdded:Connect(refreshCounters)
 desktop.ChildRemoved:Connect(function()
 	task.defer(refreshCounters)
 end)
+
+-- fond animé : celui de la fenêtre au premier plan, sinon celui du panneau Studios
+local function refreshBackdrop()
+	local id = gui.Enabled and (wm:focused() or player:GetAttribute("AIC_StudiosOpen") and "studios")
+	if id then
+		Backdrop.show(id)
+	else
+		Backdrop.hide()
+	end
+end
+wm.changed.Event:Connect(refreshBackdrop)
+player:GetAttributeChangedSignal("AIC_StudiosOpen"):Connect(refreshBackdrop)
+gui:GetPropertyChangedSignal("Enabled"):Connect(refreshBackdrop)
+Backdrop.preload()
 
 local APPS = { "boutique", "stats", "store", "progres" }
 local function closeWindows()

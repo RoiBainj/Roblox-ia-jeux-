@@ -150,6 +150,29 @@ UITheme.Logos = {
 	liste = "rbxassetid://93212959285881",
 	insecte = "rbxassetid://114521534580149",
 	fusee = "rbxassetid://78507431180913",
+	reglages = "",
+}
+
+-- Images des fonds animés (assets/fx/<nom>.png), lues par Backdrop et UITheme.burst.
+-- coin et star : planches de 4 x 4 images de 256 px (une rotation complète).
+-- Source : tools/icons/make_fx.py et Blender ; envoi : tools/roblox/upload_ui_assets.py fx.
+UITheme.Effects = {
+	coin = "",
+	star = "",
+	gear_blue = "",
+	gear_orange = "",
+	gear_green = "",
+	gear_steel = "",
+	-- blanches, teintées en jeu
+	rays = "",
+	glow = "",
+	ring = "",
+	star4 = "",
+	cone = "",
+	-- écrans de jeu du tunnel
+	screen_orange = "",
+	screen_red = "",
+	screen_blue = "",
 }
 
 local function iconId(name)

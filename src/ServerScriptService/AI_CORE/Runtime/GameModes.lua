@@ -37,7 +37,7 @@ local function now()
 end
 
 function GameModes.attach(container, api)
-	local mode = { objectives = {}, api = api }
+	local mode: any = { objectives = {}, api = api }
 	local states = {} -- [player] = état propre aux genres
 
 	local origin = container:GetAttribute("AIC_Origin") or Vector3.zero
@@ -94,7 +94,12 @@ function GameModes.attach(container, api)
 	if enemies and mustKill then
 		table.insert(
 			mode.objectives,
-			("élimine %d %s(s)%s"):format(enemies.count, enemies:name(), enemies.boss and " et le boss" or "")
+			("élimine %d %s%s%s"):format(
+				enemies.count,
+				enemies:name(),
+				enemies.count > 1 and "s" or "",
+				enemies.boss and " et le boss" or ""
+			)
 		)
 	end
 	if monument then
@@ -256,7 +261,8 @@ function GameModes.attach(container, api)
 		end
 		-- fromY : hauteur de réapparition ; la lave repart en dessous
 		local behind = fromY and math.max(0, fromY - LAVA_MARGIN - lavaBase) / lavaSpeed or 0
-		s.lavaAt = now() + (fromY and 3 or LAVA_DELAY) - behind
+		-- réapparition tout en bas : autant de temps qu'au premier départ
+		s.lavaAt = now() + (behind > 0 and 3 or LAVA_DELAY) - behind
 		player:SetAttribute(
 			Attr.Lava,
 			("%.2f;%.2f;%.2f;%.2f;%.1f;%.1f;%.1f"):format(
@@ -353,10 +359,10 @@ function GameModes.attach(container, api)
 			return nil
 		end
 		if surviveSeconds and remaining(s) > 0 then
-			return ("Tiens encore %d seconde(s) !"):format(math.ceil(remaining(s)))
+			return ("Tiens encore ! Temps restant : %d s."):format(math.ceil(remaining(s)))
 		end
 		if enemies and mustKill and not enemies.done then
-			return ("Il reste %d ennemi(s) à éliminer."):format(enemies.total - enemies.killed)
+			return ("Ennemis encore à éliminer : %d."):format(enemies.total - enemies.killed)
 		end
 		if monument and not s.owned[monument:GetAttribute("AIC_Index")] then
 			return ("Achète d'abord le monument (%d pièces)."):format(monument:GetAttribute("AIC_Price"))

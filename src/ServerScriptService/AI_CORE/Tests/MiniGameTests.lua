@@ -205,7 +205,7 @@ return function()
 		withGame("survie de 20 secondes", function(container, ctl, p)
 			h.eq(container:GetAttribute("AIC_SurviveSeconds"), 20)
 			h.no(ctl.check(p), "trop tôt")
-			h.ok(ctl.mode.missing(p):find("seconde", 1, true), "le joueur sait ce qu'il manque")
+			h.ok(ctl.mode.missing(p):find("Temps restant", 1, true), "le joueur sait ce qu'il manque")
 			container:SetAttribute("AIC_SurviveSeconds", 20)
 			ctl.mode.state(p).since -= 21
 			ctl.mode.step(0.1, { { player = p, position = Vector3.new(0, 500, 0) } })

@@ -71,9 +71,12 @@ top.Position = UDim2.new(0.5, 0, 0, 8)
 local objectiveLabel = makeLabel(top, "Objective", 21, "objectif")
 objectiveLabel.LayoutOrder = 1
 local counterLabel = makeLabel(top, "Counter", 19, "objets")
-counterLabel.LayoutOrder = 2
+counterLabel.LayoutOrder = 3
+local statusLabel = makeLabel(top, "Status", 19) -- vagues, temps à tenir, argent (GameModes)
+statusLabel.LayoutOrder = 2
+statusLabel.Visible = false
 local statsRow = stack(top, "Stats", Enum.FillDirection.Horizontal)
-statsRow.LayoutOrder = 3
+statsRow.LayoutOrder = 4
 local chronoLabel = makeLabel(statsRow, "Chrono", 16, "chrono", 22)
 local livesLabel = makeLabel(statsRow, "Lives", 16, "vies", 22)
 local checkpointLabel = makeLabel(statsRow, "Checkpoint", 16, "zone", 22)
@@ -353,10 +356,9 @@ local function refresh()
 		end
 		table.insert(parts, ("⭐ %d / %d"):format(found, bonusTotal))
 	end
-	local status = player:GetAttribute(Attr.Status) -- vagues, temps à tenir, argent (GameModes)
-	if type(status) == "string" then
-		table.insert(parts, 1, status)
-	end
+	local status = player:GetAttribute(Attr.Status)
+	statusLabel.Text = type(status) == "string" and status or ""
+	statusLabel.Visible = statusLabel.Text ~= ""
 	counterLabel.Text = table.concat(parts, "     ")
 	counterLabel.Visible = #parts > 0
 	setCounterProgress(required > 0 and collected / required or 0)

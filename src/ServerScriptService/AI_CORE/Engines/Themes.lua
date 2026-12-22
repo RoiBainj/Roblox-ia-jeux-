@@ -79,7 +79,7 @@ local THEMES = {
 	},
 	Night = {
 		name = "Nuit",
-		Ground = { rgb(30, 40, 45), M.Grass },
+		Ground = { rgb(62, 84, 92), M.Grass },
 		Platform = { rgb(60, 70, 90), M.Concrete },
 		Hazard = { rgb(255, 40, 40), M.Neon },
 		Collectible = { rgb(255, 230, 90), M.Neon },
@@ -145,9 +145,9 @@ local EXTRA = {
 		Deadly = { rgb(120, 60, 35), M.SmoothPlastic },
 	},
 	Night = {
-		Wall = { rgb(48, 54, 72), M.Brick },
-		Cover = { rgb(70, 75, 90), M.Cobblestone },
-		Hill = { rgb(40, 58, 55), M.Grass },
+		Wall = { rgb(74, 82, 108), M.Brick },
+		Cover = { rgb(98, 104, 126), M.Cobblestone },
+		Hill = { rgb(70, 98, 94), M.Grass },
 		Deadly = { rgb(70, 20, 95), M.SmoothPlastic },
 	},
 }
