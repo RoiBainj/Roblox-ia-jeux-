@@ -373,7 +373,18 @@ local function currentTarget()
 	if not goal and type(money) == "number" then
 		return shopTarget(money)
 	end
-	return goal
+	-- course, longs parcours : le prochain point de contrôle, plutôt que l'arrivée derrière les murs
+	local reached = player:GetAttribute(Attr.Checkpoint) or 0
+	local nextPoint = nil
+	for _, part in ipairs(CollectionService:GetTagged(Tags.Checkpoint)) do
+		local order = part:GetAttribute("AIC_Order")
+		if order and order > reached and mine(part) then
+			if not nextPoint or order < nextPoint:GetAttribute("AIC_Order") then
+				nextPoint = part
+			end
+		end
+	end
+	return nextPoint or goal
 end
 
 local guideTimer = 0

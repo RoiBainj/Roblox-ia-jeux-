@@ -248,7 +248,7 @@ function ProgressService:Win(player, run)
 	return {
 		stars = stars,
 		goals = goals,
-		hasBonus = (run.bonusTotal or 0) > 0,
+		secondGoal = Rules.secondGoal(run),
 		bestStars = math.max(previous, stars),
 		score = run.score,
 		seconds = run.seconds,

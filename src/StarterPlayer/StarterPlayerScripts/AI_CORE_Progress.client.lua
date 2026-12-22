@@ -405,7 +405,14 @@ local function showResults(win)
 	})
 
 	-- trois étoiles, une par objectif, qui tombent l'une après l'autre
-	local GOALS = { "Finir", win.hasBonus and "3 bonus" or "Tous les objets", "Sans mourir" }
+	local SECOND = { -- { étoile, conseil } selon ProgressRules.secondGoal
+		bonus = { "3 bonus", "trouve les 3 étoiles bonus" },
+		items = { "Tous les objets", "ramasse tous les objets" },
+		time = { "Dans les temps", "bats l'objectif chrono" },
+		win = { "Mission réussie", "gagne la partie" },
+	}
+	local second = SECOND[win.secondGoal] or SECOND.items
+	local GOALS = { "Finir", second[1], "Sans mourir" }
 	for i, text in ipairs(GOALS) do
 		local done = win.goals[i] == true
 		local x = (i - 2) * 124
@@ -487,9 +494,7 @@ local function showResults(win)
 		table.insert(news, "Quête terminée : " .. text)
 	end
 	if #news == 0 then
-		local missing = not win.goals[2]
-				and (win.hasBonus and "trouve les 3 étoiles bonus" or "ramasse tous les objets")
-			or not win.goals[3] and "finis sans mourir"
+		local missing = not win.goals[2] and second[2] or not win.goals[3] and "finis sans mourir"
 		table.insert(
 			news,
 			missing and ("Prochaine étoile : %s."):format(missing) or "Toutes les étoiles sont à toi !"

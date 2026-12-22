@@ -712,6 +712,9 @@ function ConversationManager:RecordResult(userId, conversationId, state, result,
 				for mech, params in pairs(result.settings) do
 					for name, value in pairs(params) do
 						local label = PARAM_LABEL[mech .. "." .. name]
+						if label and value == 1 then
+							label = label:gsub("^(%a%a+)s", "%1") -- « 1 vie », « 1 point de contrôle »
+						end
 						if label then -- les réglages internes n'aident pas le joueur
 							table.insert(parts, ("%s %s"):format(tostring(value), label))
 						end

@@ -152,6 +152,10 @@ return function()
 		eq(core.joins[1][2], 1, "rejoint son propre jeu")
 		eq(p:GetAttribute("AIC_AtPC"), nil, "debout pendant le test")
 		eq(p:GetAttribute("AIC_ReturnToPC"), true, "retour proposé")
+		p._hum.Health = 0
+		no(pc:ReturnToPC(p), "refusé pendant une mort")
+		eq(p:GetAttribute("AIC_ReturnToPC"), true, "le bouton reste")
+		p._hum.Health = 100
 		ok(pc:ReturnToPC(p), "ReturnToPC")
 		eq(core.leaves[1], 1, "a quitté le jeu")
 		eq(p:GetAttribute("AIC_AtPC"), 1, "rassis")

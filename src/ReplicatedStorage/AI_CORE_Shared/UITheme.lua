@@ -112,27 +112,27 @@ UITheme.Icons = {
 -- Logos en couleur (assets/logos/png/<nom>.png, 256 px) : jamais teintés.
 -- Source modifiable : tools/icons/make_logos.py ; envoi : tools/roblox/upload_ui_assets.py logos.
 UITheme.Logos = {
-	devbux = "rbxassetid://121027255898221", -- la monnaie du jeu
-	visites = "rbxassetid://137753854353140",
+	devbux = "rbxassetid://103330810514736", -- la monnaie du jeu
+	visites = "rbxassetid://133288591321606",
 	-- boutons et applications
-	boutique = "rbxassetid://104496574324337",
-	studios = "rbxassetid://135717607287815",
-	jeux = "rbxassetid://101445338001295",
+	boutique = "rbxassetid://99306968021673",
+	studios = "rbxassetid://117051905111875",
+	jeux = "rbxassetid://82876324267934",
 	assistant = "rbxassetid://127526374573390",
-	projets = "rbxassetid://78166445957055",
-	bloxhub = "rbxassetid://138767965680225",
-	stats = "rbxassetid://77128155392277",
+	projets = "rbxassetid://104671544480963",
+	bloxhub = "rbxassetid://109663798886313",
+	stats = "rbxassetid://129575648378537",
 	-- jeu généré
-	objectif = "rbxassetid://121873493085117",
+	objectif = "rbxassetid://115743549896737",
 	objets = "rbxassetid://117502329659494",
 	chrono = "rbxassetid://136073022402228",
 	vies = "rbxassetid://100916763180372",
-	victoire = "rbxassetid://123256294691223",
+	victoire = "rbxassetid://121739144688551",
 	-- articles et lieux
-	outil = "rbxassetid://114086178151207",
-	materiel = "rbxassetid://129521653430754",
-	pub = "rbxassetid://119315442315099",
-	zone = "rbxassetid://75242080948160",
+	outil = "rbxassetid://131537705339566",
+	materiel = "rbxassetid://124303696437632",
+	pub = "rbxassetid://100101356634007",
+	zone = "rbxassetid://94839564038337",
 	-- mascotte et icônes de l'atelier IA (assets/icones_ia/planche.webp, tools/icons/cut_sheet.py)
 	robot = "rbxassetid://140654806950185",
 	["robot-code"] = "rbxassetid://132563748469428",
@@ -142,7 +142,7 @@ UITheme.Logos = {
 	code = "rbxassetid://92681077303802",
 	discussion = "rbxassetid://101173615317407",
 	envoyer = "rbxassetid://126296071609038",
-	etincelles = "rbxassetid://136968525035926",
+	etincelles = "rbxassetid://120463977352803",
 	reseau = "rbxassetid://127939152008839",
 	puce = "rbxassetid://123729130813510",
 	cerveau = "rbxassetid://117345177126129",
@@ -150,29 +150,29 @@ UITheme.Logos = {
 	liste = "rbxassetid://93212959285881",
 	insecte = "rbxassetid://114521534580149",
 	fusee = "rbxassetid://78507431180913",
-	reglages = "",
+	reglages = "rbxassetid://137575134303690",
 }
 
 -- Images des fonds animés (assets/fx/<nom>.png), lues par Backdrop et UITheme.burst.
 -- coin et star : planches de 4 x 4 images de 256 px (une rotation complète).
 -- Source : tools/icons/make_fx.py et Blender ; envoi : tools/roblox/upload_ui_assets.py fx.
 UITheme.Effects = {
-	coin = "",
-	star = "",
-	gear_blue = "",
-	gear_orange = "",
-	gear_green = "",
-	gear_steel = "",
+	coin = "rbxassetid://111701513250980",
+	star = "rbxassetid://74035648770324",
+	gear_blue = "rbxassetid://110999781703539",
+	gear_orange = "rbxassetid://136521152401732",
+	gear_green = "rbxassetid://77907358671601",
+	gear_steel = "rbxassetid://103885345313921",
 	-- blanches, teintées en jeu
-	rays = "",
-	glow = "",
-	ring = "",
-	star4 = "",
-	cone = "",
+	rays = "rbxassetid://77745535327438",
+	glow = "rbxassetid://72479148562852",
+	ring = "rbxassetid://116273183817740",
+	star4 = "rbxassetid://93699280934740",
+	cone = "rbxassetid://130414985157781",
 	-- écrans de jeu du tunnel
-	screen_orange = "",
-	screen_red = "",
-	screen_blue = "",
+	screen_orange = "rbxassetid://93206810715036",
+	screen_red = "rbxassetid://100026352820797",
+	screen_blue = "rbxassetid://112728538144657",
 }
 
 local function iconId(name)
@@ -464,6 +464,61 @@ function UITheme.popOnShow(frame, from)
 	end)
 end
 
+-- Fenêtre qui s'ouvre : les lignes de ses listes arrivent l'une après l'autre. L'avancement vient
+-- de l'heure d'ouverture : une liste reconstruite entre-temps (réponse du serveur) continue sur sa
+-- lancée. Les lignes qui ont déjà leur propre UIScale ne sont pas touchées.
+local CASCADE_ROWS, CASCADE_STEP, CASCADE_TIME = 12, 0.035, 0.24
+local cascades = setmetatable({}, { __mode = "k" })
+function UITheme.cascade(container)
+	if reducedMotion() then
+		return
+	end
+	local token, started = {}, os.clock()
+	cascades[container] = token
+	task.spawn(function()
+		local scales = {}
+		while cascades[container] == token and container.Parent do
+			local t = os.clock() - started
+			if t > CASCADE_ROWS * CASCADE_STEP + CASCADE_TIME then
+				break
+			end
+			local lists = container:IsA("ScrollingFrame") and { container } or container:GetDescendants()
+			for _, list in ipairs(lists) do
+				if not list:IsA("ScrollingFrame") then
+					continue
+				end
+				local rows = {}
+				for _, row in ipairs(list:GetChildren()) do
+					if row:IsA("GuiObject") and row.Visible then
+						table.insert(rows, row)
+					end
+				end
+				table.sort(rows, function(a, b)
+					return a.LayoutOrder < b.LayoutOrder
+				end)
+				for i = 1, math.min(#rows, CASCADE_ROWS) do
+					local scale = rows[i]:FindFirstChildOfClass("UIScale")
+					if not scale then
+						scale = Instance.new("UIScale")
+						scale.Name = "Cascade"
+						scale.Parent = rows[i]
+						table.insert(scales, scale)
+					end
+					if scale.Name == "Cascade" then
+						local k = math.clamp((t - (i - 1) * CASCADE_STEP) / CASCADE_TIME, 0, 1)
+						scale.Scale = 0.6
+							+ 0.4 * TweenService:GetValue(k, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+					end
+				end
+			end
+			RunService.Heartbeat:Wait()
+		end
+		for _, scale in ipairs(scales) do
+			scale:Destroy()
+		end
+	end)
+end
+
 -- 12345 -> « 12 345 »
 function UITheme.number(n)
 	local s = tostring(math.floor(tonumber(n) or 0))
@@ -520,7 +575,7 @@ function UITheme.countTo(label, value, format)
 	end)
 end
 
--- Confettis d'interface au centre de `parent` : à réserver aux réussites confirmées par le serveur.
+-- Confettis, pièces et étoiles d'interface au centre de `parent` : à réserver aux réussites confirmées par le serveur.
 function UITheme.burst(parent, count)
 	if reducedMotion() then
 		return
@@ -528,15 +583,25 @@ function UITheme.burst(parent, count)
 	local C = UITheme.Colors
 	local palette = { C.accent, C.accent2, C.ok, UITheme.Tints.projets, UITheme.Tints.bloxhub }
 	for i = 1, count or 26 do
-		local bit = Instance.new("Frame")
+		-- un éclat sur trois est une pièce ou une étoile (première image de la planche : de face)
+		local sheet = i % 3 == 0 and UITheme.Effects[i % 2 == 0 and "coin" or "star"] or ""
+		local bit = Instance.new(sheet ~= "" and "ImageLabel" or "Frame")
 		bit.Name = "Confetti"
 		bit.AnchorPoint = Vector2.new(0.5, 0.5)
 		bit.Position = UDim2.fromScale(0.5, 0.45)
-		bit.Size = UDim2.fromOffset(math.random(6, 11), math.random(6, 11))
-		bit.BackgroundColor3 = palette[i % #palette + 1]
 		bit.BorderSizePixel = 0
 		bit.ZIndex = 50
-		corner(bit, i % 3 == 0 and 6 or 2)
+		if sheet ~= "" then
+			local size = math.random(24, 40)
+			bit.Size = UDim2.fromOffset(size, size)
+			bit.BackgroundTransparency = 1
+			bit.Image = sheet
+			bit.ImageRectSize = Vector2.new(256, 256)
+		else
+			bit.Size = UDim2.fromOffset(math.random(6, 11), math.random(6, 11))
+			bit.BackgroundColor3 = palette[i % #palette + 1]
+			corner(bit, 2)
+		end
 		bit.Parent = parent
 		local angle = math.random() * 2 * math.pi
 		local reach = math.random(90, 260)
@@ -549,7 +614,7 @@ function UITheme.burst(parent, count)
 			if bit.Parent then
 				UITheme.tween(bit, 0.6, {
 					Position = UDim2.new(0.5, x * 1.1, 0.45, y + 120),
-					BackgroundTransparency = 1,
+					[sheet ~= "" and "ImageTransparency" or "BackgroundTransparency"] = 1,
 				}, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
 			end
 		end)
@@ -1270,9 +1335,49 @@ function UITheme.gameText(label, thickness)
 	return label
 end
 
+local function forever(inst, info, goal)
+	TweenService:Create(inst, info, goal):Play()
+end
+
+-- Vie au repos d'un gros bouton : le logo flotte (dans `float`), un reflet passe sur la plaque.
+local function idle(plate, float)
+	if reducedMotion() then
+		return
+	end
+	local Sine, InOut = Enum.EasingStyle.Sine, Enum.EasingDirection.InOut
+	float.Rotation = -4
+	forever(float, TweenInfo.new(0.9 + math.random() * 0.4, Sine, InOut, -1, true), { Rotation = 4 })
+	forever(
+		float,
+		TweenInfo.new(0.7 + math.random() * 0.3, Sine, InOut, -1, true),
+		{ Position = UDim2.new(0.5, 0, 0.5, -4) }
+	)
+
+	local shine = Instance.new("Frame")
+	shine.Name = "Shine"
+	shine.BackgroundColor3 = Color3.new(1, 1, 1)
+	shine.BorderSizePixel = 0
+	shine.Size = UDim2.fromScale(1, 1)
+	corner(shine, 20)
+	local band = Instance.new("UIGradient")
+	band.Rotation = 25
+	band.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.4, 1),
+		NumberSequenceKeypoint.new(0.5, 0.45),
+		NumberSequenceKeypoint.new(0.6, 1),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	band.Offset = Vector2.new(-1.2, 0)
+	band.Parent = shine
+	shine.Parent = plate
+	local pause = 1.8 + math.random() * 1.6
+	forever(band, TweenInfo.new(0.6, Sine, InOut, -1, false, pause), { Offset = Vector2.new(1.2, 0) })
+end
+
 -- Gros bouton carré : logo au centre, nom écrit sur le bas du bouton.
 function UITheme.hudButton(parent, text, logo, color, props)
-	local img = UITheme.icon(logo, 58)
+	local img = UITheme.icon(logo, 62)
 	local button = UITheme.depthButton(parent, "", color, props, {
 		radius = 20,
 		depth = 5,
@@ -1288,7 +1393,24 @@ function UITheme.hudButton(parent, text, logo, color, props)
 		img.AnchorPoint = Vector2.new(0.5, 0.5)
 		img.Position = UDim2.new(0.5, 0, 0.5, -7)
 		img.ZIndex = button.ZIndex + 3
-		img.Parent = top
+		local float = Instance.new("Frame")
+		float.Name = "Float"
+		float.BackgroundTransparency = 1
+		float.AnchorPoint = Vector2.new(0.5, 0.5) -- tourne et grandit autour de son centre
+		float.Position = UDim2.fromScale(0.5, 0.5)
+		float.Size = UDim2.fromScale(1, 1)
+		float.ZIndex = button.ZIndex + 3
+		local grow = Instance.new("UIScale")
+		grow.Parent = float
+		img.Parent = float
+		float.Parent = top
+		idle(top:FindFirstChild("Plate"), float)
+		button.MouseEnter:Connect(function()
+			UITheme.tween(grow, 0.22, { Scale = 1.16 }, Enum.EasingStyle.Back)
+		end)
+		button.MouseLeave:Connect(function()
+			UITheme.tween(grow, 0.18, { Scale = 1 })
+		end)
 	end
 	local caption = Instance.new("TextLabel")
 	caption.Name = "Caption"

@@ -37,30 +37,33 @@ return function()
 
 	for id in pairs(Backdrop.Looks) do
 		for _, light in ipairs({ false, true }) do
-			T:test(("Scène %s (%s) : tourne, plafonnée, rangée"):format(id, light and "allégée" or "complète"), function()
-				local holder = Instance.new("Frame")
-				local fx = Backdrop.new(holder, { light = light })
-				fx:open(id)
-				local most, count = 0, 0
-				for _ = 1, 240 do
-					ok(fx:tick(1 / 60), "scène ouverte")
-					most = math.max(most, #fx.parts)
+			T:test(
+				("Scène %s (%s) : tourne, plafonnée, rangée"):format(id, light and "allégée" or "complète"),
+				function()
+					local holder = Instance.new("Frame")
+					local fx = Backdrop.new(holder, { light = light })
+					fx:open(id)
+					local most, count = 0, 0
+					for _ = 1, 240 do
+						ok(fx:tick(1 / 60), "scène ouverte")
+						most = math.max(most, #fx.parts)
+					end
+					count = #fx.root:GetChildren()
+					ok(most > 10, "des particules")
+					ok(most <= (light and 90 or 210), "plafond de particules : " .. most)
+					ok(count < (light and 260 or 480), "éléments créés : " .. count)
+					eq(fx.trauma, 0, "la secousse s'éteint")
+					eq(fx.level, 1, "fond entièrement affiché")
+					fx:celebrate()
+					ok(fx.trauma > 0, "récompense ressentie")
+					fx:close()
+					eq(run(fx, 0.5), false, "fermée")
+					eq(#fx.parts, 0, "plus de particules")
+					eq(next(fx.els), nil, "plus d'éléments de scène")
+					eq(fx.root.Visible, false, "masquée")
+					holder:Destroy()
 				end
-				count = #fx.root:GetChildren()
-				ok(most > 10, "des particules")
-				ok(most <= (light and 90 or 210), "plafond de particules : " .. most)
-				ok(count < (light and 260 or 480), "éléments créés : " .. count)
-				eq(fx.trauma, 0, "la secousse s'éteint")
-				eq(fx.level, 1, "fond entièrement affiché")
-				fx:celebrate()
-				ok(fx.trauma > 0, "récompense ressentie")
-				fx:close()
-				eq(run(fx, 0.5), false, "fermée")
-				eq(#fx.parts, 0, "plus de particules")
-				eq(next(fx.els), nil, "plus d'éléments de scène")
-				eq(fx.root.Visible, false, "masquée")
-				holder:Destroy()
-			end)
+			)
 		end
 	end
 

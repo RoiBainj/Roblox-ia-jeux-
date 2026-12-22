@@ -494,8 +494,7 @@ function Scenes.boutique(self, dt)
 			if self.light and (i + j) % 2 == 1 then
 				continue
 			end
-			local wave =
-				math.sin(self.t * 4.5 - math.sqrt((i - 5) ^ 2 + ((j - 2.5) * 1.3) ^ 2) * 0.95)
+			local wave = math.sin(self.t * 4.5 - math.sqrt((i - 5) ^ 2 + ((j - 2.5) * 1.3) ^ 2) * 0.95)
 			local size = 2 * (9 + wave * 24)
 			local e = self:el("dot" .. i .. "_" .. j, "glow", Z_SCENE)
 			self:put(e, 40 + i * 120 + (j % 2) * 60, 60 + j * 120, size * 1.6, size * 1.6, 0, 0.22 * (wave + 0.2))

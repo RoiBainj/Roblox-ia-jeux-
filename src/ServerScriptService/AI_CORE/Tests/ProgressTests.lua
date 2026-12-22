@@ -214,6 +214,12 @@ return function()
 		h.eq(Rules.stars(run()), 3)
 		h.eq(Rules.stars(run({ bonus = 2, deaths = 1 })), 1)
 		h.eq(Rules.stars(run({ bonus = 0, bonusTotal = 0 })), 3, "sans bonus : tous les objets")
+		local bare = { bonus = 0, bonusTotal = 0, items = 0, itemTotal = 0 }
+		h.eq(Rules.stars(run(bare)), 3, "arène : gagner suffit")
+		bare.parSeconds, bare.seconds = 60, 61
+		h.eq(Rules.stars(run(bare)), 2, "course : hors délai")
+		bare.seconds = 60
+		h.eq(Rules.stars(run(bare)), 3, "course : dans les temps")
 	end)
 
 	h:test("Q9. Niveaux : seuils, maximum, chaque niveau récompense", function()

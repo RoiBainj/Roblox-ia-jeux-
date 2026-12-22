@@ -81,3 +81,21 @@
 - Vérifié : 191 tests, 0 échec (dont 17 de `ProgressTests`) ; stylua, selene 0/0. Play : trampolines, pouvoirs, bouclier, ruée (clavier et appui tactile simulé), double saut, écran de fin, Rejouer, quêtes, cadeau et traînée ; mise en page sur iPhone 17 Pro simulé.
 - **Non vérifié** : sauvegarde réelle (DataStore absent en local), manette, tablette après le déplacement du bouton « Ruée », sons, vrai téléphone, triche sur les déplacements (saut et ruée sont calculés côté joueur).
 - **Publié le 2026-12-22 : version 17** de la place `100553233811972` (`Published`, `RobloxAIStudio_test59.rbxl` : commit 04cf426 + `Extras`, `AI_CORE_Abilities`, `AI_CORE_Progress` du commit 0c780fd, sans la génération de mini-jeux en cours). Expérience toujours privée. Pas encore contrôlé en jeu dans la place publiée.
+
+## 0.5.18 — 2026-12-22 — une idée en deux mots donne un vrai mini-jeu
+- **Plus de questions** : n'importe quelle idée (« zombies », « tour », « course dans la glace ») lance la construction tout de suite. « Surprends-moi ! » (ou « go » sans rien d'autre) invente l'idée et la montre. « sans pièces », « plus difficile », « ajoute un boss » modifient le jeu en cours.
+- **8 genres complets** (`Engines/Recipes`) : parcours, tour, arène, survie, labyrinthe, course, simulateur, chasse au trésor ; ils se combinent (« tour avec des zombies »). Le genre complète ce que le joueur n'a pas précisé ; ce qu'il a demandé reste prioritaire.
+- **Nouvelles mécaniques jouables** : ennemis par vagues avec 3 variantes et un boss, épée, survie au temps, lave qui monte, plateformes mobiles ou qui disparaissent, labyrinthe, course avec accélérateurs, argent, améliorations et monument à acheter (`EnemyRuntime`, `GameModes`, `Movers`, `Builders/_Course` et nouveaux builders). Décor autour du terrain (`Engines/Scenery`).
+- **Contrôle qualité** : labyrinthe résoluble, ennemis prêts, jeu gagnable. Réparation du parcours : points de contrôle et arrivée reconstruits avec les plateformes.
+- **Écran simplifié** : idées en un clic, une seule ligne de texte (Entrée pour envoyer), une phrase d'avancement, un grand bouton « Jouer ». Les réglages de mode, le bouton « Générer » et le journal d'étapes ont disparu.
+- Côté joueur : `AI_CORE_GameWorld` (ennemis animés, lave, plateformes, boutique), ligne d'état dans le HUD, guide limité au jeu en cours et pointé vers le prochain point de contrôle.
+- Correction : « Retour au PC » pendant une mort laissait le joueur debout et sans bouton ; il est maintenant refusé jusqu'à la réapparition.
+- Les jeux déjà sauvegardés gardent leur ancien terrain (réglages absents = ancien comportement).
+
+## 0.5.19 — 2026-12-22 — stands utilisables
+- Chaque stand et chaque vendeur de la ville a une invite « Ouvrir » : Modèles IA, Matériel, Décors, Business Center (chiffres et pub) ; Game Market, Publish Center et Mission Center ouvrent l'application correspondante. Fenêtre : `AI_CORE_Stands.client.lua` ; pièces communes avec la Boutique du PC : `ShopUI`, `ThemeScenes`.
+- 5 modèles IA (Pixie, Nova, Atlas, Orion, Zénith) en DevBux : plus le modèle est bon, plus les jeux créés sont riches (`Engines/ModelBoost.lua`). Les quantités demandées par le joueur sont respectées. Ils remplacent les 9 outils IA sans effet.
+- Le matériel (réservé au directeur) augmente vraiment les visites ou les gains hors ligne. Un PC inférieur à celui du studio n'est plus vendu.
+- Vérifié en Play (un joueur) : les 7 menus, achat d'un modèle et de matériel, jeu créé avec Zénith, affichage sur iPhone 6 Plus simulé.
+- **Non vérifié** : place publiée, sauvegarde réelle (DataStore indisponible en local), vrai écran tactile.
+- Les nouveaux genres de mini-jeux sont enrichis aussi ; en « facile », pas d'ennemis en plus ni de labyrinthe agrandi. Fusionné dans `pc-devos` : 232 tests, 0 échec.

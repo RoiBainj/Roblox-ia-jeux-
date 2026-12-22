@@ -73,13 +73,25 @@ function Rules.comboMultiplier(streak)
 end
 
 -- étoiles : { finir, tous les bonus (ou tous les objets d'un jeu sans bonus), sans mourir }
-function Rules.stars(run)
-	local second
+-- ce que récompense la deuxième étoile, selon ce que le jeu contient :
+-- "bonus", "items", "time" (objectif chrono) ou "win" (arène, survie : avoir gagné suffit)
+function Rules.secondGoal(run)
 	if (run.bonusTotal or 0) > 0 then
-		second = run.bonus >= run.bonusTotal
-	else
-		second = (run.itemTotal or 0) > 0 and run.items >= run.itemTotal
+		return "bonus"
+	elseif (run.itemTotal or 0) > 0 then
+		return "items"
+	elseif (run.parSeconds or 0) > 0 then
+		return "time"
 	end
+	return "win"
+end
+
+function Rules.stars(run)
+	local kind = Rules.secondGoal(run)
+	local second = kind == "win"
+		or kind == "bonus" and run.bonus >= run.bonusTotal
+		or kind == "items" and run.items >= run.itemTotal
+		or kind == "time" and (run.seconds or math.huge) <= run.parSeconds
 	local goals = { true, second, run.deaths == 0 }
 	local count = 0
 	for _, done in ipairs(goals) do

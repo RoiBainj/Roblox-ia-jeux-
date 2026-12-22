@@ -142,6 +142,10 @@ function PCService:ReturnToPC(player)
 	if not seat then
 		return false, "Aucun PC où revenir."
 	end
+	local hum = humanoidOf(player)
+	if hum and hum.Health == 0 then -- mort : la réapparition annulerait l'assise, le bouton reste
+		return false, "Attends de réapparaître, puis réessaie."
+	end
 	self._returnSeat[player] = nil
 	player:SetAttribute("AIC_ReturnToPC", nil)
 	self._core:LeaveGame(player)

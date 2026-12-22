@@ -614,6 +614,7 @@ function AdventureRuntime.Start(container)
 				score = s.score,
 				powers = s.powersUsed,
 				seconds = seconds,
+				parSeconds = timerEnabled and parSeconds or 0,
 				record = isRecord,
 			})
 			if not ok then
