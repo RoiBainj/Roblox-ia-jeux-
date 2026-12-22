@@ -26,6 +26,8 @@
 	  - Bonus       : 3 étoiles en hauteur ; Pouvoirs : vitesse, aimant, bouclier (Engines/Extras).
 	                  Un pouvoir pris revient pour ce joueur après POWER_RETURN secondes.
 	  - Score       : chaque objet vaut 10 × le multiplicateur (ramassages rapprochés).
+	  - Genres      : ennemis, survie, lave, argent, obstacles mobiles (Runtime/GameModes). Sans
+	                  arrivée, la victoire tombe dès que tous les objectifs sont remplis.
 	  - AdventureRuntime.onWin(player, run) : facultatif, appelé à chaque victoire (ProgressService).
 	Les compteurs sont exposés en attributs du Player (lus par le HUD).
 
@@ -42,11 +44,13 @@
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
+local StarterPlayer = game:GetService("StarterPlayer")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("AI_CORE_Shared")
 local Constants = require(Shared:WaitForChild("Constants"))
 local GameFeel = require(Shared:WaitForChild("GameFeel"))
 local Rules = require(Shared:WaitForChild("ProgressRules"))
+local GameModes = require(script.Parent.GameModes)
 local Attr = Constants.PlayerAttr
 local Tags = Constants.Tags
 
@@ -118,26 +122,24 @@ function AdventureRuntime.Start(container)
 		end
 	end
 
+	local controller = { container = container }
+	local mode = nil -- règles du genre (GameModes), branchées plus bas
+
 	local percent = container:GetAttribute("AIC_RequiredPercent") or 100
-	local required = math.ceil(#collectibles * percent / 100)
+	local coinsReturn = container:GetAttribute("AIC_CoinsReturn") == true -- simulateur : objets non exigés
+	local required = coinsReturn and 0 or math.ceil(#collectibles * percent / 100)
 	local maxLives = container:GetAttribute("AIC_Lives")
 	local timerEnabled = container:GetAttribute("AIC_TimerEnabled") == true
 	local parSeconds = container:GetAttribute("AIC_ParSeconds") or 0
 	local theme = container:GetAttribute("AIC_Theme")
 	local spawn = container:FindFirstChildWhichIsA("SpawnLocation", true)
 
-	local objective = required > 0 and ("Récupère %d objet(s), puis atteins l'arrivée."):format(required)
-		or "Atteins l'arrivée."
-	if timerEnabled and parSeconds > 0 then
-		objective ..= (" Objectif chrono : %d s."):format(parSeconds)
-	end
+	local objective = "" -- composé après GameModes
 	container:SetAttribute("AIC_Required", required)
 
 	local states = {} -- [player] = état de SA partie
 	local goalCooldowns = {} -- anti-rebond de chaque arrivée, vidé quand un joueur quitte le jeu
 	local toastCounter = 0
-
-	local controller = { container = container }
 
 	local function toast(player, text)
 		toastCounter += 1
@@ -187,6 +189,24 @@ function AdventureRuntime.Start(container)
 		end
 	end
 
+	-- vitesse de base dans ce jeu (améliorations du simulateur) ; 1 = normale
+	local function applyBaseSpeed(player, factor)
+		local s = states[player]
+		if not s or (s.baseSpeed or 1) == factor and factor == 1 then
+			return
+		end
+		s.baseSpeed = factor
+		local character = isRealPlayer(player) and player.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		if humanoid then
+			endSpeed(s)
+			humanoid.WalkSpeed = StarterPlayer.CharacterWalkSpeed * factor
+			if s.powers.Speed then
+				startSpeed(player, s)
+			end
+		end
+	end
+
 	local function clearPowers(player, s)
 		endSpeed(s)
 		s.powers = {}
@@ -225,6 +245,9 @@ function AdventureRuntime.Start(container)
 			s.powersTaken, s.powersUsed = {}, 0
 		end
 		s.won = false
+		if mode and not keepItems then
+			mode.start(player)
+		end
 		s.checkpoint = 0
 		s.lives = maxLives
 		player:SetAttribute(Attr.Collected, s.collected)
@@ -254,6 +277,9 @@ function AdventureRuntime.Start(container)
 		s.streak = 0
 		player:SetAttribute(Attr.Combo, 1)
 		clearPowers(player, s)
+		if mode then
+			mode.died(player)
+		end
 		if maxLives then
 			s.lives -= 1
 			if s.lives <= 0 then
@@ -288,7 +314,14 @@ function AdventureRuntime.Start(container)
 			-- réapparition sur le dernier point de contrôle atteint, sinon au départ du jeu
 			task.wait() -- laisse Roblox finir de placer le personnage au spawn
 			if states[player] == s then
-				teleport(player, s.checkpoint > 0 and checkpointPart(s.checkpoint) or spawn)
+				local target = s.checkpoint > 0 and checkpointPart(s.checkpoint) or spawn
+				teleport(player, target)
+				if s.baseSpeed and s.baseSpeed ~= 1 then
+					applyBaseSpeed(player, s.baseSpeed)
+				end
+				if mode then
+					mode.spawned(player, character, target and target.Position)
+				end
 			end
 		end)
 	end
@@ -337,6 +370,10 @@ function AdventureRuntime.Start(container)
 			s.diedConnection:Disconnect()
 		end
 		endSpeed(s)
+		applyBaseSpeed(player, 1)
+		if mode then
+			mode.removed(player)
+		end
 		for _, cooldown in ipairs(goalCooldowns) do
 			cooldown[player] = nil
 		end
@@ -378,14 +415,18 @@ function AdventureRuntime.Start(container)
 		s.streak = t - s.lastPickup <= GameFeel.ComboWindowSeconds and s.streak + 1 or 1
 		s.lastPickup = t
 		local multiplier = Rules.comboMultiplier(s.streak)
-		s.score += ITEM_SCORE * multiplier
+		s.score += (coinsReturn and 1 or ITEM_SCORE) * multiplier -- des pièces qui reviennent valent moins
 		player:SetAttribute(Attr.Score, s.score)
 		player:SetAttribute(Attr.Combo, multiplier)
 		player:SetAttribute(Attr.Collected, s.collected)
 		publishTaken(player, s)
-		if s.collected == required and required > 0 then
+		if mode then
+			mode.collected(player, part)
+		end
+		if s.collected == required and required > 0 and #goals > 0 then
 			toast(player, "Tous les objets nécessaires sont récupérés : file à l'arrivée !")
 		end
+		controller.check(player)
 		return true
 	end
 
@@ -394,6 +435,9 @@ function AdventureRuntime.Start(container)
 		local count = 0
 		local s = states[player]
 		local radius = s and s.powers.Magnet and MAGNET_BOOST_RADIUS or MAGNET_RADIUS
+		if mode then
+			radius = math.max(radius, mode.magnetRadius(player))
+		end
 		for _, part in ipairs(collectibles) do
 			if (part.Position - position).Magnitude <= radius and controller.collect(player, part) then
 				count += 1
@@ -496,16 +540,45 @@ function AdventureRuntime.Start(container)
 		return true
 	end
 
+	-- ce qui manque pour gagner, ou nil
+	local function missing(player, s)
+		if s.collected < required then
+			return ("Il te manque %d objet(s) avant l'arrivée."):format(required - s.collected)
+		end
+		return mode and mode.missing(player) or nil
+	end
+
+	-- jeu sans arrivée : gagné dès que tous les objectifs sont remplis
+	function controller.check(player)
+		local s = states[player]
+		if #goals > 0 or not s or s.won or missing(player, s) then
+			return false
+		end
+		if required == 0 and (not mode or #mode.objectives == 0) then
+			return false -- aucun objectif : rien à gagner
+		end
+		return controller.win(player)
+	end
+
 	function controller.reachGoal(player)
 		local s = states[player]
 		if not s or s.won then
 			return false
 		end
-		if s.collected < required then
-			toast(player, ("Il te manque %d objet(s) avant l'arrivée."):format(required - s.collected))
+		local reason = missing(player, s)
+		if reason then
+			toast(player, reason)
 			return false
 		end
+		return controller.win(player)
+	end
+
+	function controller.win(player)
+		local s = states[player]
 		s.won = true
+		if mode then
+			mode.won(player)
+		end
 		player:SetAttribute(Attr.Won, true)
 		clearPowers(player, s)
 		local seconds, isRecord = round1(now() - s.startedAt), false
@@ -531,7 +604,7 @@ function AdventureRuntime.Start(container)
 		if AdventureRuntime.onWin then
 			local ok, err = pcall(AdventureRuntime.onWin, player, {
 				gameKey = container:GetAttribute("AIC_GameKey") or container.Name,
-				items = s.collected,
+				items = math.min(s.collected, #collectibles), -- les pièces d'un simulateur reviennent
 				itemTotal = #collectibles,
 				bonus = s.bonusCount,
 				bonusTotal = #bonuses,
@@ -558,6 +631,70 @@ function AdventureRuntime.Start(container)
 		teleport(player, spawn)
 		toast(player, "Nouvelle partie !")
 		return true
+	end
+
+	local function characterOf(player)
+		local character = isRealPlayer(player) and player.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		if humanoid and humanoid.Health > 0 then
+			return humanoid, humanoid.RootPart
+		end
+		return nil, nil
+	end
+
+	mode = GameModes.attach(container, {
+		toast = toast,
+		players = controller.players,
+		check = function(player)
+			return controller.check(player)
+		end,
+		addScore = function(player, amount)
+			local s = states[player]
+			if s then
+				s.score += amount
+				player:SetAttribute(Attr.Score, s.score)
+			end
+		end,
+		kill = function(player)
+			local humanoid = characterOf(player)
+			if humanoid and controller.hitHazard(player) then
+				humanoid.Health = 0
+			end
+		end,
+		hurt = function(player, damage)
+			local humanoid = characterOf(player)
+			if humanoid and controller.hitHazard(player) then
+				humanoid:TakeDamage(damage)
+			end
+		end,
+		release = function(player, index)
+			local s = states[player]
+			if s then
+				s.taken[index] = nil
+				publishTaken(player, s)
+			end
+		end,
+		setSpeed = applyBaseSpeed,
+	})
+	controller.mode = mode
+
+	local goalsText = {}
+	if required > 0 then
+		table.insert(goalsText, ("récupère %d objet(s)"):format(required))
+	end
+	table.move(mode.objectives, 1, #mode.objectives, #goalsText + 1, goalsText)
+	if #goals > 0 or #goalsText == 0 then
+		table.insert(goalsText, "atteins l'arrivée")
+	end
+	for i, text in ipairs(goalsText) do
+		local separator = i == 1 and "" or (i == #goalsText and ", puis " or ", ")
+		objective ..= separator .. text
+	end
+	local first = utf8.offset(objective, 2) -- majuscule initiale (« é » compte deux octets)
+	local initial = objective:sub(1, first - 1)
+	objective = (initial == "é" and "É" or initial:upper()) .. objective:sub(first) .. "."
+	if timerEnabled and parSeconds > 0 then
+		objective ..= (" Objectif chrono : %d s."):format(parSeconds)
 	end
 
 	-- Joueurs : le créateur rejoint son jeu (et est placé au départ, sinon il peut se retrouver
@@ -598,7 +735,16 @@ function AdventureRuntime.Start(container)
 			if magnetClock < 0.1 then
 				return
 			end
+			local elapsed = math.min(magnetClock, 0.5)
 			magnetClock = 0
+			local actors = {}
+			for player, s in pairs(states) do
+				local humanoid, root = characterOf(player)
+				if root and not s.won then
+					table.insert(actors, { player = player, position = root.Position, humanoid = humanoid })
+				end
+			end
+			mode.step(elapsed, actors)
 			for player in pairs(states) do
 				controller.update(player)
 				if isRealPlayer(player) and player.Character then
@@ -623,6 +769,9 @@ function AdventureRuntime.Start(container)
 	)
 
 	for _, part in ipairs(hazards) do
+		if part:GetAttribute("AIC_Mover") then
+			continue -- obstacle mobile : contact calculé par GameModes
+		end
 		table.insert(
 			connections,
 			part.Touched:Connect(function(hit)
@@ -670,6 +819,7 @@ function AdventureRuntime.Start(container)
 			c:Disconnect()
 		end
 		table.clear(connections)
+		mode.stop()
 		for player in pairs(states) do
 			controller.removePlayer(player)
 		end

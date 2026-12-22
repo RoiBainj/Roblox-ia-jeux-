@@ -208,7 +208,10 @@ function PromptEngine.new(errorManager)
 		"spatiale",
 	})
 	self:AddConstraintRule("Theme:Candy", { "bonbon*", "candy", "sucre*", "gateau*", "cake", "pastel", "friandise*" })
-	self:AddConstraintRule("Theme:Night", { "nuit", "night", "nocturne", "sombre", "dark", "hante", "hantee", "horreur", "horror" })
+	self:AddConstraintRule(
+		"Theme:Night",
+		{ "nuit", "night", "nocturne", "sombre", "dark", "hante", "hantee", "horreur", "horror" }
+	)
 
 	return self
 end
@@ -359,9 +362,7 @@ end
 -- disparaissent du texte ; une mention plus tardive (« ajoute des zombies ») le remet.
 -- Renvoie le texte restant (entouré d'espaces) et les mécaniques retirées.
 local NEGATIONS = {}
-for w in
-	("sans without no enleve enlever retire retirer supprime supprimer vire virer remove delete"):gmatch("%S+")
-do
+for w in ("sans without no enleve enlever retire retirer supprime supprimer vire virer remove delete"):gmatch("%S+") do
 	NEGATIONS[w] = true
 end
 local ARTICLES = { les = true, le = true, la = true, l = true, des = true, de = true, d = true, un = true, une = true }

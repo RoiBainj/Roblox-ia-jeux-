@@ -14,11 +14,25 @@ local function arena(ctx)
 	local y = state.groundTop + 5
 	for i, sign in ipairs({ -1, 1 }) do
 		Util.role(
-			Util.part(ctx, "Enemies", "WallX_" .. i, Vector3.new(1.5, 10, 2 * reach), Vector3.new(sign * reach, y, 0), STONE),
+			Util.part(
+				ctx,
+				"Enemies",
+				"WallX_" .. i,
+				Vector3.new(1.5, 10, 2 * reach),
+				Vector3.new(sign * reach, y, 0),
+				STONE
+			),
 			"Wall"
 		)
 		Util.role(
-			Util.part(ctx, "Enemies", "WallZ_" .. i, Vector3.new(2 * reach, 10, 1.5), Vector3.new(0, y, sign * reach), STONE),
+			Util.part(
+				ctx,
+				"Enemies",
+				"WallZ_" .. i,
+				Vector3.new(2 * reach, 10, 1.5),
+				Vector3.new(0, y, sign * reach),
+				STONE
+			),
 			"Wall"
 		)
 	end

@@ -102,14 +102,8 @@ local function deadlyFloor(ctx, fromX)
 end
 
 local function bonusPlatform(ctx, number, top)
-	local p = Util.part(
-		ctx,
-		"Parkour",
-		"BonusPlatform_" .. number,
-		Vector3.new(5, 1, 5),
-		top - Vector3.new(0, 0.5, 0),
-		STONE
-	)
+	local p =
+		Util.part(ctx, "Parkour", "BonusPlatform_" .. number, Vector3.new(5, 1, 5), top - Vector3.new(0, 0.5, 0), STONE)
 	Util.role(p, "Platform")
 	ctx.state.bonusSpots[number] = top + Vector3.new(0, 0.2, 0)
 end

@@ -111,7 +111,56 @@ function Themes.Detect(constraints)
 	return nil
 end
 
+-- couleurs des pièces de décor de jeu (rôle dans AIC_Role) ; « Deadly » : sol mortel, moins
+-- éblouissant que les pièges mais franchement différent du sol
+local EXTRA = {
+	Lava = {
+		Wall = { rgb(70, 55, 55), M.Basalt },
+		Cover = { rgb(95, 70, 60), M.Rock },
+		Hill = { rgb(80, 60, 55), M.Basalt },
+		Deadly = { rgb(255, 95, 20), M.CrackedLava },
+	},
+	Ice = {
+		Wall = { rgb(150, 195, 230), M.SmoothPlastic },
+		Cover = { rgb(200, 225, 245), M.Snow },
+		Hill = { rgb(225, 238, 250), M.Snow },
+		Deadly = { rgb(25, 85, 160), M.SmoothPlastic },
+	},
+	Jungle = {
+		Wall = { rgb(75, 105, 60), M.Grass },
+		Cover = { rgb(110, 115, 100), M.Cobblestone },
+		Hill = { rgb(85, 145, 65), M.Grass },
+		Deadly = { rgb(95, 60, 120), M.SmoothPlastic },
+	},
+	Space = {
+		Wall = { rgb(70, 75, 110), M.Metal },
+		Cover = { rgb(110, 115, 145), M.DiamondPlate },
+		Hill = { rgb(85, 80, 115), M.Slate },
+		Deadly = { rgb(110, 20, 160), M.ForceField },
+	},
+	Candy = {
+		Wall = { rgb(255, 170, 205), M.SmoothPlastic },
+		Cover = { rgb(180, 140, 255), M.SmoothPlastic },
+		Hill = { rgb(190, 240, 200), M.SmoothPlastic },
+		Deadly = { rgb(120, 60, 35), M.SmoothPlastic },
+	},
+	Night = {
+		Wall = { rgb(48, 54, 72), M.Brick },
+		Cover = { rgb(70, 75, 90), M.Cobblestone },
+		Hill = { rgb(40, 58, 55), M.Grass },
+		Deadly = { rgb(70, 20, 95), M.SmoothPlastic },
+	},
+}
+
+local function lookOf(theme, id, role)
+	return EXTRA[id][role] or theme[role]
+end
+
 local function roleOf(inst)
+	local role = inst:GetAttribute("AIC_Role")
+	if role then
+		return role
+	end
 	if inst:IsA("SpawnLocation") then
 		return "Spawn"
 	end
@@ -141,7 +190,7 @@ function Themes.Apply(container, id)
 	for _, inst in ipairs(container:GetDescendants()) do
 		if inst:IsA("BasePart") then
 			local role = roleOf(inst)
-			local look = role and theme[role]
+			local look = role and lookOf(theme, id, role)
 			if look then
 				inst.Color = look[1]
 				inst.Material = look[2]
