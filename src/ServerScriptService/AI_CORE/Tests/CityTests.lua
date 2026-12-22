@@ -207,14 +207,14 @@ return function()
 				h.ok(vendor and vendor:FindFirstChildOfClass("Humanoid"), "vendeur " .. info.id)
 				h.ok(dept:FindFirstChild("Counter"), "comptoir " .. info.id)
 			end
-			local tools = {}
+			local models = {}
 			for _, d in ipairs(market.Dept_AIToolShop:GetDescendants()) do
-				if d:GetAttribute("AIC_ToolId") then
-					tools[d:GetAttribute("AIC_ToolId")] = true
+				if d:GetAttribute("AIC_ModelId") then
+					models[d:GetAttribute("AIC_ModelId")] = true
 				end
 			end
-			for _, t in ipairs(Catalog.Tools) do
-				h.ok(tools[t.id], "outil exposé : " .. t.name)
+			for _, model in ipairs(Catalog.Models) do
+				h.ok(models[model.id], "modèle IA exposé : " .. model.name)
 			end
 			h.eq(
 				count(market.Dept_HardwareShop, function(d)
@@ -227,8 +227,8 @@ return function()
 				count(market.Dept_ModelMarket, function(d)
 					return d.Name == "Preview"
 				end),
-				5,
-				"5 aperçus 3D"
+				#Catalog.Themes,
+				"une maquette par décor"
 			)
 			for i = 1, 12 do
 				local pad = market.TransitHub:FindFirstChild("HubPad_" .. i)

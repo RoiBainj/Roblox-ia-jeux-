@@ -10,7 +10,7 @@
 	Stats : solde, niveau et progression vers le palier suivant ; par jeu : visites, j'aime,
 	        taux de retour, DevBux gagnés et mini-courbe des 30 derniers relevés (gardés ici).
 
-	Boutique : Décors, Publicité (choix du jeu puis de la campagne), Studio (matériel et outils) ;
+	Boutique : Décors, Publicité (choix du jeu puis de la campagne), Studio (matériel et modèles IA) ;
 	chaque carte montre son prix, puis « Acheté » ou « Niveau N requis ».
 
 	Le client n'envoie que des demandes (RemoteEvent AI_CORE_Economy) ; le serveur décide de tout
@@ -24,6 +24,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("AI_CORE_Shared")
 local UITheme = require(Shared:WaitForChild("UITheme"))
 local Rules = require(Shared:WaitForChild("BloxHubRules"))
+local ShopUI = require(Shared:WaitForChild("ShopUI"))
 local DevOS = Shared:WaitForChild("DevOS")
 local AppRegistry = require(DevOS:WaitForChild("AppRegistry"))
 local WindowManager = require(DevOS:WaitForChild("WindowManager"))
@@ -46,22 +47,7 @@ end
 
 -- ------------------------------------------------------------------ petits composants
 
-local function label(parent, props)
-	local l = Instance.new("TextLabel")
-	l.BackgroundTransparency = 1
-	l.Font = UITheme.BodyFont
-	l.TextSize = 14
-	l.TextColor3 = C.text
-	l.TextXAlignment = Enum.TextXAlignment.Left
-	l.TextYAlignment = Enum.TextYAlignment.Center
-	l.TextTruncate = Enum.TextTruncate.AtEnd
-	l.Text = "" -- jamais « Label » par défaut
-	for k, v in pairs(props) do
-		l[k] = v
-	end
-	l.Parent = parent
-	return l
-end
+local label = ShopUI.label
 
 local function list(parent, position, size, gap)
 	local s = Instance.new("ScrollingFrame")
@@ -601,250 +587,7 @@ table.insert(listeners, stats.render)
 
 local boutique = { tab = "themes", mounted = nil, gameId = nil }
 
-local KIND_LABEL = { theme = "Décor", tool = "Outil IA", hardware = "Matériel" }
-
-local function priceText(price)
-	return price == 0 and "Gratuit" or fmt(price)
-end
-
-local STATUS_TEXT =
-	{ owned = "✓ Acheté", included = "✓ Inclus", director = "Directeur", running = "Déjà en cours" }
-
--- état d'un article déjà possédé ou indisponible, sinon bouton « Acheter »
-local function buyControl(card, price, status, lockText, props, onBuy)
-	local control
-	if status == "buy" then
-		-- solde insuffisant : bouton discret (le clic reste possible, le serveur explique le refus)
-		local affordable = state ~= nil and state.devbux >= price
-		control = UITheme.depthButton(
-			card,
-			"Acheter",
-			affordable and C.accent or C.steel,
-			{ TextSize = 17, Font = UITheme.Font }
-		)
-		control.Activated:Connect(onBuy)
-	else
-		local good = status == "owned" or status == "included"
-		control = label(card, {
-			Text = STATUS_TEXT[status] or lockText,
-			Font = UITheme.MediumFont,
-			TextSize = 13,
-			TextColor3 = good and C.ok or C.muted,
-			TextXAlignment = Enum.TextXAlignment.Center,
-		})
-	end
-	for k, v in pairs(props) do
-		control[k] = v
-	end
-	return control
-end
-
--- prix en or ; gris si l'article n'est pas (ou plus) à acheter, rouge si le solde ne suffit pas
-local function priceColor(price, status)
-	if status ~= "buy" then
-		return C.faint
-	end
-	return state and state.devbux < price and C.danger or C.accent2
-end
-
--- prix aligné à droite, avec la pièce DevBux (sauf « Gratuit »)
-local function priceLabel(card, price, status, props)
-	local l = label(card, props)
-	l.Font = UITheme.Font
-	l.TextSize = 17
-	l.TextColor3 = priceColor(price, status)
-	l.TextXAlignment = Enum.TextXAlignment.Right
-	l.Text = priceText(price)
-	if price > 0 then
-		UITheme.money(l, 24)
-	end
-	return l
-end
-
--- ligne d'article : tuile colorée, nom, détail, prix, puis état ou bouton
-local function shopCard(parent, order, item, onBuy)
-	local status = item.status
-	local card = Instance.new("Frame")
-	card.Size = UDim2.new(1, -10, 0, 68)
-	card.LayoutOrder = order
-	card.Parent = parent
-	UITheme.styleCard(card, 12)
-	local tile = UITheme.tile(card, {
-		color = item.tint,
-		size = 46,
-		icon = item.icon,
-		letter = item.name:sub(1, 1),
-	})
-	tile.Position = UDim2.fromOffset(11, 11)
-	label(card, {
-		Position = UDim2.fromOffset(70, 11),
-		Size = UDim2.new(1, -310, 0, 22),
-		Text = item.name,
-		Font = UITheme.Font,
-		TextSize = 17,
-	})
-	label(card, {
-		Position = UDim2.fromOffset(70, 35),
-		Size = UDim2.new(1, -310, 0, 20),
-		Text = item.detail,
-		TextSize = 13,
-		TextColor3 = C.muted,
-	})
-	priceLabel(card, item.price, status, {
-		AnchorPoint = Vector2.new(1, 0.5),
-		Position = UDim2.new(1, -154, 0.5, 0),
-		Size = UDim2.fromOffset(84, 22),
-	})
-	buyControl(card, item.price, status, item.lockText, {
-		AnchorPoint = Vector2.new(1, 0.5),
-		Position = UDim2.new(1, -14, 0.5, 0),
-		Size = UDim2.fromOffset(126, 36),
-	}, onBuy)
-	return card
-end
-
--- vignettes des décors : ciel (haut, bas), sol, plateforme, objet, arrivée — mêmes couleurs que
--- les décors construits (Engines/Themes.lua, côté serveur)
-local rgb = Color3.fromRGB
-local SCENES = {
-	Jungle = {
-		rgb(120, 204, 220),
-		rgb(206, 238, 190),
-		rgb(60, 120, 50),
-		rgb(120, 85, 55),
-		rgb(255, 210, 60),
-		rgb(120, 230, 90),
-	},
-	Ice = {
-		rgb(92, 150, 220),
-		rgb(206, 232, 250),
-		rgb(235, 245, 255),
-		rgb(140, 190, 230),
-		rgb(120, 230, 255),
-		rgb(90, 200, 255),
-	},
-	Night = {
-		rgb(14, 18, 44),
-		rgb(52, 58, 104),
-		rgb(30, 40, 45),
-		rgb(84, 96, 126),
-		rgb(255, 230, 90),
-		rgb(90, 255, 140),
-	},
-	Lava = {
-		rgb(58, 18, 28),
-		rgb(206, 72, 32),
-		rgb(45, 35, 35),
-		rgb(112, 96, 96),
-		rgb(255, 220, 80),
-		rgb(255, 170, 40),
-	},
-	Candy = {
-		rgb(255, 150, 200),
-		rgb(255, 222, 234),
-		rgb(255, 190, 216),
-		rgb(150, 218, 255),
-		rgb(255, 240, 120),
-		rgb(120, 236, 156),
-	},
-	Space = {
-		rgb(12, 8, 34),
-		rgb(74, 40, 122),
-		rgb(40, 35, 60),
-		rgb(130, 135, 160),
-		rgb(90, 255, 230),
-		rgb(200, 100, 255),
-	},
-}
-
-local function scenePiece(parent, x, y, w, h, color, radius)
-	local f = Instance.new("Frame")
-	f.BorderSizePixel = 0
-	f.BackgroundColor3 = color
-	f.Position = UDim2.fromScale(x, y)
-	f.Size = UDim2.fromScale(w, h)
-	if radius then
-		UITheme.corner(f, radius)
-	end
-	f.Parent = parent
-	return f
-end
-
--- mini-parcours : trois plateformes, deux objets, le drapeau d'arrivée
-local function drawScene(parent, themeId)
-	local s = SCENES[themeId] or SCENES.Night
-	local view = Instance.new("Frame")
-	view.Name = "Scene"
-	view.BorderSizePixel = 0
-	view.BackgroundColor3 = Color3.new(1, 1, 1)
-	view.ClipsDescendants = true
-	UITheme.corner(view, 10)
-	local sky = Instance.new("UIGradient")
-	sky.Rotation = 90
-	sky.Color = ColorSequence.new(s[1], s[2])
-	sky.Parent = view
-	view.Parent = parent
-	if themeId == "Night" or themeId == "Space" then
-		for i = 1, 12 do -- étoiles
-			local star = scenePiece(view, (i * 0.37) % 0.96 + 0.02, (i * 0.23) % 0.5 + 0.05, 0, 0, s[5], 2)
-			star.Size = UDim2.fromOffset(2 + i % 2, 2 + i % 2)
-		end
-	end
-	local ground = scenePiece(view, 0, 0.84, 1, 0.16, s[3])
-	UITheme.corner(ground, 10)
-	scenePiece(view, 0.06, 0.66, 0.24, 0.1, s[4], 4)
-	scenePiece(view, 0.38, 0.5, 0.22, 0.1, s[4], 4)
-	scenePiece(view, 0.68, 0.36, 0.26, 0.1, s[4], 4)
-	for _, at in ipairs({ { 0.18, 0.52 }, { 0.49, 0.36 } }) do
-		local coin = scenePiece(view, at[1], at[2], 0, 0, s[5], 5)
-		coin.AnchorPoint = Vector2.new(0.5, 0.5)
-		coin.Size = UDim2.fromOffset(10, 10)
-	end
-	local pole = scenePiece(view, 0.8, 0.1, 0, 0.26, C.text)
-	pole.Size = UDim2.new(0, 2, 0.26, 0)
-	local flag = scenePiece(view, 0.8, 0.1, 0, 0, s[6], 2)
-	flag.Size = UDim2.fromOffset(16, 10)
-	return view
-end
-
--- carte de décor : la vignette d'abord, puis le nom et le prix, puis l'état ou le bouton
-local function themeCard(parent, order, it, status, onBuy)
-	local card = Instance.new("Frame")
-	card.LayoutOrder = order
-	card.Parent = parent
-	UITheme.styleCard(card, 14)
-	local view = drawScene(card, it.id)
-	view.Position = UDim2.fromOffset(8, 8)
-	view.Size = UDim2.new(1, -16, 0, 96)
-	label(card, {
-		Position = UDim2.fromOffset(12, 110),
-		Size = UDim2.new(1, -110, 0, 24),
-		Text = it.name,
-		Font = UITheme.Font,
-		TextSize = 18,
-	})
-	priceLabel(card, it.price, status, {
-		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -12, 0, 110),
-		Size = UDim2.fromOffset(90, 24),
-	})
-	buyControl(card, it.price, status, ("Niveau %d requis"):format(it.level), {
-		Position = UDim2.fromOffset(8, 140),
-		Size = UDim2.new(1, -16, 0, 36),
-	}, onBuy)
-	return card
-end
-
-local function itemStatus(it)
-	if it.owned then
-		return it.price == 0 and "included" or "owned"
-	elseif it.locked then
-		return "locked"
-	elseif it.kind == "hardware" and not (state and state.isOwner) then
-		return "director"
-	end
-	return "buy"
-end
+local KIND_LABEL = { theme = "Décor", model = "Modèle IA", hardware = "Matériel" }
 
 local function mountBoutique(container)
 	local ui = {}
@@ -924,20 +667,22 @@ function boutique.render()
 	local function buy(it)
 		return function()
 			ui.message.TextColor3 = C.muted
-			ui.message.Text = "Achat…"
-			send("Buy", { itemId = it.id })
+			ui.message.Text = "Un instant…"
+			send(ShopUI.purchase(it, ShopUI.statusOf(state, it)))
 		end
 	end
 	local function item(it)
 		order += 1
-		shopCard(ui.list, order, {
+		ShopUI.shopCard(state, ui.list, order, {
 			name = it.name,
-			detail = KIND_LABEL[it.kind] .. (it.description and (" · " .. it.description) or ""),
+			detail = KIND_LABEL[it.kind]
+				.. " · "
+				.. (it.kind == "hardware" and ShopUI.effectOf(it.id) or it.description or ""),
 			price = it.price,
-			status = itemStatus(it),
+			status = ShopUI.statusOf(state, it),
 			lockText = ("Niveau %d requis"):format(it.level),
 			tint = UITheme.Tints[it.kind],
-			icon = it.kind == "tool" and "reseau" or "materiel",
+			icon = it.kind == "model" and "cerveau" or "materiel",
 		}, buy(it))
 	end
 
@@ -957,7 +702,7 @@ function boutique.render()
 		gridLayout.Parent = grid
 		for i, it in ipairs(shop.items) do
 			if it.kind == "theme" then
-				themeCard(grid, i, it, itemStatus(it), buy(it))
+				ShopUI.themeCard(state, grid, i, it, ShopUI.statusOf(state, it), buy(it))
 			end
 		end
 	elseif boutique.tab == "studio" then
@@ -967,9 +712,9 @@ function boutique.render()
 				item(it)
 			end
 		end
-		heading("OUTILS IA")
+		heading("MODÈLES IA")
 		for _, it in ipairs(shop.items) do
-			if it.kind == "tool" then
+			if it.kind == "model" then
 				item(it)
 			end
 		end
@@ -1016,7 +761,7 @@ function boutique.render()
 		)
 		for _, ad in ipairs(shop.ads) do
 			order += 1
-			shopCard(ui.list, order, {
+			ShopUI.shopCard(state, ui.list, order, {
 				name = ad.name,
 				detail = ("Visites ×%d pendant %d min"):format(ad.mult, ad.minutes),
 				price = ad.price,
@@ -1086,13 +831,12 @@ task.spawn(function()
 				UITheme.play("Fail")
 			end
 			local shopUi = boutique.mounted
-			if shopUi and (action == "Buy" or action == "BuyAd") then
+			if shopUi and (action == "Buy" or action == "BuyAd" or action == "Equip") then
 				if ok then
 					UITheme.burst(shopUi.list.Parent)
 				end
 				shopUi.message.TextColor3 = ok and C.ok or C.danger
-				shopUi.message.Text = ok and (action == "Buy" and "Acheté !" or "Campagne lancée !")
-					or tostring(message or "Refusé.")
+				shopUi.message.Text = ok and ShopUI.Done[action] or tostring(message or "Refusé.")
 			elseif ui and (action == "Publish" or action == "Update") then
 				ui.message.TextColor3 = ok and C.ok or C.danger
 				ui.message.Text = ok and (action == "Publish" and "Jeu publié sur BloxHub !" or "Jeu mis à jour.")

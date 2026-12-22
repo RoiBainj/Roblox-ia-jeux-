@@ -5,8 +5,6 @@
 	- Panneau « Studios » : les 12 studios (directeur, équipe), fonder un studio libre, demander à
 	  rejoindre, et pour le directeur : inviter, accepter / refuser les demandes, exclure, renommer ;
 	  pour tous : quitter son studio. Fenêtre d'invitation (accepter / refuser).
-	- Dialogues des vendeurs du Market et fiches des stands (outils IA, matériel, départements),
-	  ouverts par les invites de proximité (données : CityCatalog).
 	- Bandeau de zone (« B. PUBLISH CENTER », « Studio Nova Forge — directeur … ») à chaque
 	  changement de secteur.
 	Le client ne décide de rien : chaque action est une demande à CityNet, qui répond par l'état
@@ -15,12 +13,10 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local ProximityPromptService = game:GetService("ProximityPromptService")
 local TweenService = game:GetService("TweenService")
 
 local player = Players.LocalPlayer
 local Shared = ReplicatedStorage:WaitForChild("AI_CORE_Shared")
-local Catalog = require(Shared:WaitForChild("CityCatalog"))
 local Layout = require(Shared:WaitForChild("CityLayout"))
 local UITheme = require(Shared:WaitForChild("UITheme"))
 local remote = ReplicatedStorage:WaitForChild("AI_CORE_City", 30)
@@ -224,132 +220,6 @@ local refreshPanel -- défini plus bas
 local function studioName(index)
 	return state and state.studios[index] and state.studios[index].name or Layout.studioName(index)
 end
-
--- ------------------------------------------------------------------ fenêtre d'information
-
-local info = Instance.new("Frame")
-info.Name = "InfoPanel"
-info.AnchorPoint = Vector2.new(0.5, 0.5)
-info.Position = UDim2.fromScale(0.5, 0.55)
-info.Size = UDim2.fromOffset(460, 0)
-info.AutomaticSize = Enum.AutomaticSize.Y
-info.Visible = false
-info.Parent = gui
-UITheme.stylePanel(info, 16)
-UITheme.popOnShow(info)
-local infoPad = Instance.new("UIPadding")
-infoPad.PaddingLeft, infoPad.PaddingRight = UDim.new(0, 20), UDim.new(0, 20)
-infoPad.PaddingTop, infoPad.PaddingBottom = UDim.new(0, 18), UDim.new(0, 18)
-infoPad.Parent = info
-local infoList = Instance.new("UIListLayout")
-infoList.Padding = UDim.new(0, 8)
-infoList.SortOrder = Enum.SortOrder.LayoutOrder
-infoList.Parent = info
-
-local function openInfo(title, color, lines)
-	for _, c in ipairs(info:GetChildren()) do
-		if c:IsA("GuiObject") then
-			c:Destroy()
-		end
-	end
-	-- titre neutre précédé d'une pastille de la couleur du stand ; texte courant en gris clair
-	local head = Instance.new("Frame")
-	head.BackgroundTransparency = 1
-	head.Size = UDim2.new(1, 0, 0, 28)
-	head.LayoutOrder = 0
-	head.Parent = info
-	local dot = Instance.new("Frame")
-	dot.Size = UDim2.fromOffset(10, 10)
-	dot.Position = UDim2.fromOffset(0, 9)
-	dot.BackgroundColor3 = color or COLORS.cyan
-	dot.BorderSizePixel = 0
-	dot.Parent = head
-	corner(dot, 3)
-	local t = label(head, title, 28, COLORS.text, UITheme.Font)
-	t.Position = UDim2.fromOffset(20, 0)
-	t.Size = UDim2.new(1, -20, 1, 0)
-	t.TextSize = 22
-	for i, line in ipairs(lines) do
-		local l = label(info, line, 20, i == 1 and COLORS.text or COLORS.dim)
-		l.TextSize = 15
-		l.AutomaticSize = Enum.AutomaticSize.Y
-		l.LayoutOrder = i
-	end
-	local close = button(info, "Fermer", COLORS.steel, "close")
-	close.LayoutOrder = 100
-	close.Activated:Connect(function()
-		info.Visible = false
-	end)
-	info.Visible = true
-end
-
-local function deptInfo(id)
-	for _, d in ipairs(Layout.DEPARTMENTS) do
-		if d.id == id then
-			return d
-		end
-	end
-	return nil
-end
-
-ProximityPromptService.PromptTriggered:Connect(function(prompt)
-	local action = prompt:GetAttribute("AIC_Action")
-	if action == "Vendor" or action == "DeptInfo" then
-		local id = prompt:GetAttribute("AIC_Department")
-		local d, data = deptInfo(id), Catalog.Departments[id]
-		if not d or not data then
-			return
-		end
-		if action == "Vendor" then
-			local lines = { data.vendor .. " :" }
-			for _, l in ipairs(data.lines) do
-				lines[#lines + 1] = "« " .. l .. " »"
-			end
-			openInfo(d.letter .. ". " .. d.title, d.color, lines)
-		else
-			openInfo(
-				d.letter .. ". " .. d.title,
-				d.color,
-				{ data.summary, "Les achats et la publication arrivent avec le système économique." }
-			)
-		end
-	elseif action == "ToolInfo" then
-		local tool = Catalog.findTool(prompt:GetAttribute("AIC_ToolId"))
-		if tool then
-			local access = tool.unlock == "level" and ("Débloqué au niveau %d du studio"):format(tool.level)
-				or ("Prix : %d %s (niveau %d requis)"):format(tool.price, Catalog.Currency.symbol, tool.level)
-			openInfo(tool.name, COLORS.magenta, {
-				tool.category .. " · " .. access,
-				tool.description,
-				"Démonstration : " .. tool.demo,
-				"Fonctionnalités : " .. table.concat(tool.features, ", "),
-			})
-		end
-	elseif action == "HardwareInfo" then
-		local h = Catalog.findHardware(prompt:GetAttribute("AIC_HardwareId"))
-		if h then
-			local e = h.effects
-			local fx = {}
-			if e.generationSpeed then
-				fx[#fx + 1] = ("vitesse de génération ×%.2f"):format(e.generationSpeed)
-			end
-			if e.parallelTasks then
-				fx[#fx + 1] = ("%d tâche(s) simultanée(s)"):format(e.parallelTasks)
-			end
-			if e.capacity then
-				fx[#fx + 1] = ("capacité %d"):format(e.capacity)
-			end
-			if e.unlocks then
-				fx[#fx + 1] = e.unlocks
-			end
-			openInfo(h.name, COLORS.red, {
-				h.description,
-				h.price == 0 and "Offert à chaque studio" or ("Prix : %d %s"):format(h.price, Catalog.Currency.symbol),
-				"Effets : " .. table.concat(fx, ", "),
-			})
-		end
-	end
-end)
 
 -- ------------------------------------------------------------------ panneau Studios
 

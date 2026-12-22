@@ -9,7 +9,7 @@
 	}
 	type Profile = {
 		devbux, games = { PublishedGame }, purchases = { [itemId] = true }, totalVisits, lastSeen,
-		onPlotGameId?, progress? (ProgressService), dirty?   -- dirty = true : changements pas encore sauvegardés
+		onPlotGameId?, model? (modèle IA équipé), progress? (ProgressService), dirty?   -- dirty = true : changements pas encore sauvegardés
 	}
 
 	PlayerProfile.new({ dataStoreService?, storeName = "AIC_Profiles_v1", clock?, wait?, retries?, retryDelay? })
@@ -104,6 +104,7 @@ function PlayerProfile:_normalize(data)
 	p.lastSeen = tonumber(data.lastSeen) or p.lastSeen
 	p.onPlotGameId = type(data.onPlotGameId) == "string" and data.onPlotGameId or nil
 	p.progress = normalizeProgress(data.progress)
+	p.model = type(data.model) == "string" and data.model or nil
 	if type(data.purchases) == "table" then
 		for id, owned in pairs(data.purchases) do
 			if type(id) == "string" and owned == true then

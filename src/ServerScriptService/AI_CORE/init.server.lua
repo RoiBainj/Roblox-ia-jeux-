@@ -73,6 +73,10 @@ if hub then
 			local index = hub.studios:RoleOf(userId)
 			return (index and shop) and shop:PCTierOf(index) or 1
 		end,
+		bonusOf = function(userId)
+			local index = hub.studios:RoleOf(userId)
+			return (index and shop) and shop:BonusOf(index) or 0
+		end,
 	})
 	shop = ShopService.new({
 		bloxhub = bloxhub,

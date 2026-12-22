@@ -39,6 +39,7 @@ local Shared = game:GetService("ReplicatedStorage"):WaitForChild("AI_CORE_Shared
 local Constants = require(Shared:WaitForChild("Constants"))
 local Code = Constants.ErrorCode
 local Extras = require(script.Parent.Extras)
+local ModelBoost = require(script.Parent.ModelBoost)
 local Themes = require(script.Parent.Themes)
 
 local GameBuilder = {}
@@ -187,6 +188,16 @@ function GameBuilder:_applyExtras(container, state, structure)
 	})
 	if not ok then
 		warn("[AI_CORE] Bonus non posés : " .. tostring(err)) -- le jeu reste jouable sans eux
+	end
+	ok, err = pcall(ModelBoost.decorate, {
+		container = container,
+		state = state,
+		random = Random.new(structure.seed + hashString("ModelBoost")),
+		tier = structure.modelTier,
+		theme = structure.theme,
+	})
+	if not ok then
+		warn("[AI_CORE] Décor du modèle IA non posé : " .. tostring(err))
 	end
 end
 

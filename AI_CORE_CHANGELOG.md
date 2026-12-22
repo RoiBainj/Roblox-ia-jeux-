@@ -72,3 +72,10 @@
 - 8 868 pièces (5 901 avant), 75 lumières (79 avant).
 - **Non vérifié** : place publiée avec les décors Blender, fluidité sur un vrai téléphone.
 - **Publié le 2026-12-22 : version 16** de la place `100553233811972` (`Published`, commit 3013537, `RobloxAIStudio_test53.rbxl`). Expérience toujours privée. Pas encore contrôlé en jeu dans la place publiée.
+
+## 0.5.18 — 2026-12-22 — stands utilisables
+- Chaque stand et chaque vendeur de la ville a une invite « Ouvrir » : Modèles IA, Matériel, Décors, Business Center (chiffres et pub) ; Game Market, Publish Center et Mission Center ouvrent l'application correspondante. Fenêtre : `AI_CORE_Stands.client.lua` ; pièces communes avec la Boutique du PC : `ShopUI`, `ThemeScenes`.
+- 5 modèles IA (Pixie, Nova, Atlas, Orion, Zénith) en DevBux : plus le modèle est bon, plus les jeux créés sont riches (`Engines/ModelBoost.lua`). Les quantités demandées par le joueur sont respectées. Ils remplacent les 9 outils IA sans effet.
+- Le matériel (réservé au directeur) augmente vraiment les visites ou les gains hors ligne. Un PC inférieur à celui du studio n'est plus vendu.
+- Vérifié en Play (un joueur) : les 7 menus, achat d'un modèle et de matériel, jeu créé avec Zénith, affichage sur iPhone 6 Plus simulé.
+- **Non vérifié** : place publiée, sauvegarde réelle (DataStore indisponible en local), vrai écran tactile.

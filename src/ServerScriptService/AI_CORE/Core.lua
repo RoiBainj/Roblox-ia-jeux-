@@ -41,6 +41,8 @@ local DefaultConfig = require(Shared:WaitForChild("Config"))
 local ModuleRegistryClass = require(script.Parent.CoreSystems.ModuleRegistry)
 local DependencyManagerClass = require(script.Parent.CoreSystems.DependencyManager)
 local ThemeGate = require(script.Parent.Economy.ThemeGate)
+local ModelBoost = require(script.Parent.Engines.ModelBoost)
+local Catalog = require(game:GetService("ReplicatedStorage"):WaitForChild("AI_CORE_Shared"):WaitForChild("CityCatalog"))
 
 local Code = Constants.ErrorCode
 local RS = Constants.RequestState
@@ -886,20 +888,28 @@ function Core:_installHandlers()
 	pipeline:SetHandler("structure", function(request)
 		-- décor verrouillé (pas acheté en Boutique) : remplacé par le décor de repli, et signalé
 		local plan = request.data.plan
+		local profile = nil
+		if self._profileSource then
+			local ok, found = pcall(self._profileSource, request.userId)
+			profile = ok and found or nil
+		end
 		if self._profileSource and plan.theme then
-			local ok, profile = pcall(self._profileSource, request.userId)
-			local theme, locked = ThemeGate.resolve(plan.theme, ok and profile or nil)
+			local theme, locked = ThemeGate.resolve(plan.theme, profile)
 			if locked then
 				plan.theme = theme
 				request.data.lockedTheme = locked
 			end
 		end
+		-- modèle IA équipé (stand AI Tools) : enrichit le plan avant la construction
+		local model = Catalog.modelOf(profile)
+		ModelBoost.enrich(plan, request.data.analysis, model, self:_mod("MechanicRegistry"))
 		local builder = self:_mod("GameBuilder")
 		local structure, err = builder:CreateStructure(request.data.plan, request.id, request.data.plan.paramOverrides)
 		if not structure then
 			return Failed, nil, err
 		end
 		structure.userId = request.userId
+		structure.modelTier = model.tier -- gardé avec le jeu : même décor à chaque reconstruction
 		-- hub : le jeu est construit dans la base du créateur, à une taille qui tient dans la base
 		local hub = self:_mod("HubManager")
 		if hub then
@@ -1044,6 +1054,7 @@ function Core:_installHandlers()
 			settings = d.plan.paramOverrides,
 			theme = d.structure and d.structure.theme,
 			lockedTheme = d.lockedTheme,
+			aiModel = Catalog.Models[d.structure and d.structure.modelTier or 1].name,
 			note = "Analyse par règles et mots-clés ; mécaniques non construites listées dans notBuilt.",
 		}
 		-- brouillon BloxHub : le jeu construit sur le terrain peut être publié ou remplacer un jeu publié

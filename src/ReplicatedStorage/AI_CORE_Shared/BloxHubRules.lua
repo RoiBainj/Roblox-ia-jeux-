@@ -76,9 +76,10 @@ function Rules.pageFactor(page)
 end
 
 -- bonus du PC du studio (tier 1 = PC Starter ... 5 = AI Supercomputer) : +5 % par niveau
-function Rules.hardwareFactor(pcTier)
+-- `bonus` : composants du studio (CityCatalog.componentBonus)
+function Rules.hardwareFactor(pcTier, bonus)
 	pcTier = math.clamp(math.floor(tonumber(pcTier) or 1), 1, 5)
-	return 1 + 0.05 * (pcTier - 1)
+	return 1 + 0.05 * (pcTier - 1) + (tonumber(bonus) or 0)
 end
 
 -- nouveauté à un instant donné (ageMin minutes après la publication)
@@ -109,7 +110,7 @@ end
 
 -- Simule `minutes` minutes se terminant à `now` pour le jeu publié `g` (pcTier : PC du studio).
 -- Met à jour g.carry ; retourne { visits, likes, devbux } entiers (les stats ne sont pas touchées).
-function Rules.tick(g, minutes, now, rng, pcTier)
+function Rules.tick(g, minutes, now, rng, pcTier, bonus)
 	g.carry = type(g.carry) == "table" and g.carry or {}
 	local carry = g.carry
 	for _, k in ipairs({ "visits", "likes", "devbux" }) do
@@ -127,7 +128,7 @@ function Rules.tick(g, minutes, now, rng, pcTier)
 		* Rules.pageFactor(g.page)
 		* adOver(g.ad, startTime, endTime)
 		* noveltyOver(ageMinutes(g, startTime), minutes, g.boost)
-		* Rules.hardwareFactor(pcTier)
+		* Rules.hardwareFactor(pcTier, bonus)
 	local jitter = rng and rng:NextNumber(0.85, 1.15) or 1
 	local visits = perMinute * minutes * jitter
 	local returnRate = 0.1 + 0.4 * score
@@ -146,13 +147,13 @@ function Rules.tick(g, minutes, now, rng, pcTier)
 end
 
 -- joueurs « en ligne » affichés : visites par minute à cet instant × 5
-function Rules.onlineNow(g, now, pcTier)
+function Rules.onlineNow(g, now, pcTier, bonus)
 	local perMinute = Rules.BASE_VISITS
 		* Rules.qualityFactor(g.qualityScore, g.builtCount)
 		* Rules.pageFactor(g.page)
 		* adOver(g.ad, now, now + 1)
 		* Rules.noveltyFactor(ageMinutes(g, now), g.boost)
-		* Rules.hardwareFactor(pcTier)
+		* Rules.hardwareFactor(pcTier, bonus)
 	return math.floor(perMinute * 5)
 end
 

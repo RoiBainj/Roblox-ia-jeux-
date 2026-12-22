@@ -1,21 +1,22 @@
 --!nonstrict
 --[[
-	ShopService — la Boutique : décors, outils IA et matériel (CityCatalog), campagnes de pub BloxHub.
+	ShopService — la Boutique : décors, modèles IA et matériel (CityCatalog), campagnes de pub BloxHub.
 
 	ShopService.new({ bloxhub, studios, clock?, onHardware? })
 		onHardware(studioIndex, pcTier) : appelé quand le PC d'un studio change (init.server met
 		l'attribut AIC_PCTier sur le modèle du studio ; le PC 3D évolue à la tâche 10)
 
 		:Buy(player, itemId)          -> (true) | (false, raison)
+		:Equip(player, modelId)       -> (true) | (false, raison)
 		:BuyAd(player, gameId, adId)  -> (true) | (false, raison)
 		:Catalog(userId)              -> { level, devbux, items = {...}, ads = {...} } (pour l'app)
 		:PCTierOf(studioIndex)        -> 1 à 5 (PC le plus puissant acheté par le directeur)
+		:BonusOf(studioIndex)         -> bonus de visites des composants du directeur (0,05 = +5 %)
 		:ApplyHardware(userId)        réapplique le PC du studio de ce directeur (à son arrivée)
 
 	Règles : prix et niveaux lus dans CityCatalog, jamais envoyés par le client. Refus si article
-	inconnu, déjà possédé, niveau insuffisant (« Niveau N requis ») ou solde insuffisant. Les articles
-	unlock = "level" sont gratuits une fois le niveau atteint. Le matériel est réservé au directeur
-	et s'applique à son studio. Une seule pub active à la fois par jeu.
+	inconnu, déjà possédé, niveau insuffisant (« Niveau N requis ») ou solde insuffisant. Le matériel
+	est réservé au directeur et s'applique à son studio. Une seule pub active à la fois par jeu.
 	Achat = vérification puis débit sans rendre la main (aucun yield) : pas de double dépense.
 ]]
 
@@ -35,10 +36,9 @@ local function findItem(itemId)
 			return t, "theme"
 		end
 	end
-	for _, t in ipairs(Catalog.Tools) do
-		if t.id == itemId then
-			return t, "tool"
-		end
+	local model = Catalog.findModel(itemId)
+	if model then
+		return model, "model"
 	end
 	for _, h in ipairs(Catalog.Hardware) do
 		if h.id == itemId then
@@ -62,15 +62,7 @@ local function ownedByDefault(item, kind)
 	if kind == "theme" then
 		return item.starter == true
 	end
-	return kind == "hardware" and (item.price or 0) == 0
-end
-
--- prix réel : les outils « unlock = level » sont gratuits une fois le niveau atteint
-local function priceOf(item)
-	if item.unlock == "level" then
-		return 0
-	end
-	return item.price or 0
+	return (item.price or 0) == 0
 end
 
 function ShopService.new(deps)
@@ -81,6 +73,7 @@ function ShopService.new(deps)
 		_clock = deps.clock or os.time,
 		_onHardware = deps.onHardware,
 		_tiers = {}, -- studioIndex -> pcTier
+		_bonus = {}, -- studioIndex -> bonus de visites des composants
 	}, ShopService)
 end
 
@@ -99,8 +92,17 @@ local function bestPC(profile)
 	return tier
 end
 
+-- PC moins puissant que celui du studio : l'acheter ne servirait à rien (seul le meilleur compte)
+local function surpassed(profile, item)
+	return item.kind == "PC" and (item.tier or 1) < bestPC(profile)
+end
+
 function ShopService:PCTierOf(studioIndex)
 	return self._tiers[studioIndex] or 1
+end
+
+function ShopService:BonusOf(studioIndex)
+	return self._bonus[studioIndex] or 0
 end
 
 function ShopService:ApplyHardware(userId)
@@ -112,6 +114,7 @@ function ShopService:ApplyHardware(userId)
 	if index and role == "owner" then
 		local tier = bestPC(profile)
 		self._tiers[index] = tier
+		self._bonus[index] = Catalog.componentBonus(profile.purchases)
 		if self._onHardware then
 			self._onHardware(index, tier)
 		end
@@ -143,16 +146,39 @@ function ShopService:Buy(player, itemId)
 		if role ~= "owner" then
 			return false, "Le matériel est réservé au directeur du studio."
 		end
+		if surpassed(profile, item) then
+			return false, "Ton studio a déjà un meilleur PC."
+		end
 	end
-	local price = priceOf(item)
+	local price = item.price or 0
 	if not self._hub:Spend(userId, price) then
 		return false, ("Solde insuffisant : %d DevBux requis."):format(price)
 	end
 	profile.purchases[item.id] = true
 	if kind == "hardware" then
 		self:ApplyHardware(userId)
+	elseif kind == "model" then
+		profile.model = item.id -- équipé dès l'achat
 	end
 	self._hub:Commit(userId)
+	return true
+end
+
+-- équipe un modèle IA déjà acheté : les prochains jeux créés l'utilisent
+function ShopService:Equip(player, itemId)
+	local profile = self._hub:GetProfile(player.UserId)
+	if not profile then
+		return false, "Profil pas encore chargé : réessaie dans un instant."
+	end
+	local model = Catalog.findModel(itemId)
+	if not model then
+		return false, "Modèle inconnu."
+	end
+	if not self:_owned(profile, model, "model") then
+		return false, "Achète d'abord ce modèle."
+	end
+	profile.model = model.id
+	self._hub:Commit(player.UserId)
 	return true
 end
 
@@ -203,22 +229,23 @@ function ShopService:Catalog(userId)
 				kind = kind,
 				hardwareKind = item.kind,
 				tier = item.tier,
-				price = priceOf(item),
+				price = item.price or 0,
 				level = item.level or 1,
 				owned = self:_owned(profile, item, kind),
 				locked = level < (item.level or 1),
+				surpassed = kind == "hardware" and surpassed(profile, item),
 				description = item.description,
 			})
 		end
 	end
 	add(Catalog.Themes, "theme")
-	add(Catalog.Tools, "tool")
+	add(Catalog.Models, "model")
 	add(Catalog.Hardware, "hardware")
 	local ads = {}
 	for _, a in ipairs(Catalog.Ads) do
 		table.insert(ads, { id = a.id, name = a.name, minutes = a.minutes, mult = a.mult, price = a.price })
 	end
-	return { level = level, devbux = profile.devbux, items = items, ads = ads }
+	return { level = level, devbux = profile.devbux, model = Catalog.modelOf(profile).id, items = items, ads = ads }
 end
 
 return ShopService

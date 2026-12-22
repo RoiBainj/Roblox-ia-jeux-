@@ -24,6 +24,7 @@ function RunAll.run()
 		"DevOSTests",
 		"EconomyTests",
 		"ShopTests",
+		"StandTests",
 		"GameFeelTests",
 		"StoreTests",
 		"ProgressTests",

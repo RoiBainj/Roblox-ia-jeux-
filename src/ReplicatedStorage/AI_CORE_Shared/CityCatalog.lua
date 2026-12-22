@@ -6,20 +6,19 @@
 	et l'économie les vendent (étapes 6-7, prix vérifiés côté serveur). Aucune valeur n'est
 	dupliquée ailleurs.
 
-	unlock = "purchase" : achat avec la monnaie du jeu (DevBux)
-	unlock = "level"    : débloqué gratuitement au niveau de studio indiqué
+	Chaque article a un effet réel : modèle IA (Engines/ModelBoost), matériel (BloxHubRules,
+	BloxHubService), décor (ThemeGate), pub (BloxHubRules).
 ]]
 
-export type Tool = {
+export type Model = {
 	id: string,
 	name: string,
-	category: string,
-	level: number,
+	tier: number,
 	price: number,
-	unlock: string,
+	level: number,
 	description: string,
-	demo: string,
-	features: { string },
+	perks: { string },
+	boost: { rich: number, surprises: number, decor: number, mapSize: number?, mechanics: { string }? },
 }
 
 export type Hardware = {
@@ -29,7 +28,7 @@ export type Hardware = {
 	tier: number,
 	price: number,
 	description: string,
-	effects: { generationSpeed: number?, parallelTasks: number?, capacity: number?, unlocks: string? },
+	effects: { visits: number?, offlineHours: number? },
 }
 
 local Catalog = {}
@@ -55,108 +54,66 @@ Catalog.Ads = {
 	{ id = "Ad30", name = "Pub 30 min", minutes = 30, mult = 3, price = 400 },
 }
 
-Catalog.Tools = {
+-- Modèles IA : un seul est équipé à la fois ; il enrichit les jeux créés par l'Assistant.
+--   rich      : multiplie les plateformes et les objets (dans les limites de MechanicRegistry)
+--   surprises : pouvoirs en plus, chacun au-dessus d'un trampoline
+--   decor     : densité du décor autour du parcours (0 = aucun)
+--   mechanics : mécaniques ajoutées quand le jeu s'y prête
+Catalog.Models = {
 	{
-		id = "AIBuilder",
-		name = "AI Builder",
-		category = "Construction",
+		id = "ModelPixie",
+		name = "Pixie",
+		tier = 1,
+		price = 0,
 		level = 1,
-		price = 0,
-		unlock = "level",
-		description = "Construit un jeu jouable à partir d'une description.",
-		demo = "« Un obby facile avec 8 pièces » → parcours, pièces et arrivée construits.",
-		features = { "Plateformes et parcours", "Objets à collecter", "Points de contrôle", "Arrivée" },
+		description = "L'IA de départ : simple et efficace.",
+		perks = { "Jeux de base" },
+		boost = { rich = 1, surprises = 0, decor = 0 },
 	},
 	{
-		id = "AIMapGenerator",
-		name = "AI Map Generator",
-		category = "Monde",
+		id = "ModelNova",
+		name = "Nova",
+		tier = 2,
+		price = 300,
+		level = 1,
+		description = "Des jeux plus longs, avec un premier décor.",
+		perks = { "+30 % d'objets", "Carte plus longue", "1 bonus surprise", "Décor léger" },
+		boost = { rich = 1.3, surprises = 1, decor = 1, mapSize = 150 },
+	},
+	{
+		id = "ModelAtlas",
+		name = "Atlas",
+		tier = 3,
+		price = 1500,
 		level = 2,
-		price = 0,
-		unlock = "level",
-		description = "Génère une carte d'exploration à la taille de ta zone de jeux.",
-		demo = "Carte 150×150 avec relief et zones à découvrir.",
-		features = { "Taille réglable", "Zones à explorer", "Adapté à la zone du studio" },
+		description = "Pense aux joueurs : le parcours a ses points de contrôle.",
+		perks = { "+60 % d'objets", "Points de contrôle", "2 bonus surprises", "Décor soigné" },
+		boost = { rich = 1.6, surprises = 2, decor = 2, mapSize = 150, mechanics = { "Checkpoints" } },
 	},
 	{
-		id = "AITerrainCreator",
-		name = "AI Terrain Creator",
-		category = "Monde",
-		level = 3,
-		price = 750,
-		unlock = "purchase",
-		description = "Façonne le sol : collines, plateaux et chemins.",
-		demo = "Plaine → collines douces avec un chemin principal.",
-		features = { "Collines et plateaux", "Chemins", "Matériaux du sol" },
-	},
-	{
-		id = "AIScriptAssistant",
-		name = "AI Script Assistant",
-		category = "Code",
-		level = 3,
-		price = 1200,
-		unlock = "purchase",
-		description = "Ajoute des comportements préprogrammés et vérifiés (aucun code généré à la volée).",
-		demo = "« Ajoute un chronomètre » → mécanique Timer branchée au jeu.",
-		features = { "Mécaniques vérifiées", "Chronomètre", "Vies", "Progression" },
-	},
-	{
-		id = "AINPCCreator",
-		name = "AI NPC Creator",
-		category = "Personnages",
+		id = "ModelOrion",
+		name = "Orion",
+		tier = 4,
+		price = 6000,
 		level = 4,
-		price = 1800,
-		unlock = "purchase",
-		description = "Place des personnages non joueurs avec des rôles simples.",
-		demo = "Un guide à l'entrée et deux gardes sur le parcours.",
-		features = { "Guides", "Vendeurs", "Gardes", "Dialogues courts" },
+		description = "Des jeux à rejouer pour battre son record.",
+		perks = { "Objets ×2", "Points de contrôle et chrono", "3 bonus surprises", "Décor riche" },
+		boost = { rich = 2, surprises = 3, decor = 3, mapSize = 150, mechanics = { "Checkpoints", "Timer" } },
 	},
 	{
-		id = "AIAnimationStudio",
-		name = "AI Animation Studio",
-		category = "Animation",
-		level = 5,
-		price = 2400,
-		unlock = "purchase",
-		description = "Anime le décor : plateformes mobiles, rotations, lumières.",
-		demo = "Plateformes qui montent et descendent en rythme.",
-		features = { "Plateformes mobiles", "Rotations", "Lumières animées" },
-	},
-	{
-		id = "AIUIDesigner",
-		name = "AI UI Designer",
-		category = "Interface",
-		level = 5,
-		price = 2000,
-		unlock = "purchase",
-		description = "Habille l'interface du jeu : titre, objectifs, écran de victoire.",
-		demo = "HUD aux couleurs du studio avec objectif et chronomètre.",
-		features = { "Thèmes de couleurs", "Écran de victoire", "Objectifs affichés" },
-	},
-	{
-		id = "AIGameOptimizer",
-		name = "AI Game Optimizer",
-		category = "Qualité",
+		id = "ModelZenith",
+		name = "Zénith",
+		tier = 5,
+		price = 18000,
 		level = 6,
-		price = 3000,
-		unlock = "purchase",
-		description = "Analyse le jeu et corrige automatiquement les problèmes détectés.",
-		demo = "Plateforme trop éloignée → rapprochée, contrôle qualité relancé.",
-		features = { "Contrôles qualité", "Corrections automatiques", "Rapport détaillé" },
+		description = "La meilleure IA de la ville.",
+		perks = { "Objets ×2,5", "Points de contrôle et chrono", "4 bonus surprises", "Décor spectaculaire" },
+		boost = { rich = 2.5, surprises = 4, decor = 4, mapSize = 150, mechanics = { "Checkpoints", "Timer" } },
 	},
-	{
-		id = "AI3DModelGenerator",
-		name = "AI 3D Model Generator",
-		category = "Modèles",
-		level = 8,
-		price = 5000,
-		unlock = "purchase",
-		description = "Assemble des modèles à partir de pièces (bâtiments, véhicules, accessoires).",
-		demo = "« Une petite maison futuriste » → modèle assemblé et réutilisable.",
-		features = { "Bâtiments", "Véhicules", "Accessoires", "Réutilisable dans tous les jeux" },
-	},
-} :: { Tool }
+} :: { Model }
 
+-- Matériel : effets.visits s'ajoute aux visites de tous les jeux du studio (le meilleur PC compte,
+-- les composants s'additionnent) ; effets.offlineHours allonge les gains pendant l'absence.
 Catalog.Hardware = {
 	{
 		id = "PCStarter",
@@ -165,7 +122,7 @@ Catalog.Hardware = {
 		tier = 1,
 		price = 0,
 		description = "Équipement débutant.",
-		effects = { generationSpeed = 1, parallelTasks = 1, capacity = 1 },
+		effects = { visits = 0 },
 	},
 	{
 		id = "PCAdvanced",
@@ -174,7 +131,7 @@ Catalog.Hardware = {
 		tier = 2,
 		price = 1500,
 		description = "Équipement intermédiaire.",
-		effects = { generationSpeed = 1.25, parallelTasks = 1, capacity = 2 },
+		effects = { visits = 0.05 },
 	},
 	{
 		id = "PCProfessional",
@@ -183,7 +140,7 @@ Catalog.Hardware = {
 		tier = 3,
 		price = 4000,
 		description = "Équipement avancé.",
-		effects = { generationSpeed = 1.5, parallelTasks = 2, capacity = 3 },
+		effects = { visits = 0.10 },
 	},
 	{
 		id = "PCUltimate",
@@ -192,7 +149,7 @@ Catalog.Hardware = {
 		tier = 4,
 		price = 9000,
 		description = "Équipement haut de gamme.",
-		effects = { generationSpeed = 1.8, parallelTasks = 2, capacity = 4, unlocks = "Projets complexes" },
+		effects = { visits = 0.15 },
 	},
 	{
 		id = "AISupercomputer",
@@ -201,30 +158,7 @@ Catalog.Hardware = {
 		tier = 5,
 		price = 20000,
 		description = "Équipement ultime.",
-		effects = {
-			generationSpeed = 2.5,
-			parallelTasks = 3,
-			capacity = 6,
-			unlocks = "Toutes les fonctionnalités avancées",
-		},
-	},
-	{
-		id = "Monitor4K",
-		name = "Écran 4K",
-		kind = "Monitor",
-		tier = 2,
-		price = 400,
-		description = "Plus d'espace de travail.",
-		effects = { capacity = 1 },
-	},
-	{
-		id = "MechKeyboard",
-		name = "Clavier mécanique",
-		kind = "Keyboard",
-		tier = 1,
-		price = 150,
-		description = "Saisie rapide.",
-		effects = { generationSpeed = 0.05 },
+		effects = { visits = 0.20 },
 	},
 	{
 		id = "ProMouse",
@@ -233,34 +167,25 @@ Catalog.Hardware = {
 		tier = 1,
 		price = 120,
 		description = "Précision accrue.",
-		effects = { generationSpeed = 0.05 },
+		effects = { visits = 0.01 },
 	},
 	{
-		id = "GPUNova",
-		name = "Carte graphique Nova",
-		kind = "GPU",
-		tier = 3,
-		price = 2500,
-		description = "Génération accélérée.",
-		effects = { generationSpeed = 0.3 },
+		id = "MechKeyboard",
+		name = "Clavier mécanique",
+		kind = "Keyboard",
+		tier = 1,
+		price = 150,
+		description = "Frappe rapide.",
+		effects = { visits = 0.01 },
 	},
 	{
-		id = "CPUQuantum",
-		name = "Processeur Quantum",
-		kind = "CPU",
-		tier = 3,
-		price = 2200,
-		description = "Plus de tâches simultanées.",
-		effects = { parallelTasks = 1 },
-	},
-	{
-		id = "ServerRack",
-		name = "Serveur de studio",
-		kind = "Server",
-		tier = 4,
-		price = 6000,
-		description = "Héberge plus de projets.",
-		effects = { capacity = 3 },
+		id = "Monitor4K",
+		name = "Écran 4K",
+		kind = "Monitor",
+		tier = 2,
+		price = 400,
+		description = "Des jeux plus nets.",
+		effects = { visits = 0.02 },
 	},
 	{
 		id = "LiquidCooling",
@@ -268,8 +193,35 @@ Catalog.Hardware = {
 		kind = "Cooling",
 		tier = 2,
 		price = 800,
-		description = "Maintient les performances au maximum.",
-		effects = { generationSpeed = 0.1 },
+		description = "Le PC reste au frais.",
+		effects = { visits = 0.03 },
+	},
+	{
+		id = "CPUQuantum",
+		name = "Processeur Quantum",
+		kind = "CPU",
+		tier = 3,
+		price = 2200,
+		description = "Des parties plus fluides.",
+		effects = { visits = 0.05 },
+	},
+	{
+		id = "GPUNova",
+		name = "Carte graphique Volta",
+		kind = "GPU",
+		tier = 3,
+		price = 2500,
+		description = "De plus belles images.",
+		effects = { visits = 0.06 },
+	},
+	{
+		id = "ServerRack",
+		name = "Serveur de studio",
+		kind = "Server",
+		tier = 4,
+		price = 6000,
+		description = "Tes jeux tournent même sans toi.",
+		effects = { offlineHours = 4 },
 	},
 } :: { Hardware }
 
@@ -287,72 +239,62 @@ Catalog.ModelCategories = {
 	"Scripts",
 }
 
--- Départements du AI CORE MARKET : présentation, répliques du vendeur, rôle des stands.
--- (Les achats sont branchés à l'étape 6 ; ces textes décrivent ce qui existe déjà.)
-Catalog.Departments = {
-	GameMarket = {
-		vendor = "ARIA",
-		summary = "Découvre les jeux publiés par les studios de la ville : nouveautés, populaires, classements, recommandés, pages des studios et favoris.",
-		lines = {
-			"Bienvenue au Game Market ! Ici s'affichent les jeux publiés par les 12 studios.",
-			"Pour l'instant, aucun jeu n'est publié : sois le premier en passant par le Publish Center.",
-			"Les bornes d'arcade lanceront les jeux dès qu'ils seront publiés.",
-		},
-	},
-	PublishCenter = {
-		vendor = "PIXEL",
-		summary = "Publie un jeu créé dans ton studio : description, miniature, paramètres, versions et statistiques, avec validation et modération.",
-		lines = {
-			"Le Publish Center transforme le jeu de ton studio en jeu public de la ville.",
-			"Chaque publication passe une validation automatique puis une modération.",
-			"Tu pourras ensuite publier des mises à jour et suivre tes statistiques.",
-		},
-	},
-	AIToolShop = {
+-- Menus des stands (AI_CORE_Stands). `vendor` : vendeur du Market, `line` : ce qu'il dit.
+-- `app` : le stand ouvre directement cette application (AppRegistry).
+Catalog.Stands = {
+	models = {
+		title = "Modèles IA",
 		vendor = "NEXUS",
-		summary = "Les outils IA du AI CORE : certains se débloquent avec le niveau du studio, les autres s'achètent en DevBux.",
-		lines = {
-			"Chaque socle présente un outil IA : approche-toi et consulte sa fiche.",
-			"AI Builder et AI Map Generator se débloquent avec le niveau de ton studio.",
-			"Les autres outils s'achètent avec des DevBux gagnés grâce à tes jeux publiés.",
-		},
+		line = "Une meilleure IA crée des jeux plus riches. Équipe-la, puis va créer au PC !",
 	},
-	ModelMarket = {
-		vendor = "MODELA",
-		summary = "Modèles 3D et ressources : bâtiments, véhicules, personnages, accessoires, animations, décors, objets interactifs, systèmes, interfaces, scripts.",
-		lines = {
-			"Les plateaux tournants montrent un aperçu 3D de chaque catégorie.",
-			"Les bornes de recherche permettront de filtrer par catégorie et par studio.",
-			"Les studios pourront aussi vendre leurs propres modèles ici.",
-		},
-	},
-	HardwareShop = {
+	hardware = {
+		title = "Matériel",
 		vendor = "VOLT",
-		summary = "Matériel informatique virtuel : du PC Starter à l'AI Supercomputer, plus écrans, claviers, souris, cartes graphiques, processeurs, serveurs et refroidissement.",
-		lines = {
-			"Un meilleur matériel accélère la génération et permet plus de tâches simultanées.",
-			"Chaque studio commence avec un PC Starter.",
-			"Consulte un PC pour voir exactement ce qu'il améliore.",
-		},
+		line = "Un bon équipement attire plus de visites sur tous les jeux du studio.",
 	},
-	MissionCenter = {
-		vendor = "ATLAS",
-		summary = "Missions du jour, événements entre studios et classement de la ville.",
-		lines = {
-			"Les missions rapporteront des DevBux et de l'expérience à ton studio.",
-			"Les événements opposent les studios autour de concours de création.",
-			"Le classement suit les jeux publiés, les joueurs accueillis et les missions.",
-		},
+	themes = {
+		title = "Décors",
+		vendor = "MODELA",
+		line = "Achète un décor, puis demande-le à l'Assistant quand tu crées un jeu au PC.",
 	},
+	business = {
+		title = "Business Center",
+		vendor = "OTTO",
+		line = "Choisis un jeu, regarde ses chiffres et lance une pub.",
+	},
+	store = { title = "Jeux", vendor = "ARIA", app = "store" },
+	publish = { title = "BloxHub", vendor = "PIXEL", app = "bloxhub" },
+	missions = { title = "Progrès", vendor = "ATLAS", app = "progres" },
 }
 
-function Catalog.findTool(id: string): Tool?
-	for _, t in ipairs(Catalog.Tools) do
-		if t.id == id then
-			return t
+function Catalog.findModel(id: string?): Model?
+	for _, m in ipairs(Catalog.Models) do
+		if m.id == id then
+			return m
 		end
 	end
 	return nil
+end
+
+-- modèle équipé d'un profil ; Pixie si aucun, inconnu ou pas acheté
+function Catalog.modelOf(profile: any): Model
+	local model = type(profile) == "table" and Catalog.findModel(profile.model)
+	if model and (model.price == 0 or (type(profile.purchases) == "table" and profile.purchases[model.id] == true)) then
+		return model
+	end
+	return Catalog.Models[1]
+end
+
+-- bonus des composants achetés (sans le PC, compté à part) : visites en plus, heures hors ligne en plus
+function Catalog.componentBonus(purchases: any): (number, number)
+	local visits, hours = 0, 0
+	for _, h in ipairs(Catalog.Hardware) do
+		if h.kind ~= "PC" and type(purchases) == "table" and purchases[h.id] == true then
+			visits += h.effects.visits or 0
+			hours += h.effects.offlineHours or 0
+		end
+	end
+	return visits, hours
 end
 
 function Catalog.findHardware(id: string): Hardware?

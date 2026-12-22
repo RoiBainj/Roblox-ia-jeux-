@@ -21,6 +21,7 @@
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("AI_CORE_Shared")
 local Catalog = require(Shared:WaitForChild("CityCatalog"))
+local ThemeScenes = require(Shared:WaitForChild("ThemeScenes"))
 local Kit = require(script.Parent.CityKit)
 local Layout = require(script.Parent.CityLayout)
 local Decor = require(script.Parent.DecorMeshes)
@@ -37,14 +38,27 @@ local H2 = 52
 local CORE_H = 170
 local TERRACE = H1 + 1.54 -- dessus du toit du rez-de-chaussée : terrasse et galerie
 
-local VENDORS = {
-	GameMarket = "ARIA",
-	PublishCenter = "PIXEL",
-	AIToolShop = "NEXUS",
-	ModelMarket = "MODELA",
-	HardwareShop = "VOLT",
-	MissionCenter = "ATLAS",
+local MENUS = {
+	GameMarket = "store",
+	PublishCenter = "publish",
+	AIToolShop = "models",
+	ModelMarket = "themes",
+	HardwareShop = "hardware",
+	MissionCenter = "missions",
 }
+
+-- Invite « Ouvrir » d'un stand : le client (AI_CORE_Stands) affiche le menu Catalog.Stands[menu].
+-- `item` : article mis en avant. `text` : nom affiché, par défaut le titre du menu.
+local function openPrompt(part, menu, opts)
+	opts = opts or {}
+	return Kit.prompt(
+		part,
+		"Ouvrir",
+		opts.text or Catalog.Stands[menu].title,
+		{ AIC_Action = "Stand", AIC_Menu = menu, AIC_Item = opts.item },
+		{ name = "StandPrompt", distance = opts.distance or 9 }
+	)
+end
 
 -- Repère tourné vers le centre, au rayon r et à l'angle a (radians).
 local function facing(r, a, y)
@@ -52,7 +66,7 @@ local function facing(r, a, y)
 	return CFrame.lookAt(pos, Vector3.new(0, pos.Y, 0))
 end
 
--- PNJ vendeur : silhouette ancrée + Humanoid pour la plaque de nom (dialogue branché à l'étape 5).
+-- PNJ vendeur : silhouette ancrée + Humanoid pour la plaque de nom.
 local function vendor(parent, cf, name, role, color)
 	local m = Kit.model(parent, "Vendor")
 	m:SetAttribute("AIC_Vendor", name)
@@ -154,6 +168,20 @@ local function pedestal(parent, cf, color, title, subtitle)
 	return holo
 end
 
+-- Borne avec écran (cf : sol du stand).
+local function kiosk(parent, cf, color, text)
+	Kit.part(parent, "Kiosk", Vector3.new(2.4, 4, 1.6), cf * CFrame.new(0, 2, 0), P.Dark, Enum.Material.Metal)
+	local s = Kit.neon(
+		parent,
+		"KioskScreen",
+		Vector3.new(2, 1.4, 0.1),
+		cf * CFrame.new(0, 3.4, -0.85),
+		color,
+		{ Transparency = 0.2 }
+	)
+	Kit.label(s, Enum.NormalId.Front, text, { color = Color3.new(0, 0, 0), maxDistance = 40 })
+end
+
 -- Contenu propre à chaque département. `slot(i)` renvoie le repère du stand i (face à l'allée).
 local DEPARTMENT_CONTENT = {}
 
@@ -224,33 +252,27 @@ DEPARTMENT_CONTENT.PublishCenter = function(m, slot, color)
 		color
 	)
 	for i = 7, 10 do
-		local c = slot(i)
-		Kit.part(m, "Terminal", Vector3.new(2.4, 4, 1.6), c * CFrame.new(0, 2, 0), P.Dark, Enum.Material.Metal)
-		Kit.neon(
-			m,
-			"TerminalScreen",
-			Vector3.new(2, 1.4, 0.1),
-			c * CFrame.new(0, 3.4, -0.85),
-			color,
-			{ Transparency = 0.3 }
-		)
+		kiosk(m, slot(i), color, "PUBLIER")
 	end
 end
 
 DEPARTMENT_CONTENT.AIToolShop = function(m, slot, color)
-	for i, tool in ipairs(Catalog.Tools) do
-		local price = tool.unlock == "level" and ("Niveau " .. tool.level)
-			or (("%d %s"):format(tool.price, Catalog.Currency.symbol))
-		local holo = pedestal(m, slot(i + 1), color, tool.name, tool.category .. " · " .. price)
-		holo:SetAttribute("AIC_ToolId", tool.id)
+	for i, model in ipairs(Catalog.Models) do
+		local price = model.price == 0 and "Gratuit" or (("%d %s"):format(model.price, Catalog.Currency.symbol))
+		local holo = pedestal(m, slot(i + 1), color, model.name, "Modèle IA · " .. price)
+		holo:SetAttribute("AIC_ModelId", model.id)
+	end
+	for i = #Catalog.Models + 2, 10 do
+		kiosk(m, slot(i), color, "MODÈLES")
 	end
 end
 
 DEPARTMENT_CONTENT.ModelMarket = function(m, slot, color)
-	-- aperçus 3D : un modèle d'exemple par stand, sur plateau tournant
-	local function turntable(i, title)
-		local cf = slot(i)
-		Kit.cylinder(
+	-- un décor par stand : maquette de mini-parcours sur plateau tournant
+	for i, theme in ipairs(Catalog.Themes) do
+		local cf = slot(i + 1)
+		local colors = ThemeScenes[theme.id]
+		local turntable = Kit.cylinder(
 			m,
 			"Turntable",
 			6,
@@ -259,88 +281,26 @@ DEPARTMENT_CONTENT.ModelMarket = function(m, slot, color)
 			Color3.fromRGB(230, 232, 240),
 			Enum.Material.Marble
 		)
+		turntable:SetAttribute("AIC_ThemeId", theme.id)
 		Kit.cylinder(m, "TurntableGlow", 6.2, 0.15, (cf * CFrame.new(0, 1.05, 0)).Position, color, Enum.Material.Neon)
+		local base = cf * CFrame.new(0, 1.1, 0)
 		local preview = Kit.model(m, "Preview")
-		preview.WorldPivot = cf * CFrame.new(0, 1.1, 0) -- axe de rotation : centre du plateau
-		preview:SetAttribute("AIC_Category", title)
+		preview.WorldPivot = base -- axe de rotation : centre du plateau
+		preview:SetAttribute("AIC_Category", theme.name)
 		Kit.tag(preview, "AIC_Spin", { AIC_SpinSpeed = 25 })
+		Kit.cylinder(preview, "Floor", 5.4, 0.3, (base * CFrame.new(0, 0.2, 0)).Position, colors[3])
+		for k = 1, 3 do
+			local at = base * CFrame.new(-3 + k * 1.5, 0.4 + k * 0.7, (k - 2) * 0.8)
+			Kit.part(preview, "Platform", Vector3.new(1.3, 0.3, 1.3), at, colors[4], Enum.Material.SmoothPlastic)
+			Kit.ball(preview, "Coin", 0.5, (at * CFrame.new(0, 0.7, 0)).Position, colors[5], Enum.Material.Neon)
+		end
+		Kit.neon(preview, "Flag", Vector3.new(0.3, 2.4, 0.3), base * CFrame.new(1.5, 3.8, 0.8), colors[6])
 		local plate =
 			Kit.part(m, "Plate", Vector3.new(5, 1.2, 0.2), cf * CFrame.new(0, 1.4, -3.3), P.Dark, Enum.Material.Metal)
-		Kit.label(plate, Enum.NormalId.Front, title, { color = color, maxDistance = 60, padding = 0.08 })
-		return preview, cf * CFrame.new(0, 1.1, 0)
+		Kit.label(plate, Enum.NormalId.Front, theme.name, { color = color, maxDistance = 60, padding = 0.08 })
 	end
-	local pv, base = turntable(2, "Bâtiments")
-	Kit.part(pv, "House", Vector3.new(3, 2.4, 3), base * CFrame.new(0, 1.2, 0), P.White, Enum.Material.SmoothPlastic)
-	Kit.glass(pv, "HouseGlass", Vector3.new(3.1, 1, 3.1), base * CFrame.new(0, 1.6, 0))
-	Kit.neon(pv, "HouseRoof", Vector3.new(3.4, 0.3, 3.4), base * CFrame.new(0, 2.55, 0), color)
-	pv, base = turntable(3, "Véhicules")
-	Kit.part(
-		pv,
-		"Body",
-		Vector3.new(2.2, 0.9, 4),
-		base * CFrame.new(0, 1, 0),
-		Color3.fromRGB(220, 60, 70),
-		Enum.Material.SmoothPlastic
-	)
-	Kit.glass(pv, "Cabin", Vector3.new(1.8, 0.8, 1.8), base * CFrame.new(0, 1.8, 0.2))
-	for _, x in ipairs({ -1.1, 1.1 }) do
-		for _, z in ipairs({ -1.3, 1.3 }) do
-			Kit.cylinder(
-				pv,
-				"Wheel",
-				0.9,
-				0.4,
-				base * CFrame.new(x, 0.5, z) * CFrame.Angles(0, 0, math.rad(-90)),
-				P.Dark,
-				Enum.Material.SmoothPlastic
-			)
-		end
-	end
-	pv, base = turntable(4, "Personnages")
-	Kit.part(pv, "Body", Vector3.new(1.4, 1.6, 0.8), base * CFrame.new(0, 2.2, 0), color)
-	Kit.ball(pv, "Head", 1.1, (base * CFrame.new(0, 3.5, 0)).Position, Color3.fromRGB(235, 200, 170))
-	Kit.part(pv, "Legs", Vector3.new(1.2, 1.4, 0.7), base * CFrame.new(0, 0.7, 0), P.Dark)
-	pv, base = turntable(5, "Décors")
-	Kit.cylinder(
-		pv,
-		"Trunk",
-		0.5,
-		2,
-		(base * CFrame.new(0, 1, 0)).Position,
-		Color3.fromRGB(95, 70, 55),
-		Enum.Material.Wood
-	)
-	Kit.ball(
-		pv,
-		"Leaves",
-		2.4,
-		(base * CFrame.new(0, 2.6, 0)).Position,
-		Color3.fromRGB(70, 170, 95),
-		Enum.Material.Grass
-	)
-	pv, base = turntable(6, "Objets interactifs")
-	Kit.part(
-		pv,
-		"Crate",
-		Vector3.new(2, 2, 2),
-		base * CFrame.new(0, 1, 0),
-		Color3.fromRGB(160, 120, 70),
-		Enum.Material.WoodPlanks
-	)
-	Kit.neon(pv, "Button", Vector3.new(0.8, 0.3, 0.8), base * CFrame.new(0, 2.15, 0), color)
-	-- terminaux de recherche / filtres (interface branchée à l'étape 6)
-	for i = 7, 10 do
-		local c = slot(i)
-		Kit.part(m, "SearchKiosk", Vector3.new(2.4, 4, 1.6), c * CFrame.new(0, 2, 0), P.Dark, Enum.Material.Metal)
-		local s = Kit.neon(
-			m,
-			"KioskScreen",
-			Vector3.new(2, 1.4, 0.1),
-			c * CFrame.new(0, 3.4, -0.85),
-			color,
-			{ Transparency = 0.2 }
-		)
-		Kit.label(s, Enum.NormalId.Front, "RECHERCHE", { color = Color3.new(0, 0, 0), maxDistance = 40 })
+	for i = #Catalog.Themes + 2, 10 do
+		kiosk(m, slot(i), color, "DÉCORS")
 	end
 end
 
@@ -456,7 +416,7 @@ DEPARTMENT_CONTENT.MissionCenter = function(m, slot, color)
 		10,
 		6,
 		"MISSIONS DU JOUR",
-		{ "Missions branchées à l'étape 6", "(système économique)" },
+		{ "Joue, crée, publie :", "récupère tes récompenses ici" },
 		color
 	)
 	screenStand(m, slot(3), 10, 6, "ÉVÉNEMENTS", { "Concours de création", "Game jams entre studios" }, color)
@@ -484,20 +444,21 @@ DEPARTMENT_CONTENT.MissionCenter = function(m, slot, color)
 		color
 	)
 	for i = 7, 10 do
-		local c = slot(i)
-		Kit.part(m, "MissionKiosk", Vector3.new(2.4, 4, 1.6), c * CFrame.new(0, 2, 0), P.Dark, Enum.Material.Metal)
-		Kit.neon(
-			m,
-			"KioskScreen",
-			Vector3.new(2, 1.4, 0.1),
-			c * CFrame.new(0, 3.4, -0.85),
-			color,
-			{ Transparency = 0.2 }
-		)
+		kiosk(m, slot(i), color, "QUÊTES")
 	end
 end
 
+-- présentoirs qui ouvrent le menu, et article mis en avant par ceux du matériel
+local STAND_PARTS = { Arcade = true, Kiosk = true, Screen = true, EventStage = true, PortalField = true }
+local STAND_ITEMS = {
+	ServerRack = "ServerRack",
+	AccessoryTable = "Monitor4K",
+	GPUDisplay = "GPUNova",
+	CoolingDisplay = "LiquidCooling",
+}
+
 local function department(parent, d, info)
+	local menu = MENUS[info.id]
 	local m = Kit.model(parent, "Dept_" .. info.id)
 	m:SetAttribute("AIC_Department", info.id)
 	local phi = Layout.departmentAngle(d)
@@ -566,56 +527,18 @@ local function department(parent, d, info)
 	-- le vendeur se tient derrière le comptoir et regarde l'allée
 	local behind = (c * CFrame.new(0, 0, 2.6)).Position
 	local v =
-		vendor(m, CFrame.lookAt(behind, Layout.polar(58, phi, 0.5)), VENDORS[info.id] or "AGENT", info.title, color)
+		vendor(m, CFrame.lookAt(behind, Layout.polar(58, phi, 0.5)), Catalog.Stands[menu].vendor, info.title, color)
 	DEPARTMENT_CONTENT[info.id](m, slot, color)
-	-- interactions : parler au vendeur, consulter les stands (fiches affichées par le client)
-	Kit.prompt(
-		v.PrimaryPart,
-		"Parler",
-		VENDORS[info.id] or "Vendeur",
-		{ AIC_Action = "Vendor", AIC_Department = info.id },
-		{ name = "VendorPrompt", distance = 9 }
-	)
-	local INFO_PARTS = {
-		Arcade = true,
-		Terminal = true,
-		SearchKiosk = true,
-		MissionKiosk = true,
-		Screen = true,
-		Turntable = true,
-		ServerRack = true,
-		AccessoryTable = true,
-		GPUDisplay = true,
-		CoolingDisplay = true,
-		EventStage = true,
-		PortalField = true,
-	}
+	-- le vendeur et chaque présentoir ouvrent le menu du département
+	openPrompt(v.PrimaryPart, menu, { text = Catalog.Stands[menu].vendor })
 	for _, part in ipairs(m:GetDescendants()) do
 		if part:IsA("BasePart") then
-			if part:GetAttribute("AIC_ToolId") then
-				Kit.prompt(
-					part,
-					"Consulter",
-					"Outil IA",
-					{ AIC_Action = "ToolInfo", AIC_ToolId = part:GetAttribute("AIC_ToolId") },
-					{ name = "InfoPrompt", distance = 8 }
-				)
-			elseif part:GetAttribute("AIC_HardwareId") then
-				Kit.prompt(
-					part,
-					"Consulter",
-					"Matériel",
-					{ AIC_Action = "HardwareInfo", AIC_HardwareId = part:GetAttribute("AIC_HardwareId") },
-					{ name = "InfoPrompt", distance = 8 }
-				)
-			elseif INFO_PARTS[part.Name] then
-				Kit.prompt(
-					part,
-					"Consulter",
-					info.title,
-					{ AIC_Action = "DeptInfo", AIC_Department = info.id, AIC_Stand = part.Name },
-					{ name = "InfoPrompt", distance = 8 }
-				)
+			local item = part:GetAttribute("AIC_ModelId")
+				or part:GetAttribute("AIC_HardwareId")
+				or part:GetAttribute("AIC_ThemeId")
+				or STAND_ITEMS[part.Name]
+			if item or STAND_PARTS[part.Name] then
+				openPrompt(part, menu, { item = item, distance = 8 })
 			end
 		end
 	end
@@ -1243,8 +1166,9 @@ end
 local STANDS = {
 	{
 		angle = 105,
+		menu = "themes",
 		title = "MODEL MARKET",
-		sub = "Modèles 3D et ressources",
+		sub = "Des décors pour tes jeux",
 		color = P.Gold,
 		fill = function(m, cf)
 			Kit.part(
@@ -1293,8 +1217,9 @@ local STANDS = {
 	},
 	{
 		angle = 135,
+		menu = "models",
 		title = "AI TOOLS SHOP",
-		sub = "Outils d'intelligence artificielle",
+		sub = "Une meilleure IA, des jeux plus riches",
 		color = P.Magenta,
 		fill = function(m, cf)
 			for i, x in ipairs({ -7, 0, 7 }) do
@@ -1326,6 +1251,7 @@ local STANDS = {
 	},
 	{
 		angle = 195,
+		menu = "store",
 		title = "GAME MARKET",
 		sub = "Les jeux des studios",
 		color = P.Cyan,
@@ -1346,6 +1272,7 @@ local STANDS = {
 	},
 	{
 		angle = 225,
+		menu = "hardware",
 		title = "HARDWARE SHOP",
 		sub = "Ordinateurs et composants",
 		color = P.Cyan,
@@ -1401,8 +1328,9 @@ local STANDS = {
 	},
 	{
 		angle = 255,
+		menu = "business",
 		title = "BUSINESS CENTER",
-		sub = "Gestion des studios",
+		sub = "Chiffres et publicité de tes jeux",
 		color = P.Gold,
 		fill = function(m, cf)
 			for _, x in ipairs({ -7, 7 }) do
@@ -1471,7 +1399,9 @@ local function plaza(m)
 			Enum.Material.Metal
 		)
 		Kit.label(sign, Enum.NormalId.Front, stand.title, { color = stand.color, ppu = 20, padding = 0.08 })
-		Kit.part(s, "StandTable", Vector3.new(21, 3, 3), cf * CFrame.new(0, 1.75, 0), P.White, Enum.Material.Marble)
+		local tableTop =
+			Kit.part(s, "StandTable", Vector3.new(21, 3, 3), cf * CFrame.new(0, 1.75, 0), P.White, Enum.Material.Marble)
+		openPrompt(tableTop, stand.menu, { distance = 14 })
 		stand.fill(s, cf)
 		Kit.adScreen(s, cf * CFrame.new(0, 7.4, 5.4), 16, 5, stand.title, stand.sub, stand.color, { maxDistance = 150 })
 		Kit.person(s, cf * CFrame.new(-3.5, 0.25, 3.4), "talk", i + 1)
@@ -1652,7 +1582,7 @@ function MarketBuilder.build(folder, count)
 	local headlines = {
 		{ "DEVELOPER MARKET", { "Le cœur de Neo Developer City", ("%d studios · 6 départements"):format(count) } },
 		{ "GAME MARKET", { "Découvre et joue aux jeux", "des studios de la ville" } },
-		{ "AI TOOL SHOP", { ("%d outils IA"):format(#Catalog.Tools), "à débloquer ou acheter" } },
+		{ "AI TOOL SHOP", { ("%d modèles IA"):format(#Catalog.Models), "pour des jeux plus riches" } },
 		{ "HARDWARE SHOP", { "Du PC Starter", "à l'AI Supercomputer" } },
 	}
 	for i = 1, 4 do

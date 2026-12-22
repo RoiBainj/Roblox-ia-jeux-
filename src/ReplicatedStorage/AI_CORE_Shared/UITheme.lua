@@ -62,7 +62,7 @@ UITheme.Tints = {
 	bloxhub = Color3.fromRGB(48, 138, 246),
 	stats = Color3.fromRGB(30, 176, 128),
 	boutique = Color3.fromRGB(230, 74, 152),
-	tool = Color3.fromRGB(138, 104, 250),
+	model = Color3.fromRGB(138, 104, 250),
 	hardware = Color3.fromRGB(48, 138, 246),
 	ad = Color3.fromRGB(230, 74, 152),
 }

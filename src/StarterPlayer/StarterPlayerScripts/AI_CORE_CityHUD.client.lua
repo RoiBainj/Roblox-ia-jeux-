@@ -185,7 +185,7 @@ desktop.ChildRemoved:Connect(function()
 	task.defer(refreshCounters)
 end)
 
-local APPS = { "boutique", "stats", "store", "progres" }
+local APPS = { "boutique", "stats", "store", "progres", "bloxhub" }
 local function closeWindows()
 	for _, id in ipairs(APPS) do
 		if wm:isOpen(id) then
@@ -194,6 +194,7 @@ local function closeWindows()
 	end
 end
 local function toggleApp(id)
+	player:SetAttribute("AIC_StandMenu", nil) -- une seule fenêtre à la fois (AI_CORE_Stands)
 	local wasOpen = wm:isVisible(id)
 	closeWindows()
 	studiosPanel("close")
@@ -226,8 +227,17 @@ progressButton.Activated:Connect(function()
 	toggleApp("progres")
 end)
 studiosButton.Activated:Connect(function()
+	player:SetAttribute("AIC_StandMenu", nil)
 	closeWindows()
 	studiosPanel("toggle")
+end)
+
+-- menu d'un stand ouvert : les autres fenêtres se ferment
+player:GetAttributeChangedSignal("AIC_StandMenu"):Connect(function()
+	if player:GetAttribute("AIC_StandMenu") then
+		closeWindows()
+		studiosPanel("close")
+	end
 end)
 
 -- ------------------------------------------------------------------ visibilité et mise en page

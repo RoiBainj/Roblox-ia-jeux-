@@ -7,7 +7,8 @@
 		"Publish"   { name, icon, description? }     publier le dernier jeu généré
 		"Update"    { gameId }                       remplacer un jeu publié par le dernier jeu généré
 		"SetOnPlot" { gameId }                       directeur : mettre ce jeu sur le terrain
-		"Buy"       { itemId }                       Boutique : décor, outil ou matériel
+		"Buy"       { itemId }                       stands et Boutique : décor, modèle IA ou matériel
+		"Equip"     { itemId }                       équiper un modèle IA déjà acheté
 		"BuyAd"     { gameId, adId }                 Boutique : campagne de pub pour un de ses jeux
 	Serveur -> client : FireClient("State", snapshot) après chaque changement (et chaque tick) ;
 	                    FireClient("Result", action, ok, message)
@@ -53,6 +54,15 @@ local HANDLERS = {
 			return false, "Article invalide."
 		end
 		return shop:Buy(player, p.itemId)
+	end,
+	Equip = function(_, player, p, shop)
+		if not shop then
+			return false, "Boutique indisponible."
+		end
+		if not gameId(p.itemId) then
+			return false, "Modèle invalide."
+		end
+		return shop:Equip(player, p.itemId)
 	end,
 	BuyAd = function(_, player, p, shop)
 		if not shop then
