@@ -110,6 +110,21 @@ local function workstation(model, cf, accent, name, index, prompts)
 			Enum.Material.Metal
 		)
 	end
+	-- PC DevOS : siège géré par le serveur (Disabled : on ne s'y assoit pas en marchant dessus)
+	-- et zone invisible devant les écrans, que la caméra du bureau DevOS vise
+	local seat = Instance.new("Seat")
+	seat.Name = "PCSeat"
+	seat.Size = Vector3.new(2.4, 0.5, 2.4)
+	seat.CFrame = cf * CFrame.new(0, 1.6, -3) * CFrame.Angles(0, math.pi, 0) -- regarde le bureau
+	seat.Anchored = true
+	seat.CanCollide = false
+	seat.Transparency = 1
+	seat.Disabled = true
+	seat:SetAttribute("AIC_BaseIndex", index)
+	seat:SetAttribute("AIC_Main", name == "Desk")
+	seat.Parent = desk
+	local pcScreen = Kit.deco(desk, "PCScreen", Vector3.new(6.2, 1.9, 0.05), cf * CFrame.new(0, 5.4, 0.75), P.Dark)
+	pcScreen.Transparency = 1 -- face avant (LookVector) tournée vers le fauteuil
 	local prompt = Kit.prompt(desk, "Ouvrir AI CORE", "Poste de travail", {
 		AIC_Action = "OpenStudio",
 		AIC_BaseIndex = index,
