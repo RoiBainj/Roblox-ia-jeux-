@@ -9,10 +9,16 @@ jouable simple, contrôle le résultat, tente des corrections connues et sauvega
 |---|---|
 | Code du noyau, moteurs, builders, runtime, réseau, stockage | **Implémenté** |
 | Syntaxe Luau (stylua), lint (selene : 0 avertissement), typage (luau-lsp, mode nonstrict : 0 erreur), assemblage Rojo | **Vérifié statiquement** |
-| Suites de tests (82 scénarios, 6 suites) | **Exécutées dans Roblox Studio : 82/82** (21/12/2026, build test14) |
+| Suites de tests (146 scénarios, 12 suites) | **Exécutées dans Roblox Studio : 146/146** (22/12/2026, build test39) |
 | Jeu généré jouable (déplacement, sauts, collisions, HUD, victoire, points de contrôle, vies, chrono, Rejouer) | **Testé en Play** (1 joueur) |
 | DataStore réel | **Non vérifié après le correctif 0.2.2** (le premier essai sur place publiée a révélé la limite de 50 caractères des clés) |
 | Multijoueur | **Non testé** (Studio n'a pas pu ouvrir les fenêtres clients) |
+| PC DevOS : s'asseoir au PC (invite E), bureau, fenêtres, Assistant IA, Mes projets, Tester → Retour au PC, Éteindre, mort assis au PC | **Testé en Play** (1 joueur, souris simulée par Studio) |
+| BloxHub : publier (nom, icône, description), visites, j'aime, DevBux, Stats, niveau | **Testé en Play** (tick à 10 s dans la place de test ; 60 s par défaut) |
+| Boutique : acheter un décor, décor verrouillé remplacé par Jungle, pub ×2, PC Advanced → écran 3D du poste | **Testé en Play** (DevBux crédités avec l'outil de débogage de Studio) |
+| Mobile (iPhone paysage, simulateur) : bureau, Assistant IA, Boutique | **Vérifié visuellement** ; l'appui tactile sur l'invite n'a pas été simulé |
+| « Mettre à jour… », « Mettre sur le terrain », vraie visite d'un 2e joueur, rattrapage hors ligne, sauvegarde réelle des profils (DataStore) | **Couverts par les tests seulement** (pas en Play : un seul joueur, place non publiée) |
+| Icônes et objets 3D importés | **Ne se chargent pas dans les places locales non publiées** (« Requester does not have permission ») : les apps affichent l'initiale à la place |
 
 Les tests exigent Studio : ils créent des `Instance`, des tags et un `workspace`, ce qu'aucun runtime Luau hors Roblox ne fournit.
 
@@ -28,6 +34,17 @@ Les tests exigent Studio : ils créent des `Instance`, des tags et un `workspace
 - Les 11 autres mécaniques (Missions, Vehicles, Zombies, Survival, Economy, Construction, Combat, Pets, Enemies, Farming, Shops) sont **planifiées mais pas construites** : le résultat les liste dans `notBuilt` et l'état final est `NeedsReview`.
 - Les profils GPT/Claude/Gemini/Grok/Nova sont **simulés** (statistiques locales). Aucun modèle n'est appelé.
 - Aucun script n'est généré à partir d'un prompt. Le comportement de jeu vient de `Runtime/AdventureRuntime` (écrit à l'avance, piloté par tags et attributs).
+
+## PC DevOS, BloxHub et DevBux
+
+- **Au PC** : l'invite du bureau de son studio assoit le joueur (le directeur au poste principal) ; la caméra glisse vers l'écran et le bureau **DevOS** s'ouvre : fenêtres, barre des tâches, menu Démarrer (« Éteindre »), solde en DevBux.
+- **Apps** : Assistant IA (l'ancien panneau AI Studio), Mes projets (historique, catalogue), BloxHub (publier, mes jeux), Stats, Boutique.
+- **Tester** lance son jeu ; **Retour au PC** (HUD) rassoit au même poste, les fenêtres sont conservées.
+- **BloxHub** : chaque jeu publié reçoit des visites simulées chaque minute (`EconomyTickSeconds`) selon sa qualité, sa page, sa nouveauté, la pub et le PC du studio ; les visites rapportent des **DevBux** (DB) et font monter le niveau du studio (8 paliers). Les vraies visites (dalle « Jouer ») rapportent 10 DB. Hors ligne : rattrapage limité à 8 h. Formules : `AI_CORE_Shared/BloxHubRules`.
+- **Boutique** : décors (Jungle, Glace, Nuit gratuits ; Volcan, Bonbons, Espace à acheter, par niveau), campagnes de pub (×2 10 min, ×3 30 min), matériel (réservé au directeur ; le PC acheté agrandit l'écran 3D du poste et donne +5 % de visites par palier) et outils IA. Un décor non acheté est remplacé par Jungle et l'Assistant le dit.
+- Données **par joueur** (DataStore `AIC_Profiles_v1`, clé userId) ; sans accès aux API, profil en mémoire avec un avertissement.
+- **Studio seulement** : `ServerStorage.AI_CORE_DebugGrant:Invoke(userId, devbux, visites)` crédite un profil pour tester la Boutique.
+- Plan et notes de réalisation : `docs/superpowers/plans/2026-12-22-pc-devos.md`.
 
 ## Installation (Roblox Studio + Rojo 7.8)
 

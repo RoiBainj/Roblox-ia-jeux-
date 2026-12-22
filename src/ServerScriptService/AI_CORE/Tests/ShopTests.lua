@@ -9,6 +9,7 @@ local TestHarness = require(script.Parent.TestHarness)
 local TestEnv = require(script.Parent.TestEnv)
 local ThemeGate = require(script.Parent.Parent.Economy.ThemeGate)
 local ShopService = require(script.Parent.Parent.Economy.ShopService)
+local StudioBuilder = require(script.Parent.Parent.World.City.StudioBuilder)
 local BloxHubService = require(script.Parent.Parent.Economy.BloxHubService)
 local PlayerProfile = require(script.Parent.Parent.Economy.PlayerProfile)
 local Themes = require(script.Parent.Parent.Engines.Themes)
@@ -315,6 +316,36 @@ return function()
 		eq(ownerProfile.devbux, 100000 - 1500, "prix débité")
 		eq(env.tiers[1], 2, "PC du studio 1 au niveau 2")
 		eq(env.shop:PCTierOf(1), 2, "tier du studio")
+	end)
+
+	T:test("StudioBuilder : applyPCTier agrandit l'écran", function()
+		-- poste principal minimal : bureau, siège principal, cible de la caméra
+		local model = Instance.new("Model")
+		local desk = Instance.new("Part")
+		desk.Name = "Desk"
+		desk.Parent = model
+		local seat = Instance.new("Seat")
+		seat.Name = "PCSeat"
+		seat:SetAttribute("AIC_Main", true)
+		seat.Parent = desk
+		local screen = Instance.new("Part")
+		screen.Name = "PCScreen"
+		screen.Parent = desk
+		StudioBuilder.applyPCTier(model, 1)
+		local tier1 = desk:FindFirstChild("TierScreen")
+		ok(tier1, "écran du PC créé")
+		local size1 = tier1.Size
+		StudioBuilder.applyPCTier(model, 3)
+		local tier3 = desk:FindFirstChild("TierScreen")
+		eq(#desk:GetChildren(), 4, "pas de doublon (siège, cible, écran, néon)")
+		ok(tier3.Size.X > size1.X and tier3.Size.Y > size1.Y, "écran plus grand au palier 3")
+		eq(model:GetAttribute("AIC_PCTierShown"), 3, "palier affiché")
+		local size3 = tier3.Size -- même pièce réutilisée : on garde sa taille au palier 3
+		-- branché sur l'attribut du studio
+		model:SetAttribute("AIC_PCTier", 5)
+		StudioBuilder.applyPCTier(model, model:GetAttribute("AIC_PCTier"))
+		ok(desk.TierScreen.Size.X > size3.X, "palier 5 encore plus grand")
+		model:Destroy()
 	end)
 
 	return T

@@ -1,6 +1,6 @@
 --!nonstrict
 --[[
-	AI_CORE_DevOSApps — applications BloxHub et Stats du bureau DevOS.
+	AI_CORE_DevOSApps — applications BloxHub, Stats et Boutique du bureau DevOS.
 
 	BloxHub (navigateur, barre d'adresse « bloxhub.dev/… ») :
 		Publier  : nom, icône (grille), description → « Publier » le dernier jeu généré,
@@ -9,6 +9,9 @@
 		           « Mettre sur le terrain » pour le directeur du studio
 	Stats : solde, niveau et progression vers le palier suivant ; par jeu : visites, j'aime,
 	        taux de retour, DevBux gagnés et mini-courbe des 30 derniers relevés (gardés ici).
+
+	Boutique : Décors, Publicité (choix du jeu puis de la campagne), Studio (matériel et outils) ;
+	chaque carte montre son prix, puis « Acheté » ou « Niveau N requis ».
 
 	Le client n'envoie que des demandes (RemoteEvent AI_CORE_Economy) ; le serveur décide de tout
 	(EconomyNet / BloxHubService) et renvoie l'état complet à chaque changement.
@@ -584,6 +587,261 @@ AppRegistry.register({
 })
 table.insert(listeners, stats.render)
 
+-- ------------------------------------------------------------------ app Boutique
+
+local boutique = { tab = "themes", mounted = nil, gameId = nil }
+
+local KIND_LABEL = { theme = "Décor", tool = "Outil IA", hardware = "Matériel" }
+
+local function priceText(price)
+	return price == 0 and "Gratuit" or (fmt(price) .. " DB")
+end
+
+-- carte d'article : nom, détail, prix, puis « Acheté », cadenas « Niveau N requis » ou « Acheter »
+local function shopCard(parent, order, title, detail, price, status, onBuy)
+	if status == "owned" and price == 0 then
+		status = "included"
+	end
+	local card = Instance.new("Frame")
+	card.Size = UDim2.new(1, -8, 0, 64)
+	card.LayoutOrder = order
+	card.Parent = parent
+	UITheme.styleField(card, 10)
+	label(card, {
+		Position = UDim2.fromOffset(14, 8),
+		Size = UDim2.new(1, -220, 0, 22),
+		Text = title,
+		Font = UITheme.MediumFont,
+		TextSize = 15,
+	})
+	label(card, {
+		Position = UDim2.fromOffset(14, 32),
+		Size = UDim2.new(1, -220, 0, 22),
+		Text = detail or "",
+		TextSize = 12,
+		TextColor3 = C.faint,
+	})
+	label(card, {
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -150, 0.5, 0),
+		Size = UDim2.fromOffset(80, 22),
+		Text = priceText(price),
+		Font = UITheme.MonoFont,
+		TextSize = 13,
+		TextColor3 = C.accent2,
+		TextXAlignment = Enum.TextXAlignment.Right,
+	})
+	if status == "owned" or status == "included" or status == "locked" or status == "director" then
+		label(card, {
+			AnchorPoint = Vector2.new(1, 0.5),
+			Position = UDim2.new(1, -14, 0.5, 0),
+			Size = UDim2.fromOffset(126, 30),
+			Text = status == "owned" and "Acheté"
+				or status == "included" and "Inclus"
+				or status == "director" and "Directeur"
+				or detail,
+			Font = UITheme.MediumFont,
+			TextSize = 13,
+			TextColor3 = (status == "owned" or status == "included") and C.ok or C.muted,
+			TextXAlignment = Enum.TextXAlignment.Center,
+		})
+	else
+		local b = UITheme.depthButton(card, "Acheter", C.accent, {
+			AnchorPoint = Vector2.new(1, 0.5),
+			Position = UDim2.new(1, -14, 0.5, 0),
+			Size = UDim2.fromOffset(126, 32),
+			TextSize = 13,
+			Font = UITheme.Font,
+		})
+		b.Activated:Connect(onBuy)
+	end
+	return card
+end
+
+local function itemStatus(it)
+	if it.owned then
+		return "owned"
+	elseif it.locked then
+		return "locked"
+	elseif it.kind == "hardware" and not (state and state.isOwner) then
+		return "director"
+	end
+	return "buy"
+end
+
+local function mountBoutique(container)
+	local ui = {}
+	boutique.mounted = ui
+	local bar = Instance.new("Frame")
+	bar.BackgroundColor3 = C.bg
+	bar.BorderSizePixel = 0
+	bar.Size = UDim2.new(1, 0, 0, 44)
+	bar.Parent = container
+	ui.balance = label(bar, {
+		Position = UDim2.fromOffset(16, 0),
+		Size = UDim2.fromOffset(200, 44),
+		Font = UITheme.Font,
+		TextSize = 18,
+		TextColor3 = C.accent2,
+	})
+	ui.tabs = {}
+	for i, t in ipairs({ { "themes", "Décors" }, { "ads", "Publicité" }, { "studio", "Studio" } }) do
+		local b = UITheme.depthButton(bar, t[2], C.steel, {
+			AnchorPoint = Vector2.new(1, 0),
+			Position = UDim2.new(1, -12 - (3 - i) * 112, 0, 8),
+			Size = UDim2.fromOffset(106, 28),
+			TextSize = 13,
+		})
+		b.Activated:Connect(function()
+			boutique.tab = t[1]
+			ui.message.Text = "" -- le résultat du dernier achat ne suit pas d'un onglet à l'autre
+			UITheme.play("Press")
+			boutique.render()
+		end)
+		ui.tabs[t[1]] = b
+	end
+	ui.message = label(container, {
+		Position = UDim2.fromOffset(16, 50),
+		Size = UDim2.new(1, -32, 0, 20),
+		TextColor3 = C.muted,
+	})
+	ui.list = list(container, UDim2.fromOffset(16, 76), UDim2.new(1, -32, 1, -86), 8)
+	send("GetState")
+	boutique.render()
+end
+
+function boutique.render()
+	local ui = boutique.mounted
+	if not ui then
+		return
+	end
+	ui.balance.Text = state and (fmt(state.devbux) .. " DB · niveau " .. state.level) or "— DB"
+	for name, b in pairs(ui.tabs) do
+		b.BackgroundColor3 = name == boutique.tab and C.accent or C.steel
+	end
+	clear(ui.list)
+	local shop = state and state.shop
+	if not shop then
+		label(ui.list, { Size = UDim2.new(1, -8, 0, 24), Text = "Chargement…", TextColor3 = C.muted })
+		return
+	end
+	local order = 0
+	local function heading(text)
+		order += 1
+		label(ui.list, {
+			Size = UDim2.new(1, -8, 0, 22),
+			LayoutOrder = order,
+			Text = text,
+			Font = UITheme.MonoFont,
+			TextSize = 12,
+			TextColor3 = C.faint,
+		})
+	end
+	local function item(it)
+		order += 1
+		local status = itemStatus(it)
+		local detail = status == "locked" and ("Niveau %d requis"):format(it.level)
+			or (KIND_LABEL[it.kind] .. (it.description and (" · " .. it.description) or ""))
+		shopCard(ui.list, order, it.name, detail, it.price, status, function()
+			ui.message.TextColor3 = C.muted
+			ui.message.Text = "Achat…"
+			send("Buy", { itemId = it.id })
+		end)
+	end
+
+	if boutique.tab == "themes" then
+		heading("DÉCORS DE L'ASSISTANT IA")
+		for _, it in ipairs(shop.items) do
+			if it.kind == "theme" then
+				item(it)
+			end
+		end
+	elseif boutique.tab == "studio" then
+		heading(state.isOwner and "MATÉRIEL DU STUDIO" or "MATÉRIEL DU STUDIO (réservé au directeur)")
+		for _, it in ipairs(shop.items) do
+			if it.kind == "hardware" then
+				item(it)
+			end
+		end
+		heading("OUTILS IA")
+		for _, it in ipairs(shop.items) do
+			if it.kind == "tool" then
+				item(it)
+			end
+		end
+	else
+		-- publicité : choisir un de ses jeux, puis une campagne
+		if #state.games == 0 then
+			heading("Publie d'abord un jeu sur BloxHub pour lui faire de la pub.")
+			return
+		end
+		local known = false
+		for _, g in ipairs(state.games) do
+			known = known or g.id == boutique.gameId
+		end
+		if not known then
+			boutique.gameId = state.games[1].id
+		end
+		heading("JEU")
+		local now = workspace:GetServerTimeNow()
+		local selected
+		for _, g in ipairs(state.games) do
+			order += 1
+			local chosen = g.id == boutique.gameId
+			if chosen then
+				selected = g
+			end
+			local b = UITheme.depthButton(ui.list, g.page.name or g.title, chosen and C.accent or C.steel, {
+				Size = UDim2.new(1, -8, 0, 32),
+				LayoutOrder = order,
+				TextSize = 13,
+			})
+			b.Activated:Connect(function()
+				boutique.gameId = g.id
+				boutique.render()
+			end)
+		end
+		local active = selected and selected.ad and selected.ad.endsAt and selected.ad.endsAt > now
+		heading(
+			active
+					and ("CAMPAGNE EN COURS : ×%d encore %d min"):format(
+						selected.ad.mult,
+						math.ceil((selected.ad.endsAt - now) / 60)
+					)
+				or "CAMPAGNES"
+		)
+		for _, ad in ipairs(shop.ads) do
+			order += 1
+			shopCard(
+				ui.list,
+				order,
+				ad.name,
+				("Visites ×%d pendant %d min"):format(ad.mult, ad.minutes),
+				ad.price,
+				active and "locked" or "buy",
+				function()
+					ui.message.TextColor3 = C.muted
+					ui.message.Text = "Achat…"
+					send("BuyAd", { gameId = boutique.gameId, adId = ad.id })
+				end
+			)
+		end
+	end
+end
+
+AppRegistry.register({
+	id = "boutique",
+	title = "Boutique",
+	icon = "gem",
+	order = 5,
+	size = UDim2.fromScale(0.55, 0.86),
+	mount = mountBoutique,
+	unmount = function()
+		boutique.mounted = nil
+	end,
+})
+table.insert(listeners, boutique.render)
+
 -- ------------------------------------------------------------------ réseau
 
 local function onState(snapshot)
@@ -624,7 +882,12 @@ task.spawn(function()
 			else
 				UITheme.play("Fail")
 			end
-			if ui and (action == "Publish" or action == "Update") then
+			local shopUi = boutique.mounted
+			if shopUi and (action == "Buy" or action == "BuyAd") then
+				shopUi.message.TextColor3 = ok and C.ok or C.danger
+				shopUi.message.Text = ok and (action == "Buy" and "Acheté !" or "Campagne lancée !")
+					or tostring(message or "Refusé.")
+			elseif ui and (action == "Publish" or action == "Update") then
 				ui.message.TextColor3 = ok and C.ok or C.danger
 				ui.message.Text = ok and (action == "Publish" and "Jeu publié sur BloxHub !" or "Jeu mis à jour.")
 					or tostring(message or "Refusé.")

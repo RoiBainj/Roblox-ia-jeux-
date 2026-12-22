@@ -64,6 +64,23 @@ if hub then
 		end,
 	})
 	EconomyNet.new({ bloxhub = bloxhub, shop = shop }):Init()
+	-- Studio seulement : ServerStorage.AI_CORE_DebugGrant:Invoke(userId, devbux, visites) crédite
+	-- un profil pour tester la Boutique en Play sans attendre des dizaines de ticks
+	if game:GetService("RunService"):IsStudio() then
+		local grant = Instance.new("BindableFunction")
+		grant.Name = "AI_CORE_DebugGrant"
+		grant.OnInvoke = function(userId, devbux, visits)
+			local profile = bloxhub:GetProfile(userId)
+			if not profile then
+				return false
+			end
+			profile.devbux += tonumber(devbux) or 0
+			profile.totalVisits += tonumber(visits) or 0
+			bloxhub:Commit(userId)
+			return true
+		end
+		grant.Parent = game:GetService("ServerStorage")
+	end
 	-- Boutique : l'Assistant IA n'utilise que les décors débloqués par le joueur
 	core:SetProfileSource(function(userId)
 		return bloxhub:GetProfile(userId)

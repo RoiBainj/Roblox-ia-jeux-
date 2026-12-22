@@ -479,6 +479,9 @@ function StudioBuilder.build(parent, index, count)
 	model:SetAttribute("AIC_BaseIndex", index)
 	model:SetAttribute("AIC_StudioName", name)
 	model.WorldPivot = cf
+	model:GetAttributeChangedSignal("AIC_PCTier"):Connect(function()
+		StudioBuilder.applyPCTier(model, model:GetAttribute("AIC_PCTier"))
+	end)
 	local function at(x, y, z)
 		return cf * CFrame.new(x, y, z)
 	end
@@ -748,6 +751,9 @@ function StudioBuilder.build(parent, index, count)
 		{ name = "TransitPrev", key = Enum.KeyCode.F }
 	)
 
+	-- chaque studio commence avec le PC Starter (écran du palier 1) ; la Boutique le fait évoluer
+	StudioBuilder.applyPCTier(model, model:GetAttribute("AIC_PCTier") or 1)
+
 	return {
 		model = model,
 		label = label,
@@ -761,6 +767,47 @@ function StudioBuilder.build(parent, index, count)
 		station = station,
 		cframe = cf,
 	}
+end
+
+-- PC DevOS : l'écran du poste principal grandit et change de néon avec le PC du studio
+-- (tier 1 = PC Starter ... 5 = AI Supercomputer, acheté en Boutique par le directeur).
+local TIER_GLOW = {
+	Color3.fromRGB(120, 130, 150), -- PC Starter : gris
+	Color3.fromRGB(80, 200, 255), -- Advanced : cyan
+	Color3.fromRGB(120, 255, 140), -- Professional : vert
+	Color3.fromRGB(255, 170, 60), -- Ultimate : orange
+	Color3.fromRGB(255, 80, 220), -- AI Supercomputer : magenta
+}
+
+local function mainDesk(model)
+	for _, d in ipairs(model:GetDescendants()) do
+		if d.Name == "PCSeat" and d:GetAttribute("AIC_Main") == true and d.Parent then
+			return d.Parent
+		end
+	end
+	return nil
+end
+
+function StudioBuilder.applyPCTier(model, tier)
+	tier = math.clamp(math.floor(tonumber(tier) or 1), 1, #TIER_GLOW)
+	local desk = model and mainDesk(model)
+	local target = desk and desk:FindFirstChild("PCScreen")
+	if not target then
+		return false
+	end
+	-- écran derrière les moniteurs, plus large et plus haut à chaque palier
+	local size = Vector3.new(3.2 + tier * 0.9, 1.6 + tier * 0.45, 0.2)
+	local cf = target.CFrame * CFrame.new(0, 0.25 + tier * 0.2, 0.7)
+	local screen = desk:FindFirstChild("TierScreen")
+		or Kit.deco(desk, "TierScreen", size, cf, Color3.fromRGB(10, 14, 26), Enum.Material.Glass)
+	screen.Size, screen.CFrame = size, cf
+	local glow = desk:FindFirstChild("TierGlow")
+		or Kit.neon(desk, "TierGlow", Vector3.new(1, 0.15, 0.15), cf, TIER_GLOW[tier])
+	glow.Size = Vector3.new(size.X, 0.15, 0.15)
+	glow.CFrame = cf * CFrame.new(0, size.Y / 2 + 0.1, 0)
+	glow.Color = TIER_GLOW[tier]
+	model:SetAttribute("AIC_PCTierShown", tier)
+	return true
 end
 
 return StudioBuilder
