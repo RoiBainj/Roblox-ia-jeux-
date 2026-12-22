@@ -25,3 +25,6 @@ desktop.ini
 .DS_Store
 .vscode/
 sourcemap.json
+
+# Réglages Claude personnels
+.claude/settings.local.json
