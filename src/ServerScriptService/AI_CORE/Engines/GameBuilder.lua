@@ -38,6 +38,7 @@
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("AI_CORE_Shared")
 local Constants = require(Shared:WaitForChild("Constants"))
 local Code = Constants.ErrorCode
+local Extras = require(script.Parent.Extras)
 local Themes = require(script.Parent.Themes)
 
 local GameBuilder = {}
@@ -177,6 +178,18 @@ function GameBuilder:_runBuilder(ctx, m)
 	return true
 end
 
+-- étoiles bonus, trampolines et pouvoirs, posés dans tous les jeux (jeu à l'origine)
+function GameBuilder:_applyExtras(container, state, structure)
+	local ok, err = pcall(Extras.Apply, {
+		container = container,
+		state = state,
+		random = Random.new(structure.seed + hashString("Extras")),
+	})
+	if not ok then
+		warn("[AI_CORE] Bonus non posés : " .. tostring(err)) -- le jeu reste jouable sans eux
+	end
+end
+
 function GameBuilder:Build(structure)
 	if type(structure) ~= "table" or type(structure.mechanics) ~= "table" then
 		return nil, self._errors:Create(Code.Malformed, "Structure invalide.", "GameBuilder")
@@ -204,6 +217,7 @@ function GameBuilder:Build(structure)
 	container.Name = structure.requestId
 	container:SetAttribute("AIC_RequestId", structure.requestId)
 	container:SetAttribute("AIC_UserId", structure.userId)
+	container:SetAttribute("AIC_GameKey", tostring(structure.seed)) -- le même à chaque reconstruction
 	container.Parent = self:_root()
 
 	local state = {}
@@ -236,6 +250,7 @@ function GameBuilder:Build(structure)
 		table.insert(built, entry.m.id)
 	end
 
+	self:_applyExtras(container, state, structure)
 	if structure.theme then
 		Themes.Apply(container, structure.theme)
 	end
@@ -331,6 +346,10 @@ function GameBuilder:RebuildMechanics(structure, buildResult, ids, paramOverride
 				)
 		end
 	end
+	-- le parcours a pu changer : les bonus suivent les plateformes
+	buildResult.container:PivotTo(CFrame.new())
+	self:_applyExtras(buildResult.container, buildResult.state, structure)
+	self:_place(buildResult.container, structure)
 	if structure.theme then
 		Themes.Apply(buildResult.container, structure.theme)
 	end

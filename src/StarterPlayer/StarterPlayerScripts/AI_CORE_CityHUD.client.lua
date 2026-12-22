@@ -2,7 +2,7 @@
 --[[
 	AI_CORE_CityHUD — écran de jeu en ville.
 
-	  - gros boutons à logo : Boutique et Studios à gauche, Jeux (store) et Mes jeux à droite ;
+	  - gros boutons à logo : Boutique et Studios à gauche, Jeux (store), Mes jeux et Progrès à droite ;
 	  - compteurs : visites et DevBux, en bas à gauche (en haut à gauche au tactile, le joystick
 	    occupe le bas) ;
 	  - Boutique et Mes jeux ouvrent en ville les mêmes applications qu'au PC (AppRegistry). Une
@@ -65,6 +65,28 @@ local shopButton = UITheme.hudButton(left, "Boutique", "boutique", UITheme.Tints
 local studiosButton = UITheme.hudButton(left, "Studios", "studios", UITheme.Tints.bloxhub, { LayoutOrder = 2 })
 local storeButton = UITheme.hudButton(right, "Jeux", "bloxhub", C.accent, { LayoutOrder = 1 })
 local gamesButton = UITheme.hudButton(right, "Mes jeux", "jeux", UITheme.Tints.projets, { LayoutOrder = 2 })
+local progressButton = UITheme.hudButton(right, "Progrès", "victoire", UITheme.Tints.stats, { LayoutOrder = 3 })
+
+-- pastille : nombre de récompenses à récupérer
+local badge = Instance.new("TextLabel")
+badge.Name = "Badge"
+badge.AnchorPoint = Vector2.new(0.5, 0.5)
+badge.Position = UDim2.new(1, -6, 0, 6)
+badge.Size = UDim2.fromOffset(28, 28)
+badge.BackgroundColor3 = C.danger
+badge.TextColor3 = Color3.new(1, 1, 1)
+badge.Font = UITheme.Font
+badge.TextSize = 17
+badge.ZIndex = 8
+UITheme.corner(badge, 14)
+badge.Parent = progressButton
+local function refreshBadge()
+	local n = player:GetAttribute("AIC_Claimable") or 0
+	badge.Text = tostring(n)
+	badge.Visible = n > 0
+end
+player:GetAttributeChangedSignal("AIC_Claimable"):Connect(refreshBadge)
+refreshBadge()
 
 -- ------------------------------------------------------------------ compteurs
 
@@ -77,7 +99,7 @@ local countersLayout = Instance.new("UIListLayout")
 countersLayout.SortOrder = Enum.SortOrder.LayoutOrder
 countersLayout.Parent = counters
 
-local function counter(order, logo, attribute, color)
+local function counter(order, logo, attribute, color, pattern)
 	local l = Instance.new("TextLabel")
 	l.Name = attribute
 	l.LayoutOrder = order
@@ -94,13 +116,16 @@ local function counter(order, logo, attribute, color)
 		local value = player:GetAttribute(attribute)
 		l.Visible = type(value) == "number"
 		if l.Visible then
-			UITheme.countTo(l, value, UITheme.short)
+			UITheme.countTo(l, value, function(n)
+				return (pattern or "%s"):format(UITheme.short(n))
+			end)
 		end
 	end
 	player:GetAttributeChangedSignal(attribute):Connect(refresh)
 	refresh()
 	return l
 end
+counter(0, "etincelles", "AIC_Level", Color3.fromRGB(190, 255, 214), "Niveau %s")
 counter(1, "visites", "AIC_TotalVisits", Color3.fromRGB(168, 214, 255))
 counter(2, "devbux", "AIC_DevBux", Color3.fromRGB(255, 214, 92))
 
@@ -160,7 +185,7 @@ desktop.ChildRemoved:Connect(function()
 	task.defer(refreshCounters)
 end)
 
-local APPS = { "boutique", "stats", "store" }
+local APPS = { "boutique", "stats", "store", "progres" }
 local function closeWindows()
 	for _, id in ipairs(APPS) do
 		if wm:isOpen(id) then
@@ -196,6 +221,9 @@ shopButton.Activated:Connect(function()
 end)
 gamesButton.Activated:Connect(function()
 	toggleApp("stats")
+end)
+progressButton.Activated:Connect(function()
+	toggleApp("progres")
 end)
 studiosButton.Activated:Connect(function()
 	closeWindows()

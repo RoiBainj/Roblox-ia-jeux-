@@ -19,6 +19,9 @@ local PCNet = require(script.World.PC.PCNet)
 local PlayerProfile = require(script.Economy.PlayerProfile)
 local BloxHubService = require(script.Economy.BloxHubService)
 local EconomyNet = require(script.Economy.EconomyNet)
+local ProgressService = require(script.Economy.ProgressService)
+local ProgressNet = require(script.Economy.ProgressNet)
+local AdventureRuntime = require(script.Runtime.AdventureRuntime)
 local ShopService = require(script.Economy.ShopService)
 local StoreService = require(script.Store.StoreService)
 local ArenaService = require(script.Store.ArenaService)
@@ -83,6 +86,13 @@ if hub then
 		end,
 	})
 	EconomyNet.new({ bloxhub = bloxhub, shop = shop }):Init()
+	-- Progression : chaque victoire confirmée par le runtime donne étoiles, XP et avance les quêtes
+	local progress = ProgressService.new({ bloxhub = bloxhub })
+	local progressNet = ProgressNet.new({ progress = progress })
+	progressNet:Init()
+	AdventureRuntime.onWin = function(player, run)
+		progressNet:SendWin(player, progress:Win(player, run))
+	end
 	-- Studio seulement : ServerStorage.AI_CORE_DebugGrant:Invoke(userId, devbux, visites) crédite
 	-- un profil pour tester la Boutique en Play sans attendre des dizaines de ticks
 	if game:GetService("RunService"):IsStudio() then
@@ -164,6 +174,7 @@ if hub then
 	local function onJoin(player)
 		task.spawn(function()
 			bloxhub:OnJoin(player)
+			progress:OnJoin(player)
 			shop:ApplyHardware(player.UserId) -- PC du studio, si le joueur en est le directeur
 			store:OnJoin(player)
 			while not catalogReady do
@@ -181,6 +192,7 @@ if hub then
 	end
 	Players.PlayerAdded:Connect(onJoin)
 	Players.PlayerRemoving:Connect(function(player)
+		progress:OnLeave(player)
 		bloxhub:OnLeave(player)
 		store:OnLeave(player)
 	end)

@@ -263,13 +263,15 @@ local function removeVisual(part)
 	end
 end
 
-for _, part in ipairs(CollectionService:GetTagged(Tags.Collectible)) do
-	addVisual(part)
+for _, tag in ipairs({ Tags.Collectible, Tags.Bonus, Tags.PowerUp }) do
+	for _, part in ipairs(CollectionService:GetTagged(tag)) do
+		addVisual(part)
+	end
+	CollectionService:GetInstanceAddedSignal(tag):Connect(function(part)
+		task.defer(addVisual, part)
+	end)
+	CollectionService:GetInstanceRemovedSignal(tag):Connect(removeVisual)
 end
-CollectionService:GetInstanceAddedSignal(Tags.Collectible):Connect(function(part)
-	task.defer(addVisual, part)
-end)
-CollectionService:GetInstanceRemovedSignal(Tags.Collectible):Connect(removeVisual)
 
 for tag, add in pairs({ [Tags.Goal] = addGoalBeacon, [Tags.Hazard] = addHazardEmbers }) do
 	for _, part in ipairs(CollectionService:GetTagged(tag)) do
@@ -465,6 +467,67 @@ player:GetAttributeChangedSignal(Attr.Taken):Connect(function()
 	end
 	lastTaken = now
 end)
+
+-- « +20 » qui s'envole au-dessus du joueur à chaque gain de score
+local lastScore = player:GetAttribute(Attr.Score) or 0
+player:GetAttributeChangedSignal(Attr.Score):Connect(function()
+	local score = player:GetAttribute(Attr.Score) or 0
+	local gain, root = score - lastScore, rootPart()
+	lastScore = score
+	if gain <= 0 or not root or not FX_ON then
+		return
+	end
+	local combo = player:GetAttribute(Attr.Combo) or 1
+	local anchor = Instance.new("Attachment")
+	anchor.WorldPosition = root.Position + Vector3.new(math.random(-15, 15) / 10, 3, 0)
+	anchor.Parent = workspace.Terrain
+	local board = Instance.new("BillboardGui")
+	board.Size = UDim2.fromOffset(120, 44)
+	board.AlwaysOnTop = true
+	board.Adornee = anchor
+	board.Parent = anchor
+	local text = Instance.new("TextLabel")
+	text.Size = UDim2.fromScale(1, 1)
+	text.Text = "+" .. gain
+	text.TextSize = 22 + math.min(gain, 50) * 0.3
+	text.TextColor3 = combo > 1 and UITheme.Colors.accent2 or UITheme.Colors.text
+	local stroke = UITheme.gameText(text):FindFirstChildOfClass("UIStroke")
+	text.Parent = board
+	local info = TweenInfo.new(0.8, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	TweenService:Create(anchor, info, { WorldPosition = anchor.WorldPosition + Vector3.new(0, 3.5, 0) }):Play()
+	TweenService:Create(text, info, { TextTransparency = 1 }):Play()
+	TweenService:Create(stroke, info, { Transparency = 1 }):Play()
+	task.delay(0.9, function()
+		anchor:Destroy()
+	end)
+end)
+
+-- étoile bonus ou pouvoir ramassé : éclat à l'endroit de l'objet
+local function watchPickup(attribute, tag, sound, pitch)
+	local previous = player:GetAttribute(attribute) or ""
+	player:GetAttributeChangedSignal(attribute):Connect(function()
+		local value = player:GetAttribute(attribute) or ""
+		local had = {}
+		for n in previous:gmatch("%d+") do
+			had[n] = true
+		end
+		previous = value
+		for n in value:gmatch("%d+") do
+			local part = not had[n]
+				and nearest(tag, function(p)
+					return p:GetAttribute("AIC_Index") == tonumber(n)
+				end)
+			if part then
+				flyToPlayer(part)
+				burst(part.Position, part.Color, 34, 16)
+				ring(part.Position, part.Color, 7, 0.5)
+				UITheme.play(sound, pitch)
+			end
+		end
+	end)
+end
+watchPickup(Attr.Bonus, Tags.Bonus, "Success", 1.15)
+watchPickup(Attr.PowersTaken, Tags.PowerUp, "Success", 0.9)
 
 local lastCheckpoint = player:GetAttribute(Attr.Checkpoint) or 0
 player:GetAttributeChangedSignal(Attr.Checkpoint):Connect(function()

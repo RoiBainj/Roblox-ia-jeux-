@@ -9,7 +9,7 @@ local GameFeel = {}
 
 GameFeel.CoyoteSeconds = 0.12
 GameFeel.BufferSeconds = 0.15
-GameFeel.ComboWindowSeconds = 2
+GameFeel.ComboWindowSeconds = 3
 
 local Jump = {}
 Jump.__index = Jump
@@ -49,6 +49,34 @@ end
 -- un saut est parti : plus de marge jusqu'au prochain sol
 function Jump.jumped(self: any)
 	self.used = true
+end
+
+-- Double saut : un seul par passage en l'air, sur un NOUVEL appui (JumpRequest se répète tant que
+-- la touche reste enfoncée), un court instant après avoir quitté le sol.
+GameFeel.AirJumpDelay = 0.18
+GameFeel.HeldRepeatSeconds = 0.1
+
+local Air = {}
+Air.__index = Air
+
+function GameFeel.newAirJump()
+	return setmetatable({ used = false, leftAt = 0, grounded = true, lastRequest = -math.huge }, Air)
+end
+
+function Air.step(self: any, t: number, grounded: boolean)
+	if grounded then
+		self.used = false
+	elseif self.grounded then
+		self.leftAt = t
+	end
+	self.grounded = grounded
+end
+
+-- true = double saut possible (l'appelant pose used = true s'il le fait)
+function Air.request(self: any, t: number, grounded: boolean, unlocked: boolean): boolean
+	local fresh = t - self.lastRequest > GameFeel.HeldRepeatSeconds
+	self.lastRequest = t
+	return unlocked and fresh and not grounded and not self.used and t - self.leftAt >= GameFeel.AirJumpDelay
 end
 
 function GameFeel.comboPitch(streak: number): number

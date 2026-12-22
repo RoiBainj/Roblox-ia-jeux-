@@ -19,6 +19,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Constants = require(ReplicatedStorage:WaitForChild("AI_CORE_Shared"):WaitForChild("Constants"))
+local ProgressRules = require(ReplicatedStorage:WaitForChild("AI_CORE_Shared"):WaitForChild("ProgressRules"))
 local UITheme = require(ReplicatedStorage:WaitForChild("AI_CORE_Shared"):WaitForChild("UITheme"))
 local COLORS = UITheme.Colors
 local Attr = Constants.PlayerAttr
@@ -76,6 +77,11 @@ statsRow.LayoutOrder = 3
 local chronoLabel = makeLabel(statsRow, "Chrono", 16, "chrono", 22)
 local livesLabel = makeLabel(statsRow, "Lives", 16, "vies", 22)
 local checkpointLabel = makeLabel(statsRow, "Checkpoint", 16, "zone", 22)
+local scoreLabel = makeLabel(statsRow, "Score", 16, "etincelles", 22)
+scoreLabel.LayoutOrder = 4
+local powersLabel = makeLabel(top, "Powers", 16)
+powersLabel.LayoutOrder = 4
+powersLabel.TextColor3 = COLORS.accent2
 chronoLabel.LayoutOrder, livesLabel.LayoutOrder, checkpointLabel.LayoutOrder = 1, 2, 3
 
 -- messages courts : visibles même hors d'un jeu (ex. « ce joueur n'a pas encore de jeu »)
@@ -191,9 +197,9 @@ end)
 
 -- ------------------------------------------------------------------ objets ramassés (local)
 
-local function takenSet()
+local function indexSet(name)
 	local set = {}
-	local raw = player:GetAttribute(Attr.Taken)
+	local raw = player:GetAttribute(name)
 	if type(raw) == "string" then
 		for n in raw:gmatch("%d+") do
 			set[tonumber(n)] = true
@@ -202,17 +208,32 @@ local function takenSet()
 	return set
 end
 
+local TAKEN_BY_TAG = {
+	[Constants.Tags.Collectible] = Attr.Taken,
+	[Constants.Tags.Bonus] = Attr.Bonus,
+	[Constants.Tags.PowerUp] = Attr.PowersTaken,
+}
+
 local function applyTaken()
-	local set = takenSet()
-	for _, part in ipairs(CollectionService:GetTagged(Constants.Tags.Collectible)) do
-		if part:IsA("BasePart") then
-			part.Transparency = set[part:GetAttribute("AIC_Index")] and 1 or 0
+	for tag, name in pairs(TAKEN_BY_TAG) do
+		local set = indexSet(name)
+		for _, part in ipairs(CollectionService:GetTagged(tag)) do
+			if part:IsA("BasePart") then
+				local taken = set[part:GetAttribute("AIC_Index")] == true
+				part.Transparency = taken and 1 or 0
+				local badge = part:FindFirstChild("Badge")
+				if badge then
+					badge.Enabled = not taken
+				end
+			end
 		end
 	end
 end
-CollectionService:GetInstanceAddedSignal(Constants.Tags.Collectible):Connect(function()
-	task.defer(applyTaken)
-end)
+for tag in pairs(TAKEN_BY_TAG) do
+	CollectionService:GetInstanceAddedSignal(tag):Connect(function()
+		task.defer(applyTaken)
+	end)
+end
 
 -- ------------------------------------------------------------------ ambiance du décor (local)
 
@@ -290,9 +311,27 @@ local function refreshStats()
 	show(chronoLabel, chrono)
 	show(livesLabel, lives)
 	show(checkpointLabel, checkpoint)
-	statsRow.Visible = (chrono or lives or checkpoint) ~= nil
+	local score, combo = player:GetAttribute(Attr.Score) or 0, player:GetAttribute(Attr.Combo) or 1
+	show(scoreLabel, score > 0 and (UITheme.number(score) .. (combo > 1 and ("  x%d"):format(combo) or "")) or nil)
+	scoreLabel.TextColor3 = combo > 1 and COLORS.accent2 or COLORS.text
+	statsRow.Visible = (chrono or lives or checkpoint) ~= nil or score > 0
+
+	local powers = {}
+	for kind, untilTime in (player:GetAttribute(Attr.Powers) or ""):gmatch("(%a+)=([%d%.]+)") do
+		local power, ends = ProgressRules.POWERS[kind], tonumber(untilTime) or 0
+		if power then
+			local seconds = math.ceil(ends - workspace:GetServerTimeNow())
+			table.insert(
+				powers,
+				ends > 0 and ("%s %s %d s"):format(power.emoji, power.name, math.max(seconds, 0))
+					or ("%s %s"):format(power.emoji, power.name)
+			)
+		end
+	end
+	show(powersLabel, #powers > 0 and table.concat(powers, "    ") or nil)
 end
 
+local wonShown, winToken = false, 0
 local function refresh()
 	local objective = player:GetAttribute(Attr.Objective)
 	gui.Enabled = type(objective) == "string"
@@ -302,23 +341,46 @@ local function refresh()
 	local required = player:GetAttribute(Attr.Required) or 0
 	local collected = player:GetAttribute(Attr.Collected) or 0
 	objectiveLabel.Text = objective
-	counterLabel.Text = required > 0 and ("%d / %d"):format(collected, required) or ""
-	counterLabel.Visible = required > 0
+	local bonusTotal = player:GetAttribute(Attr.BonusTotal) or 0
+	local parts = {}
+	if required > 0 then
+		table.insert(parts, ("%d / %d"):format(collected, required))
+	end
+	if bonusTotal > 0 then
+		local found = 0
+		for _ in pairs(indexSet(Attr.Bonus)) do
+			found += 1
+		end
+		table.insert(parts, ("⭐ %d / %d"):format(found, bonusTotal))
+	end
+	counterLabel.Text = table.concat(parts, "     ")
+	counterLabel.Visible = #parts > 0
 	setCounterProgress(required > 0 and collected / required or 0)
 	refreshStats()
 	local won = player:GetAttribute(Attr.Won) == true
-	if won and not winLabel.Visible then
+	if won and not wonShown then
 		UITheme.play("Win") -- victoire posée par le serveur : résultat confirmé
 		UITheme.burst(gui, 40)
+		winLabel.Visible = true
+		winToken += 1
+		local token = winToken
+		task.delay(1.4, function() -- laisse la place à l'écran de fin (AI_CORE_Progress)
+			if token == winToken then
+				winLabel.Visible = false
+			end
+		end)
+	elseif not won then
+		winToken += 1
+		winLabel.Visible = false
 	end
-	winLabel.Visible = won
+	wonShown = won
 	local finish = player:GetAttribute(Attr.FinishTime)
 	winLabel.Text = type(finish) == "number" and ("Victoire ! " .. fmt(finish)) or "Victoire !"
 end
 
 for _, name in pairs(Attr) do
 	player:GetAttributeChangedSignal(name):Connect(function()
-		if name == Attr.Taken then
+		if name == Attr.Taken or name == Attr.Bonus or name == Attr.PowersTaken then
 			applyTaken()
 		elseif name == Attr.Theme then
 			applyTheme()
@@ -333,7 +395,7 @@ end
 local accumulator = 0
 RunService.Heartbeat:Connect(function(dt)
 	accumulator += dt
-	if accumulator < 0.1 or not gui.Enabled or not chronoLabel.Visible then
+	if accumulator < 0.1 or not gui.Enabled or not (chronoLabel.Visible or powersLabel.Visible) then
 		return
 	end
 	accumulator = 0

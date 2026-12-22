@@ -1,5 +1,6 @@
 --!nonstrict
--- AI_CORE_JumpAssist — marge de saut pendant un jeu généré (règles : AI_CORE_Shared/GameFeel).
+-- AI_CORE_JumpAssist — marge de saut pendant un jeu généré (règles : AI_CORE_Shared/GameFeel),
+-- et double saut à partir du niveau ProgressRules.DOUBLE_JUMP_LEVEL.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -10,8 +11,12 @@ local Shared = ReplicatedStorage:WaitForChild("AI_CORE_Shared")
 local Constants = require(Shared:WaitForChild("Constants"))
 local GameFeel = require(Shared:WaitForChild("GameFeel"))
 
+local ProgressRules = require(Shared:WaitForChild("ProgressRules"))
+local UITheme = require(Shared:WaitForChild("UITheme"))
+
 local player = Players.LocalPlayer
 local jump = GameFeel.newJump()
+local air = GameFeel.newAirJump()
 
 local function humanoidInGame()
 	if type(player:GetAttribute(Constants.PlayerAttr.Objective)) ~= "string" then
@@ -37,8 +42,20 @@ end
 
 UserInputService.JumpRequest:Connect(function()
 	local humanoid = humanoidInGame()
-	if humanoid and jump:request(os.clock(), grounded(humanoid)) then
+	if not humanoid then
+		return
+	end
+	local t, onGround = os.clock(), grounded(humanoid)
+	local unlocked = (player:GetAttribute("AIC_Level") or 1) >= ProgressRules.DOUBLE_JUMP_LEVEL
+	local double = air:request(t, onGround, unlocked) -- toujours appelé : il suit les appuis maintenus
+	if jump:request(t, onGround) then
+		air.leftAt = t -- la marge du bord a servi : le double saut reste disponible
 		forceJump(humanoid)
+	elseif double then
+		air.used = true
+		jump.requestedAt = -math.huge -- cet appui a servi : pas de saut en plus à l'atterrissage
+		forceJump(humanoid)
+		UITheme.play("Hover", 1.3)
 	end
 end)
 
@@ -49,6 +66,7 @@ RunService.Heartbeat:Connect(function()
 	end
 	-- vitesse verticale positive : le saut est parti (le sol reste détecté une image ou deux)
 	local root = humanoid.RootPart
+	air:step(os.clock(), grounded(humanoid))
 	local rising = root ~= nil and root.AssemblyLinearVelocity.Y > 10
 	if rising then
 		jump:jumped()

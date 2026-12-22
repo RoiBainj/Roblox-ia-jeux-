@@ -23,6 +23,10 @@
 	                  (ancien mode, un seul jeu), tous les joueurs le rejoignent.
 	  - Réapparition : après une mort, le joueur revient sur son point de contrôle, sinon sur le
 	                  départ du jeu (le point d'apparition Roblox est la place centrale du hub).
+	  - Bonus       : 3 étoiles en hauteur ; Pouvoirs : vitesse, aimant, bouclier (Engines/Extras).
+	                  Un pouvoir pris revient pour ce joueur après POWER_RETURN secondes.
+	  - Score       : chaque objet vaut 10 × le multiplicateur (ramassages rapprochés).
+	  - AdventureRuntime.onWin(player, run) : facultatif, appelé à chaque victoire (ProgressService).
 	Les compteurs sont exposés en attributs du Player (lus par le HUD).
 
 	API :
@@ -41,6 +45,8 @@ local RunService = game:GetService("RunService")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("AI_CORE_Shared")
 local Constants = require(Shared:WaitForChild("Constants"))
+local GameFeel = require(Shared:WaitForChild("GameFeel"))
+local Rules = require(Shared:WaitForChild("ProgressRules"))
 local Attr = Constants.PlayerAttr
 local Tags = Constants.Tags
 
@@ -50,6 +56,12 @@ local active = {} -- liste des contrôleurs démarrés (le plus récent en derni
 local currentOf = {} -- [player] = contrôleur du jeu auquel il joue (un seul à la fois)
 
 local MAGNET_RADIUS = 5 -- studs : un objet frôlé est ramassé
+local MAGNET_BOOST_RADIUS = 16 -- avec le pouvoir Aimant
+local POWER_RETURN = 20 -- secondes avant le retour d'un pouvoir déjà pris
+local SPEED_FACTOR = 1.6
+local SHIELD_GRACE = 2.5 -- secondes sans danger après un choc absorbé
+local POWER_RADIUS = 4
+local ITEM_SCORE, BONUS_SCORE = 10, 50
 
 local function now()
 	return workspace:GetServerTimeNow()
@@ -82,6 +94,7 @@ function AdventureRuntime.Start(container)
 
 	local connections = {}
 	local collectibles, hazards, goals, checkpoints = {}, {}, {}, {}
+	local bonuses, powerUps = {}, {}
 	for _, inst in ipairs(container:GetDescendants()) do
 		if inst:IsA("BasePart") then
 			if CollectionService:HasTag(inst, Tags.Collectible) then
@@ -92,6 +105,10 @@ function AdventureRuntime.Start(container)
 				table.insert(goals, inst)
 			elseif CollectionService:HasTag(inst, Tags.Checkpoint) then
 				table.insert(checkpoints, inst)
+			elseif CollectionService:HasTag(inst, Tags.Bonus) then
+				table.insert(bonuses, inst)
+			elseif CollectionService:HasTag(inst, Tags.PowerUp) then
+				table.insert(powerUps, inst)
 			end
 		end
 	end
@@ -127,13 +144,53 @@ function AdventureRuntime.Start(container)
 		player:SetAttribute(Attr.Toast, text .. "|" .. toastCounter)
 	end
 
-	local function publishTaken(player, s)
+	local function joinKeys(set)
 		local list = {}
-		for index in pairs(s.taken) do
+		for index in pairs(set) do
 			table.insert(list, index)
 		end
 		table.sort(list)
-		player:SetAttribute(Attr.Taken, table.concat(list, ","))
+		return table.concat(list, ",")
+	end
+
+	local function publishTaken(player, s)
+		player:SetAttribute(Attr.Taken, joinKeys(s.taken))
+	end
+
+	local function publishPowers(player, s)
+		local list = {}
+		for _, kind in ipairs(Rules.POWER_ORDER) do
+			if s.powers[kind] then
+				table.insert(list, ("%s=%.1f"):format(kind, s.powers[kind]))
+			end
+		end
+		player:SetAttribute(Attr.Powers, table.concat(list, ";"))
+		player:SetAttribute(Attr.PowersTaken, joinKeys(s.powersTaken))
+	end
+
+	-- vitesse : le personnage qui a reçu le bonus est mémorisé pour être remis comme avant
+	local function endSpeed(s)
+		if s.fast then
+			if s.fast.humanoid.Parent then
+				s.fast.humanoid.WalkSpeed = s.fast.walk
+			end
+			s.fast = nil
+		end
+	end
+
+	local function startSpeed(player, s)
+		local character = isRealPlayer(player) and player.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		if humanoid and not s.fast then
+			s.fast = { humanoid = humanoid, walk = humanoid.WalkSpeed }
+			humanoid.WalkSpeed *= SPEED_FACTOR
+		end
+	end
+
+	local function clearPowers(player, s)
+		endSpeed(s)
+		s.powers = {}
+		publishPowers(player, s)
 	end
 
 	local function checkpointPart(order)
@@ -162,6 +219,10 @@ function AdventureRuntime.Start(container)
 			s.collected = 0
 			s.taken = {}
 			s.startedAt = now()
+			s.runDeaths = 0
+			s.score, s.streak, s.lastPickup = 0, 0, -math.huge
+			s.bonus, s.bonusCount = {}, 0
+			s.powersTaken, s.powersUsed = {}, 0
 		end
 		s.won = false
 		s.checkpoint = 0
@@ -173,6 +234,10 @@ function AdventureRuntime.Start(container)
 		player:SetAttribute(Attr.FinishTime, nil)
 		player:SetAttribute(Attr.RunStart, timerEnabled and s.startedAt or nil)
 		publishTaken(player, s)
+		player:SetAttribute(Attr.Score, s.score)
+		player:SetAttribute(Attr.Combo, 1)
+		player:SetAttribute(Attr.Bonus, joinKeys(s.bonus))
+		clearPowers(player, s)
 	end
 
 	function controller.stateOf(player)
@@ -185,6 +250,10 @@ function AdventureRuntime.Start(container)
 			return
 		end
 		s.deaths += 1
+		s.runDeaths += 1
+		s.streak = 0
+		player:SetAttribute(Attr.Combo, 1)
+		clearPowers(player, s)
 		if maxLives then
 			s.lives -= 1
 			if s.lives <= 0 then
@@ -231,12 +300,13 @@ function AdventureRuntime.Start(container)
 			other.removePlayer(player)
 		end
 		currentOf[player] = controller
-		local s = { deaths = 0, best = nil, connections = {}, taken = {} }
+		local s = { deaths = 0, best = nil, connections = {}, taken = {}, powers = {}, powersTaken = {}, safeUntil = 0 }
 		states[player] = s
 		resetRun(player, s)
 		player:SetAttribute(Attr.Required, required)
 		player:SetAttribute(Attr.Objective, objective)
 		player:SetAttribute(Attr.CheckpointTotal, #checkpoints)
+		player:SetAttribute(Attr.BonusTotal, #bonuses)
 		player:SetAttribute(Attr.MaxLives, maxLives)
 		player:SetAttribute(Attr.ParSeconds, timerEnabled and parSeconds or nil)
 		player:SetAttribute(Attr.BestTime, nil)
@@ -266,6 +336,7 @@ function AdventureRuntime.Start(container)
 		if s.diedConnection then
 			s.diedConnection:Disconnect()
 		end
+		endSpeed(s)
 		for _, cooldown in ipairs(goalCooldowns) do
 			cooldown[player] = nil
 		end
@@ -303,6 +374,13 @@ function AdventureRuntime.Start(container)
 		end
 		s.taken[index] = true
 		s.collected += part:GetAttribute("Value") or 1
+		local t = now()
+		s.streak = t - s.lastPickup <= GameFeel.ComboWindowSeconds and s.streak + 1 or 1
+		s.lastPickup = t
+		local multiplier = Rules.comboMultiplier(s.streak)
+		s.score += ITEM_SCORE * multiplier
+		player:SetAttribute(Attr.Score, s.score)
+		player:SetAttribute(Attr.Combo, multiplier)
 		player:SetAttribute(Attr.Collected, s.collected)
 		publishTaken(player, s)
 		if s.collected == required and required > 0 then
@@ -314,12 +392,96 @@ function AdventureRuntime.Start(container)
 	-- ramasse les objets proches de `position` ; renvoie leur nombre
 	function controller.magnet(player, position)
 		local count = 0
+		local s = states[player]
+		local radius = s and s.powers.Magnet and MAGNET_BOOST_RADIUS or MAGNET_RADIUS
 		for _, part in ipairs(collectibles) do
-			if (part.Position - position).Magnitude <= MAGNET_RADIUS and controller.collect(player, part) then
+			if (part.Position - position).Magnitude <= radius and controller.collect(player, part) then
 				count += 1
 			end
 		end
 		return count
+	end
+
+	function controller.takeBonus(player, part)
+		local s = states[player]
+		local index = part:GetAttribute("AIC_Index")
+		if not s or s.won or index == nil or s.bonus[index] then
+			return false
+		end
+		s.bonus[index] = true
+		s.bonusCount += 1
+		s.score += BONUS_SCORE
+		player:SetAttribute(Attr.Score, s.score)
+		player:SetAttribute(Attr.Bonus, joinKeys(s.bonus))
+		toast(player, ("Étoile bonus %d / %d !"):format(s.bonusCount, #bonuses))
+		return true
+	end
+
+	function controller.takePower(player, part)
+		local s = states[player]
+		local index, kind = part:GetAttribute("AIC_Index"), part:GetAttribute("AIC_Kind")
+		local power = Rules.POWERS[kind]
+		if not s or s.won or not power or index == nil or s.powersTaken[index] then
+			return false
+		end
+		s.powersTaken[index] = now() + POWER_RETURN
+		s.powersUsed += 1
+		s.powers[kind] = power.seconds and now() + power.seconds or 0
+		if kind == "Speed" then
+			startSpeed(player, s)
+		end
+		publishPowers(player, s)
+		return true
+	end
+
+	-- fin des pouvoirs, retour de ceux déjà pris, fin du combo
+	function controller.update(player)
+		local s = states[player]
+		if not s then
+			return
+		end
+		local t, changed = now(), false
+		for kind, untilTime in pairs(s.powers) do
+			if untilTime > 0 and t >= untilTime then
+				s.powers[kind] = nil
+				changed = true
+				if kind == "Speed" then
+					endSpeed(s)
+				end
+			end
+		end
+		for index, back in pairs(s.powersTaken) do
+			if t >= back then
+				s.powersTaken[index] = nil
+				changed = true
+			end
+		end
+		if changed then
+			publishPowers(player, s)
+		end
+		if s.streak > 0 and t - s.lastPickup > GameFeel.ComboWindowSeconds then
+			s.streak = 0
+			player:SetAttribute(Attr.Combo, 1)
+		end
+	end
+
+	-- true : le danger doit tuer ; false : bouclier (ou court répit juste après un choc)
+	function controller.hitHazard(player)
+		local s = states[player]
+		if not s then
+			return true
+		end
+		if now() < s.safeUntil then
+			return false
+		end
+		if s.powers.Shield then
+			s.powers.Shield = nil
+			s.safeUntil = now() + SHIELD_GRACE
+			publishPowers(player, s)
+			toast(player, "Bouclier brisé : tu es sauvé !")
+			return false
+		end
+		return true
 	end
 
 	function controller.reachCheckpoint(player, part)
@@ -345,10 +507,13 @@ function AdventureRuntime.Start(container)
 		end
 		s.won = true
 		player:SetAttribute(Attr.Won, true)
+		clearPowers(player, s)
+		local seconds, isRecord = round1(now() - s.startedAt), false
 		if timerEnabled then
-			local elapsed = round1(now() - s.startedAt)
+			local elapsed = seconds
 			player:SetAttribute(Attr.FinishTime, elapsed)
 			local record = s.best == nil or elapsed < s.best
+			isRecord = record
 			if record then
 				s.best = elapsed
 				player:SetAttribute(Attr.BestTime, elapsed)
@@ -362,6 +527,24 @@ function AdventureRuntime.Start(container)
 			toast(player, text .. (record and " (record)" or ""))
 		else
 			toast(player, "Victoire !")
+		end
+		if AdventureRuntime.onWin then
+			local ok, err = pcall(AdventureRuntime.onWin, player, {
+				gameKey = container:GetAttribute("AIC_GameKey") or container.Name,
+				items = s.collected,
+				itemTotal = #collectibles,
+				bonus = s.bonusCount,
+				bonusTotal = #bonuses,
+				checkpoints = s.checkpoint,
+				deaths = s.runDeaths,
+				score = s.score,
+				powers = s.powersUsed,
+				seconds = seconds,
+				record = isRecord,
+			})
+			if not ok then
+				warn("[AI_CORE] Progression : " .. tostring(err))
+			end
 		end
 		return true
 	end
@@ -417,11 +600,22 @@ function AdventureRuntime.Start(container)
 			end
 			magnetClock = 0
 			for player in pairs(states) do
+				controller.update(player)
 				if isRealPlayer(player) and player.Character then
 					local humanoid = player.Character:FindFirstChildOfClass("Humanoid")
 					local root = humanoid and humanoid.RootPart
 					if root and humanoid.Health > 0 then
 						controller.magnet(player, root.Position)
+						for _, part in ipairs(bonuses) do
+							if (part.Position - root.Position).Magnitude <= MAGNET_RADIUS then
+								controller.takeBonus(player, part)
+							end
+						end
+						for _, part in ipairs(powerUps) do
+							if (part.Position - root.Position).Magnitude <= POWER_RADIUS then
+								controller.takePower(player, part)
+							end
+						end
 					end
 				end
 			end
@@ -432,8 +626,8 @@ function AdventureRuntime.Start(container)
 		table.insert(
 			connections,
 			part.Touched:Connect(function(hit)
-				local _, humanoid = playerFromHit(hit)
-				if humanoid then
+				local player, humanoid = playerFromHit(hit)
+				if humanoid and (not player or controller.hitHazard(player)) then
 					humanoid.Health = 0
 				end
 			end)

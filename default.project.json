@@ -52,6 +52,12 @@
         "AI_CORE_JumpAssist": {
           "$path": "src/StarterPlayer/StarterPlayerScripts/AI_CORE_JumpAssist.client.lua"
         },
+        "AI_CORE_Abilities": {
+          "$path": "src/StarterPlayer/StarterPlayerScripts/AI_CORE_Abilities.client.lua"
+        },
+        "AI_CORE_Progress": {
+          "$path": "src/StarterPlayer/StarterPlayerScripts/AI_CORE_Progress.client.lua"
+        },
         "AI_CORE_Store": {
           "$path": "src/StarterPlayer/StarterPlayerScripts/AI_CORE_Store.client.lua"
         },

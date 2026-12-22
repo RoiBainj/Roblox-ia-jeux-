@@ -93,6 +93,9 @@ local Constants = {
 		Collectible = "AIC_Collectible",
 		Goal = "AIC_Goal",
 		Checkpoint = "AIC_Checkpoint",
+		Bonus = "AIC_Bonus", -- étoiles bonus (Engines/Extras)
+		PowerUp = "AIC_PowerUp",
+		JumpPad = "AIC_JumpPad",
 	},
 
 	-- Noms d'attributs posés sur les joueurs par le runtime d'aventure (lus par le HUD).
@@ -111,6 +114,12 @@ local Constants = {
 		BestTime = "AIC_BestTime",
 		ParSeconds = "AIC_ParSeconds", -- temps cible (0 = aucun)
 		Theme = "AIC_Theme",
+		Score = "AIC_Score",
+		Combo = "AIC_Combo", -- multiplicateur en cours (1 = aucun)
+		Bonus = "AIC_BonusTaken", -- étoiles bonus trouvées ("1,3")
+		BonusTotal = "AIC_BonusTotal",
+		Powers = "AIC_Powers", -- pouvoirs actifs ("Speed=1234.5;Shield=0") : fin, 0 = sans durée
+		PowersTaken = "AIC_PowersTaken", -- pouvoirs déjà pris, en attente de retour ("2")
 		Toast = "AIC_Toast", -- court message affiché par le HUD ("texte|horodatage")
 	},
 }

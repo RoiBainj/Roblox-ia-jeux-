@@ -9,7 +9,7 @@
 	}
 	type Profile = {
 		devbux, games = { PublishedGame }, purchases = { [itemId] = true }, totalVisits, lastSeen,
-		onPlotGameId?, dirty?   -- dirty = true : changements pas encore sauvegardés
+		onPlotGameId?, progress? (ProgressService), dirty?   -- dirty = true : changements pas encore sauvegardés
 	}
 
 	PlayerProfile.new({ dataStoreService?, storeName = "AIC_Profiles_v1", clock?, wait?, retries?, retryDelay? })
@@ -19,6 +19,42 @@
 		:Save(userId, profile) -> boolean
 			UpdateAsync avec nouveaux essais (délai croissant), comme SaveManager:_retry
 ]]
+
+-- progression (ProgressService) : seuls les champs attendus, avec le bon type, sont relus
+local function normalizeProgress(data)
+	if type(data) ~= "table" then
+		return nil
+	end
+	local function whole(v)
+		return math.max(0, math.floor(tonumber(v) or 0))
+	end
+	local function counts(t)
+		local out = {}
+		for k, v in pairs(type(t) == "table" and t or {}) do
+			out[tostring(k)] = whole(v)
+		end
+		return out
+	end
+	local p = {
+		xp = whole(data.xp),
+		wins = whole(data.wins),
+		stars = counts(data.stars),
+		streak = whole(data.streak),
+		lastDaily = whole(data.lastDaily),
+		trail = type(data.trail) == "string" and data.trail or nil,
+	}
+	if type(data.quests) == "table" and tonumber(data.day) then
+		p.day = whole(data.day)
+		p.played = counts(data.played)
+		p.quests = {}
+		for _, q in ipairs(data.quests) do
+			if type(q) == "table" and type(q.id) == "string" then
+				table.insert(p.quests, { id = q.id, value = whole(q.value), claimed = q.claimed == true })
+			end
+		end
+	end
+	return p
+end
 
 local PlayerProfile = {}
 PlayerProfile.__index = PlayerProfile
@@ -67,6 +103,7 @@ function PlayerProfile:_normalize(data)
 	p.totalVisits = math.max(0, math.floor(tonumber(data.totalVisits) or 0))
 	p.lastSeen = tonumber(data.lastSeen) or p.lastSeen
 	p.onPlotGameId = type(data.onPlotGameId) == "string" and data.onPlotGameId or nil
+	p.progress = normalizeProgress(data.progress)
 	if type(data.purchases) == "table" then
 		for id, owned in pairs(data.purchases) do
 			if type(id) == "string" and owned == true then
