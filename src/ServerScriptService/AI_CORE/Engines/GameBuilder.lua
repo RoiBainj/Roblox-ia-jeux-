@@ -393,6 +393,15 @@ function GameBuilder:JoinPlayer(player, ownerUserId)
 	return self._runtime.JoinPlayer(container, player)
 end
 
+-- joueurs dans le jeu de ce créateur (liste vide sans jeu)
+function GameBuilder:PlayersOf(ownerUserId)
+	local container = self:_containerOf(ownerUserId)
+	if not container or not self._runtime or type(self._runtime.PlayersIn) ~= "function" then
+		return {}
+	end
+	return self._runtime.PlayersIn(container)
+end
+
 function GameBuilder:LeavePlayer(player)
 	if not self._runtime or type(self._runtime.LeavePlayer) ~= "function" then
 		return false

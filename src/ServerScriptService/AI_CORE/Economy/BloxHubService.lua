@@ -20,6 +20,9 @@
 		:NoveltyOf(userId, gameId)      -> number (facteur de nouveauté actuel)
 		.changed(userId)                facultatif : appelé quand le solde ou les stats changent
 		                                (EconomyNet renvoie alors l'état au joueur)
+		.published(player)              facultatif : après Publish ou Update (store de jeux)
+		:PublishedOnPlot(userId)        -> id du jeu publié actuellement sur son terrain, ou nil
+		:SettleStoreVisits(userId, visites)  paie les visites du store pas encore payées
 
 	Toutes les décisions sont prises ici, à partir des formules de BloxHubRules. Données rangées par
 	joueur (PlayerProfile), jamais par studio.
@@ -247,6 +250,9 @@ function BloxHubService:Publish(player, page)
 		profile.onPlotGameId = game.id
 	end
 	self:_saveLater(userId)
+	if self.published then
+		self.published(player)
+	end
 	return true, game.id
 end
 
@@ -277,6 +283,9 @@ function BloxHubService:Update(player, gameId)
 		profile.onPlotGameId = game.id
 	end
 	self:_saveLater(userId)
+	if self.published then
+		self.published(player)
+	end
 	return true
 end
 
@@ -339,6 +348,44 @@ function BloxHubService:RecordRealVisit(ownerUserId, visitor)
 	profile.dirty = true
 	self:_refreshAttributes(ownerUserId)
 	return true
+end
+
+function BloxHubService:PublishedOnPlot(userId)
+	local project = self._core:GetPlotProjectId(userId)
+	local found
+	for _, g in ipairs(project and self._loaded[userId] and self._loaded[userId].games or {}) do
+		if g.projectId == project and (not found or g.publishedAt > found.publishedAt) then
+			found = g
+		end
+	end
+	return found and found.id or nil
+end
+
+-- visites : { [id du jeu] = total dans le store }. Marche aussi pour les visites reçues hors ligne
+-- ou sur un autre serveur : g.storePaid garde ce qui a déjà été payé.
+function BloxHubService:SettleStoreVisits(userId, visits)
+	local profile = self:_profile(userId)
+	if not profile then
+		return 0
+	end
+	local count = 0
+	for _, g in ipairs(profile.games) do
+		local due = (visits[g.id] or 0) - (g.storePaid or 0)
+		if due > 0 then
+			g.storePaid = visits[g.id]
+			g.stats.realVisits += due
+			g.stats.visits += due
+			g.stats.devbux += due * Rules.REAL_VISIT_DEVBUX
+			count += due
+		end
+	end
+	if count > 0 then
+		profile.totalVisits += count
+		profile.devbux += count * Rules.REAL_VISIT_DEVBUX
+		profile.dirty = true
+		self:_refreshAttributes(userId)
+	end
+	return count
 end
 
 function BloxHubService:TickAll(minutes)

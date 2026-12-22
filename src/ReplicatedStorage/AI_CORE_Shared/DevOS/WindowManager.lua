@@ -19,6 +19,7 @@
 	Chaque fenêtre : Frame portant l'attribut AIC_AppId, barre de titre (glisser, ─ □ ✕) et
 	un Frame « Content » donné à app.mount.
 	WindowManager.main : le gestionnaire du bureau du joueur (défini par AI_CORE_DevOS).
+	WindowManager.city(appId) : ouvre une application en ville (défini par AI_CORE_CityHUD).
 ]]
 
 local UserInputService = game:GetService("UserInputService")
@@ -33,6 +34,7 @@ local TITLE_H = 36
 local WindowManager = {}
 WindowManager.__index = WindowManager
 WindowManager.main = nil
+WindowManager.city = nil
 
 function WindowManager.new(desktop, options)
 	options = options or {}

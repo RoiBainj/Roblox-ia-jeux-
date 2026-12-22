@@ -53,4 +53,5 @@
 - `UITheme.Moves` : un mouvement par icône au clic, avec étincelles ; clics rapprochés = son plus aigu et plus d'étincelles. Coupé par « Réduire les animations ». L'action du bouton n'est pas retardée.
 - Corrigé : à l'appui, un bouton de largeur fixe pouvait cacher son icône. `upload_ui_assets.py` : plantage sur les sons `v2_`.
 - Vérifié : 156 tests réussis, 0 échec ; stylua, selene 0/0 ; vrais clics sur ordinateur (ville, Assistant, dock) ; mise en page sur iPhone 7 simulé. Ensuite, seule la largeur de 4 boutons a changé (+8 px, contrôlée en direct).
-- **Non vérifié** : images et sons dans la place publiée, vrai téléphone, pose « fête » en fin de génération (la sauvegarde manque en local, donc « à revoir »). **Non publié.**
+- **Non vérifié** : images et sons dans la place publiée, vrai téléphone, pose « fête » en fin de génération (la sauvegarde manque en local, donc « à revoir »).
+- **Publié le 2026-12-22 : version 14** de la place `100553233811972` (`Published`, commit a692c12, `RobloxAIStudio_test49.rbxl`). Expérience toujours privée. Pas encore contrôlé en jeu dans la place publiée.

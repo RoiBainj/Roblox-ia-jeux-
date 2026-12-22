@@ -11,6 +11,8 @@ local RemoteManager = require(script.Networking.RemoteManager)
 local Constants = require(game:GetService("ReplicatedStorage"):WaitForChild("AI_CORE_Shared"):WaitForChild("Constants"))
 
 local Config = require(game:GetService("ReplicatedStorage"):WaitForChild("AI_CORE_Shared"):WaitForChild("Config"))
+local StoreRules =
+	require(game:GetService("ReplicatedStorage"):WaitForChild("AI_CORE_Shared"):WaitForChild("StoreRules"))
 local HubManager = require(script.World.HubManager)
 local PCService = require(script.World.PC.PCService)
 local PCNet = require(script.World.PC.PCNet)
@@ -18,6 +20,9 @@ local PlayerProfile = require(script.Economy.PlayerProfile)
 local BloxHubService = require(script.Economy.BloxHubService)
 local EconomyNet = require(script.Economy.EconomyNet)
 local ShopService = require(script.Economy.ShopService)
+local StoreService = require(script.Store.StoreService)
+local ArenaService = require(script.Store.ArenaService)
+local StoreNet = require(script.Store.StoreNet)
 
 -- Apparition différée : Players.CharacterAutoLoads est à false dans default.project.json. La ville
 -- met plusieurs secondes à se construire (chargement des décors) ; un personnage apparu avant elle
@@ -99,18 +104,76 @@ if hub then
 	core:SetProfileSource(function(userId)
 		return bloxhub:GetProfile(userId)
 	end)
+	-- Store : catalogue commun à tous les serveurs, jeux joués dans des zones au large de la ville
+	local pc = PCService.new({ studios = hub.studios, core = core })
+	local arenas
+	local store = StoreService.new({
+		core = core,
+		strict = not game:GetService("RunService"):IsStudio(),
+		playing = function(key)
+			return arenas and arenas:Playing(key) or 0
+		end,
+	})
+	arenas = ArenaService.new({
+		core = core,
+		store = store,
+		count = Config.StoreZoneCount,
+		beforeJoin = function(player, position)
+			pc:Stand(player) -- lancé depuis le PC : libère le siège
+			pcall(player.RequestStreamAroundAsync, player, position, 3)
+		end,
+	})
+	local function syncStore(player)
+		local profile = bloxhub:GetProfile(player.UserId)
+		if profile then
+			store:SyncGames(player, profile.games)
+			bloxhub:SettleStoreVisits(player.UserId, store:VisitsOf(player.UserId))
+		end
+	end
+	bloxhub.published = function(player)
+		task.spawn(syncStore, player)
+	end
+	store.visited = function(ownerUserId)
+		bloxhub:SettleStoreVisits(ownerUserId, store:VisitsOf(ownerUserId))
+	end
+	StoreNet.new({ store = store, arenas = arenas }):Init()
+	local catalogReady = false
+	task.spawn(function()
+		catalogReady = store:Refresh() or true
+		while true do
+			task.wait(math.max(30, Config.StoreRefreshSeconds))
+			arenas:Sweep()
+			store:Refresh()
+			for _, player in ipairs(Players:GetPlayers()) do
+				syncStore(player)
+			end
+		end
+	end)
 	hub.onPlay = function(player, ownerUserId)
 		local joined, err = core:JoinGame(player, ownerUserId)
 		if not joined and err then
 			player:SetAttribute("AIC_Toast", tostring(err.message) .. "|" .. tostring(os.clock()))
 		elseif joined and player.UserId ~= ownerUserId then
 			bloxhub:RecordRealVisit(ownerUserId, player)
+			local published = bloxhub:PublishedOnPlot(ownerUserId)
+			if published then
+				store:MarkPlayed(player, StoreRules.gameKey(ownerUserId, published)) -- peut noter le jeu
+			end
 		end
 	end
 	local function onJoin(player)
 		task.spawn(function()
 			bloxhub:OnJoin(player)
 			shop:ApplyHardware(player.UserId) -- PC du studio, si le joueur en est le directeur
+			store:OnJoin(player)
+			while not catalogReady do
+				task.wait(0.5)
+			end
+			if player.Parent then
+				syncStore(player)
+			else
+				store:OnLeave(player)
+			end
 		end)
 	end
 	for _, player in ipairs(Players:GetPlayers()) do
@@ -119,9 +182,11 @@ if hub then
 	Players.PlayerAdded:Connect(onJoin)
 	Players.PlayerRemoving:Connect(function(player)
 		bloxhub:OnLeave(player)
+		store:OnLeave(player)
 	end)
 	game:BindToClose(function()
 		bloxhub:SaveAll()
+		store:SaveAll()
 	end)
 	task.spawn(function()
 		local interval = math.max(5, tonumber(Config.EconomyTickSeconds) or 60)
@@ -131,7 +196,6 @@ if hub then
 		end
 	end)
 	-- PC DevOS : s'asseoir au poste de son studio, tester son jeu, revenir au PC
-	local pc = PCService.new({ studios = hub.studios, core = core })
 	PCNet.new({ pc = pc }):Init()
 elseif not Workspace:FindFirstChild("AI_CORE_Lobby") then
 	local lobby = Instance.new("Part")

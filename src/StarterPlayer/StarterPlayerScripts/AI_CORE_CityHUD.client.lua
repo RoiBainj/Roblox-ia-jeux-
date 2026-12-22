@@ -2,7 +2,7 @@
 --[[
 	AI_CORE_CityHUD — écran de jeu en ville.
 
-	  - gros boutons à logo : Boutique et Studios à gauche, Mes jeux à droite ;
+	  - gros boutons à logo : Boutique et Studios à gauche, Jeux (store) et Mes jeux à droite ;
 	  - compteurs : visites et DevBux, en bas à gauche (en haut à gauche au tactile, le joystick
 	    occupe le bas) ;
 	  - Boutique et Mes jeux ouvrent en ville les mêmes applications qu'au PC (AppRegistry). Une
@@ -63,7 +63,8 @@ local right = column("Right", 1, UDim2.new(1, -MARGIN, 0.5, 0))
 
 local shopButton = UITheme.hudButton(left, "Boutique", "boutique", UITheme.Tints.boutique, { LayoutOrder = 1 })
 local studiosButton = UITheme.hudButton(left, "Studios", "studios", UITheme.Tints.bloxhub, { LayoutOrder = 2 })
-local gamesButton = UITheme.hudButton(right, "Mes jeux", "jeux", UITheme.Tints.projets, { LayoutOrder = 1 })
+local storeButton = UITheme.hudButton(right, "Jeux", "bloxhub", C.accent, { LayoutOrder = 1 })
+local gamesButton = UITheme.hudButton(right, "Mes jeux", "jeux", UITheme.Tints.projets, { LayoutOrder = 2 })
 
 -- ------------------------------------------------------------------ compteurs
 
@@ -159,7 +160,7 @@ desktop.ChildRemoved:Connect(function()
 	task.defer(refreshCounters)
 end)
 
-local APPS = { "boutique", "stats" }
+local APPS = { "boutique", "stats", "store" }
 local function closeWindows()
 	for _, id in ipairs(APPS) do
 		if wm:isOpen(id) then
@@ -181,6 +182,15 @@ local function toggleApp(id)
 	wm:open(id)
 	UITheme.play("Open")
 end
+-- ouvre une application en ville depuis un autre script (fiche du jeu quitté, AI_CORE_Store)
+WindowManager.city = function(id)
+	if gui.Enabled and not wm:isVisible(id) then
+		toggleApp(id)
+	end
+end
+storeButton.Activated:Connect(function()
+	toggleApp("store")
+end)
 shopButton.Activated:Connect(function()
 	toggleApp("boutique")
 end)

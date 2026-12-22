@@ -499,10 +499,8 @@ local function deepCopy(v)
 	return out
 end
 
--- Reconstruit un projet sauvegardé sur le terrain de son propriétaire, comme une génération
--- (GameBuilder:Build démarre aussi le runtime). Sans sauvegarde disponible (Studio sans accès aux
--- API), utilise la structure gardée en mémoire depuis la génération de cette session.
-function Core:BuildProjectOnPlot(userId, projectId)
+-- Copie de la structure d'un projet : sauvegarde, sinon mémoire de cette session (Studio sans API).
+function Core:GetProjectStructure(userId, projectId)
 	if not self._initialized then
 		return self:_fail(Code.NotInitialized, "Le AI CORE n'est pas initialisé.")
 	end
@@ -519,7 +517,42 @@ function Core:BuildProjectOnPlot(userId, projectId)
 	if type(structure) ~= "table" then
 		return self:_fail(Code.RequestNotFound, "Projet introuvable : sa sauvegarde n'est pas disponible.")
 	end
+	return deepCopy(structure)
+end
+
+-- Store : construit un jeu dans une zone (créateur fictif zoneUserId) -> requestId | (nil, erreur)
+function Core:BuildInZone(zoneUserId, structure, origin)
+	if not self._initialized then
+		return self:_fail(Code.NotInitialized, "Le AI CORE n'est pas initialisé.")
+	end
 	structure = deepCopy(structure)
+	self._plotBuilds += 1
+	structure.requestId = ("zone_%d_%d"):format(-zoneUserId, self._plotBuilds)
+	structure.userId = zoneUserId
+	structure.origin = origin
+	local result, err = self:_mod("GameBuilder"):Build(structure)
+	if not result then
+		return nil, err
+	end
+	return structure.requestId
+end
+
+function Core:GamePlayers(ownerUserId)
+	return self:_mod("GameBuilder"):PlayersOf(ownerUserId)
+end
+
+function Core:CleanupGame(requestId)
+	return self:_mod("GameBuilder"):Cleanup(requestId)
+end
+
+-- Reconstruit un projet sauvegardé sur le terrain de son propriétaire, comme une génération
+-- (GameBuilder:Build démarre aussi le runtime). Sans sauvegarde disponible (Studio sans accès aux
+-- API), utilise la structure gardée en mémoire depuis la génération de cette session.
+function Core:BuildProjectOnPlot(userId, projectId)
+	local structure, missing = self:GetProjectStructure(userId, projectId)
+	if not structure then
+		return nil, missing
+	end
 	self._plotBuilds += 1
 	structure.requestId = ("plot_%d_%d"):format(userId, self._plotBuilds)
 	structure.userId = userId
