@@ -72,5 +72,21 @@
   "sound:v2_game_hurt": "80261574749711",
   "sound:v2_ui_open": "71916173830604",
   "sound:v2_ui_close": "131114633261728",
-  "sound:v2_city_teleport": "110484948692990"
+  "sound:v2_city_teleport": "110484948692990",
+  "logo:baguette": "88372675995772",
+  "logo:cerveau": "117345177126129",
+  "logo:code": "92681077303802",
+  "logo:discussion": "101173615317407",
+  "logo:envoyer": "126296071609038",
+  "logo:etincelles": "136968525035926",
+  "logo:fusee": "78507431180913",
+  "logo:insecte": "114521534580149",
+  "logo:liste": "93212959285881",
+  "logo:puce": "123729130813510",
+  "logo:robot-code": "132563748469428",
+  "logo:robot-fete": "98268838650399",
+  "logo:robot-pense": "88760796057579",
+  "logo:robot": "140654806950185",
+  "logo:terminal": "89411666003228",
+  "logo:reseau": "127939152008839"
 }

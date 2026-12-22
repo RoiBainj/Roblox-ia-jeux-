@@ -57,7 +57,7 @@ UITheme.Colors = {
 
 -- couleur des tuiles : une par application, une par famille d'articles de la Boutique
 UITheme.Tints = {
-	assistant = Color3.fromRGB(236, 106, 72),
+	assistant = Color3.fromRGB(56, 189, 214), -- cyan : le robot corail ressort dessus
 	projets = Color3.fromRGB(138, 104, 250),
 	bloxhub = Color3.fromRGB(48, 138, 246),
 	stats = Color3.fromRGB(30, 176, 128),
@@ -133,6 +133,23 @@ UITheme.Logos = {
 	materiel = "rbxassetid://129521653430754",
 	pub = "rbxassetid://119315442315099",
 	zone = "rbxassetid://75242080948160",
+	-- mascotte et icônes de l'atelier IA (assets/icones_ia/planche.webp, tools/icons/cut_sheet.py)
+	robot = "rbxassetid://140654806950185",
+	["robot-code"] = "rbxassetid://132563748469428",
+	["robot-pense"] = "rbxassetid://88760796057579",
+	["robot-fete"] = "rbxassetid://98268838650399",
+	terminal = "rbxassetid://89411666003228",
+	code = "rbxassetid://92681077303802",
+	discussion = "rbxassetid://101173615317407",
+	envoyer = "rbxassetid://126296071609038",
+	etincelles = "rbxassetid://136968525035926",
+	reseau = "rbxassetid://127939152008839",
+	puce = "rbxassetid://123729130813510",
+	cerveau = "rbxassetid://117345177126129",
+	baguette = "rbxassetid://88372675995772",
+	liste = "rbxassetid://93212959285881",
+	insecte = "rbxassetid://114521534580149",
+	fusee = "rbxassetid://78507431180913",
 }
 
 local function iconId(name)
@@ -146,6 +163,9 @@ end
 function UITheme.isLogo(name)
 	return name ~= nil and UITheme.Logos[name] ~= nil
 end
+
+-- Identifiant complet d'une icône (pour changer l'image d'un ImageLabel existant), ou nil.
+UITheme.imageId = iconId
 
 -- L'icône a-t-elle un identifiant ? (pour adapter un libellé, ex. « + Nouveau » -> « Nouveau »)
 function UITheme.hasIcon(name)
@@ -516,6 +536,249 @@ function UITheme.burst(parent, count)
 	end
 end
 
+-- ------------------------------------------------------------------ icônes qui réagissent au clic
+
+local function wobble(t, turns) -- oscille puis s'éteint : 0 au début et à la fin
+	return math.sin(2 * math.pi * turns * t) * (1 - t) ^ 2
+end
+local function bell(t) -- monte puis redescend : 0 au début et à la fin
+	return math.sin(math.pi * t)
+end
+local function hops(t, count) -- petits sauts de plus en plus bas
+	return -math.abs(math.sin(math.pi * count * t)) * (1 - t)
+end
+local function easeOut(t)
+	return 1 - (1 - t) ^ 3
+end
+-- sort dans la direction (dx, dy), puis revient par l'autre côté
+local function flyThrough(t, dx, dy)
+	if t < 0.45 then
+		local k = (t / 0.45) ^ 2
+		return dx * k, dy * k, 0, 1 - k, 1 - k
+	end
+	local k = 1 - easeOut((t - 0.45) / 0.55)
+	return -dx * k * 0.7, -dy * k * 0.7, 0, 1 - k, 1 - k
+end
+
+--[[
+	Un mouvement par icône. Reçoit t (0..1), renvoie x, y (en tailles d'icône), rotation (degrés),
+	largeur, hauteur (1 = normale). Doit revenir au repos à t = 1 (vérifié par DevOSTests).
+]]
+local function jelly(t)
+	local s = wobble(t, 3) * 0.32
+	return 0, 0, 0, 1 + s, 1 - s
+end
+local function spin(t)
+	local s = 1 + bell(t) * 0.25
+	return 0, 0, 360 * easeOut(t), s, s
+end
+local function heartbeat(t)
+	local s = 1 - hops(t, 2) * 0.4
+	return 0, 0, 0, s, s
+end
+local function swing(t)
+	return 0, 0, wobble(t, 3) * 28, 1, 1
+end
+local function flip(t) -- carte ou pièce qui se retourne
+	return 0, -bell(t) * 0.25, 0, math.abs(math.cos(2 * math.pi * t)), 1
+end
+local function rattle(t)
+	return wobble(t, 7) * 0.14, 0, wobble(t, 6) * 16, 1, 1
+end
+local function hop(t)
+	local s = wobble(t, 2) * 0.16
+	return 0, hops(t, 2) * 0.55, wobble(t, 2) * 14, 1 - s, 1 + s
+end
+UITheme.Moves = {
+	default = jelly,
+	-- la mascotte
+	robot = hop,
+	["robot-code"] = function(t) -- tape à toute vitesse
+		return 0, -math.abs(wobble(t, 6)) * 0.16, wobble(t, 8) * 6, 1, 1
+	end,
+	["robot-pense"] = function(t) -- penche la tête
+		return 0, 0, -bell(t) * 20 + wobble(t, 2) * 8, 1, 1
+	end,
+	["robot-fete"] = function(t) -- salto
+		return 0, -bell(t) * 0.7, 360 * easeOut(t), 1, 1
+	end,
+	-- l'atelier
+	terminal = flip,
+	code = flip,
+	discussion = function(t)
+		local s = wobble(t, 2) * 0.25
+		return 0, hops(t, 3) * 0.25, wobble(t, 3) * 12, 1 + s, 1 + s
+	end,
+	envoyer = function(t)
+		return flyThrough(t, 1.4, 0)
+	end,
+	etincelles = spin,
+	reseau = spin,
+	puce = rattle, -- court-circuit
+	cerveau = heartbeat,
+	baguette = function(t) -- coup de baguette
+		return 0, -bell(t) * 0.15, wobble(t, 2) * 48, 1, 1
+	end,
+	liste = function(t) -- coup de tampon
+		local s = 1 + wobble(t, 1) * 0.5
+		return 0, 0, wobble(t, 2) * 8, s, s
+	end,
+	insecte = function(t) -- détale à gauche et à droite
+		return wobble(t, 2) * 0.6, hops(t, 6) * 0.12, wobble(t, 6) * 22, 1, 1
+	end,
+	fusee = function(t) -- décolle, revient par le bas
+		return flyThrough(t, 0.7, -1.5)
+	end,
+	-- la ville et les jeux
+	boutique = swing,
+	studios = function(t) -- l'immeuble pousse
+		local s = wobble(t, 2) * 0.35
+		return 0, -s / 2, 0, 1 - s, 1 + s
+	end,
+	jeux = rattle,
+	stats = hop,
+	projets = swing,
+	devbux = flip,
+	-- icônes blanches des boutons
+	send = function(t)
+		return flyThrough(t, 1.4, -0.6)
+	end,
+	exit = function(t)
+		return flyThrough(t, 1.2, 0)
+	end,
+	replay = spin,
+	generate = spin,
+	game = rattle,
+	heart = heartbeat,
+	bell = swing,
+}
+
+-- Clics rapprochés : le son monte et les étincelles se multiplient.
+local comboCount, comboAt = 0, -10
+local function nextCombo()
+	local now = os.clock()
+	comboCount = now - comboAt < 0.7 and math.min(comboCount + 1, 8) or 0
+	comboAt = now
+	return comboCount
+end
+
+-- Étincelles et onde qui partent du centre d'une image. Purement décoratif, détruit tout seul.
+local function sparks(img, count)
+	local parent = img.Parent
+	local size = img.Size.X.Offset
+	local center = img.Position
+		+ UDim2.fromOffset((0.5 - img.AnchorPoint.X) * size, (0.5 - img.AnchorPoint.Y) * img.Size.Y.Offset)
+	local C = UITheme.Colors
+	local palette = { C.accent2, C.accent, Color3.fromRGB(116, 226, 240), Color3.fromRGB(214, 132, 250), C.text }
+
+	local ring = Instance.new("Frame")
+	ring.Name = "Ring"
+	ring.BackgroundTransparency = 1
+	ring.AnchorPoint = Vector2.new(0.5, 0.5)
+	ring.Position = center
+	ring.Size = UDim2.fromOffset(size * 0.6, size * 0.6)
+	ring.ZIndex = img.ZIndex
+	corner(ring, 1000)
+	local line = Instance.new("UIStroke")
+	line.Color = C.text
+	line.Thickness = 3
+	line.Parent = ring
+	ring.Parent = parent
+	UITheme.tween(ring, 0.35, { Size = UDim2.fromOffset(size * 1.7, size * 1.7) })
+	UITheme.tween(line, 0.35, { Transparency = 1, Thickness = 0 })
+	task.delay(0.4, function()
+		ring:Destroy()
+	end)
+
+	for i = 1, count do
+		local bit = Instance.new("Frame")
+		local px = math.random(5, 9)
+		bit.Name = "Spark"
+		bit.AnchorPoint = Vector2.new(0.5, 0.5)
+		bit.Position = center
+		bit.Size = UDim2.fromOffset(px, px)
+		bit.Rotation = 45
+		bit.BackgroundColor3 = palette[i % #palette + 1]
+		bit.BorderSizePixel = 0
+		bit.ZIndex = img.ZIndex + 1
+		corner(bit, i % 2 == 0 and px or 1) -- ronds et losanges
+		bit.Parent = parent
+		local angle = (i + math.random() * 0.7) / count * 2 * math.pi
+		local reach = size * (0.7 + math.random() * 0.5) + 10
+		UITheme.tween(bit, 0.5, {
+			Position = center + UDim2.fromOffset(math.cos(angle) * reach, math.sin(angle) * reach),
+			Size = UDim2.fromOffset(0, 0),
+			Rotation = 45 + math.random(-180, 180),
+		}, Enum.EasingStyle.Quint)
+		task.delay(0.55, function()
+			bit:Destroy()
+		end)
+	end
+end
+
+-- Place d'une icône au repos. À utiliser à la place de Position dès qu'elle peut être animée :
+-- un changement de mise en page pendant l'animation n'est pas perdu.
+local rest = setmetatable({}, { __mode = "k" }) -- image -> { position, size, token }
+local function setHome(img, position)
+	local entry = rest[img]
+	if entry then
+		entry.position = position
+	else
+		img.Position = position
+	end
+end
+
+-- Joue le mouvement de l'icône `name` sur l'image, avec étincelles. Relançable à tout moment.
+function UITheme.animateIcon(img, name, combo)
+	if reducedMotion() or not img.Parent or not img.Visible then
+		return
+	end
+	local entry = rest[img]
+	if not entry then
+		entry = { position = img.Position, size = img.Size, token = 0 }
+		rest[img] = entry
+	end
+	entry.token += 1
+	local token, started = entry.token, os.clock()
+	local move = UITheme.Moves[name] or UITheme.Moves.default
+	img.Position, img.Size, img.Rotation = entry.position, entry.size, 0
+	sparks(img, 7 + (combo or 0))
+	task.spawn(function()
+		while entry.token == token and img.Parent do
+			local t = math.min((os.clock() - started) / 0.65, 1)
+			if t >= 1 then
+				img.Position, img.Size, img.Rotation = entry.position, entry.size, 0
+				rest[img] = nil
+				return
+			end
+			local x, y, rotation, sx, sy = move(t)
+			local w, h = entry.size.X.Offset, entry.size.Y.Offset
+			-- l'icône grandit autour de son centre, quel que soit son point d'ancrage
+			img.Position = entry.position
+				+ UDim2.fromOffset(
+					x * w + (img.AnchorPoint.X - 0.5) * (sx - 1) * w,
+					y * h + (img.AnchorPoint.Y - 0.5) * (sy - 1) * h
+				)
+			img.Size = UDim2.fromOffset(w * sx, h * sy)
+			img.Rotation = rotation
+			RunService.Heartbeat:Wait()
+		end
+	end)
+end
+
+-- Bouton fait main (hors depthButton) : son + animation de son icône à chaque clic.
+function UITheme.clickIcon(button, img, name, sound)
+	button.Activated:Connect(function()
+		local combo = nextCombo()
+		if sound ~= false then
+			UITheme.play("Press", 1 + combo * 0.06)
+		end
+		if img then
+			UITheme.animateIcon(img, name, combo)
+		end
+	end)
+end
+
 -- ------------------------------------------------------------------ tuiles et cartes
 
 --[[
@@ -733,7 +996,9 @@ end
 	Désactiver : bouton:SetAttribute("Disabled", true).
 	Options : sound = false pour couper les sons, radius (px, défaut 9),
 	          icon = "<nom>" (UITheme.Icons) : icône teintée comme le texte, centrée avec lui ;
-	          bouton sans texte = icône seule centrée. Sans identifiant : texte seul, inchangé.
+	          bouton sans texte = icône seule centrée. Sans identifiant : texte seul, inchangé ;
+	          iconSize (16 ; 24 pour un logo) ; stack = true : icône au-dessus du texte.
+	À chaque clic, l'icône joue son mouvement (UITheme.Moves) avec des étincelles.
 ]]
 function UITheme.depthButton(parent, text, color, props, options)
 	options = options or {}
@@ -792,7 +1057,7 @@ function UITheme.depthButton(parent, text, color, props, options)
 	scale.Parent = root
 
 	local ICON_GAP = 6
-	local iconSize = options.iconSize or 16
+	local iconSize = options.iconSize or (UITheme.isLogo(options.icon) and 24 or 16)
 	local icon = UITheme.icon(options.icon, iconSize)
 	if icon then
 		icon.AnchorPoint = Vector2.new(0, 0.5)
@@ -833,7 +1098,7 @@ function UITheme.depthButton(parent, text, color, props, options)
 	local function settle(duration, style)
 		local y = pressed and DEPTH or (hovered and root:GetAttribute("Disabled") ~= true and -1 or 0)
 		UITheme.tween(top, duration, { Position = UDim2.fromOffset(0, y) }, style)
-		UITheme.tween(scale, duration, { Scale = pressed and 0.98 or 1 }, style)
+		UITheme.tween(scale, duration, { Scale = pressed and 0.94 or 1 }, style)
 	end
 
 	-- icône + texte forment un seul groupe centré (ou calé à gauche si le texte l'est)
@@ -844,7 +1109,13 @@ function UITheme.depthButton(parent, text, color, props, options)
 		local label = root.Text
 		if label == "" then
 			pad.PaddingLeft = UDim.new(0, 10)
-			icon.Position = UDim2.new(0.5, -iconSize / 2, 0.5, 0)
+			setHome(icon, UDim2.new(0.5, -iconSize / 2, 0.5, 0))
+			return
+		end
+		if options.stack then
+			pad.PaddingLeft, pad.PaddingRight = UDim.new(0, 2), UDim.new(0, 2)
+			pad.PaddingTop = UDim.new(0, icon.IsLoaded and iconSize or 0)
+			setHome(icon, UDim2.new(0.5, -iconSize / 2, 0, 3 + iconSize / 2))
 			return
 		end
 		local w = UITheme.textWidth(label, root.TextSize, root.Font)
@@ -862,10 +1133,10 @@ function UITheme.depthButton(parent, text, color, props, options)
 		end
 		pad.PaddingLeft = UDim.new(0, 10 + iconSize + ICON_GAP)
 		if root.TextXAlignment == Enum.TextXAlignment.Left then
-			icon.Position = UDim2.new(0, 10, 0.5, 0)
+			setHome(icon, UDim2.new(0, 10, 0.5, 0))
 		else
 			-- centre du texte = milieu de la zone utile (décalée de iconSize + gap / 2)
-			icon.Position = UDim2.new(0.5, (iconSize + ICON_GAP) / 2 - w / 2 - ICON_GAP - iconSize, 0.5, 0)
+			setHome(icon, UDim2.new(0.5, (iconSize + ICON_GAP) / 2 - w / 2 - ICON_GAP - iconSize, 0.5, 0))
 		end
 	end
 
@@ -938,8 +1209,19 @@ function UITheme.depthButton(parent, text, color, props, options)
 		paint(true)
 	end)
 	root.Activated:Connect(function()
+		if root:GetAttribute("Disabled") == true then
+			if options.sound ~= false then
+				UITheme.play("Fail")
+			end
+			return
+		end
+		local combo = nextCombo()
 		if options.sound ~= false then
-			UITheme.play(root:GetAttribute("Disabled") == true and "Fail" or "Press")
+			UITheme.play("Press", 1 + combo * 0.06)
+		end
+		local img = icon or options.clickImage and options.clickImage()
+		if img then
+			UITheme.animateIcon(img, options.icon or options.clickName, combo)
 		end
 	end)
 
@@ -965,10 +1247,18 @@ end
 
 -- Gros bouton carré : logo au centre, nom écrit sur le bas du bouton.
 function UITheme.hudButton(parent, text, logo, color, props)
-	local button = UITheme.depthButton(parent, "", color, props, { radius = 20, depth = 5, outline = 3 })
+	local img = UITheme.icon(logo, 58)
+	local button = UITheme.depthButton(parent, "", color, props, {
+		radius = 20,
+		depth = 5,
+		outline = 3,
+		clickName = logo,
+		clickImage = function()
+			return img
+		end,
+	})
 	button.Size = UDim2.fromOffset(84, 89)
 	local top = button:FindFirstChild("Top")
-	local img = UITheme.icon(logo, 58)
 	if img then
 		img.AnchorPoint = Vector2.new(0.5, 0.5)
 		img.Position = UDim2.new(0.5, 0, 0.5, -7)

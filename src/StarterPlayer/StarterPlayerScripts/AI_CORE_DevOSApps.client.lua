@@ -274,7 +274,7 @@ local function mountBloxHub(container)
 		Size = UDim2.fromOffset(130, 34),
 		TextSize = 14,
 		Font = UITheme.Font,
-	}, { icon = "send" })
+	}, { icon = "fusee" })
 	ui.updateButton = UITheme.depthButton(actions, "Mettre à jour…", C.steel, {
 		Size = UDim2.fromOffset(150, 34),
 		TextSize = 14,
@@ -937,7 +937,7 @@ function boutique.render()
 			status = itemStatus(it),
 			lockText = ("Niveau %d requis"):format(it.level),
 			tint = UITheme.Tints[it.kind],
-			icon = it.kind == "tool" and "outil" or "materiel",
+			icon = it.kind == "tool" and "reseau" or "materiel",
 		}, buy(it))
 	end
 

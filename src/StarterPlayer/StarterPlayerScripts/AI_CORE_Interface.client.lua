@@ -125,6 +125,11 @@ local function button(parent, text, color, props, icon)
 	return UITheme.depthButton(parent, text, color, props, icon and { icon = icon } or nil)
 end
 
+-- largeur d'un bouton à logo : marges + logo + écart + texte
+local function iconWidth(text, iconSize)
+	return math.ceil(UITheme.textWidth(text, 13, UITheme.Font)) + (iconSize or 24) + 28
+end
+
 local function padded(frame, top, side)
 	local p = Instance.new("UIPadding")
 	p.PaddingTop, p.PaddingBottom = UDim.new(0, top), UDim.new(0, top)
@@ -164,7 +169,7 @@ panel.Visible = false
 panel.Parent = gui
 UITheme.stylePanel(panel, 14)
 local sizeLimit = Instance.new("UISizeConstraint")
-sizeLimit.MinSize = Vector2.new(340, 560)
+sizeLimit.MinSize = Vector2.new(340, 584)
 sizeLimit.MaxSize = Vector2.new(520, 800)
 sizeLimit.Parent = panel
 -- petits écrans (téléphone en paysage ≈ 375 px de haut) : le panneau doit tenir en entier,
@@ -209,19 +214,57 @@ gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitPanel)
 task.defer(fitPanel)
 padded(panel, 14, 14)
 
--- en-tête : pastille corail + titre, sous-titre en chasse fixe (comme l'en-tête de Claude Code)
-local logo = Instance.new("Frame")
-logo.Size = UDim2.fromOffset(10, 10)
-logo.Position = UDim2.fromOffset(0, 5)
-logo.BackgroundColor3 = COLORS.accent
-logo.BorderSizePixel = 0
-logo.Parent = panel
-corner(logo, 3)
+-- en-tête : la mascotte (elle change de pose selon ce que fait l'IA, et réagit au clic) + titre
+local mascotButton = Instance.new("TextButton")
+mascotButton.Name = "Mascot"
+mascotButton.BackgroundTransparency = 1
+mascotButton.Text = ""
+mascotButton.Position = UDim2.fromOffset(0, -6)
+mascotButton.Size = UDim2.fromOffset(42, 42)
+mascotButton.Parent = panel
+local mascot = UITheme.icon("robot", 42)
+local pose = "robot"
+local function setPose(name)
+	if mascot and pose ~= name then
+		pose = name
+		mascot.Image = UITheme.imageId(name)
+		UITheme.animateIcon(mascot, name)
+	end
+end
+if mascot then
+	mascot.AnchorPoint = Vector2.new(0.5, 0.5)
+	mascot.Position = UDim2.fromScale(0.5, 0.5)
+	mascot.Parent = mascotButton
+	-- cliquer sur le robot : il fait son numéro, puis reprend sa pose
+	local POSES = { "robot", "robot-fete", "robot-pense", "robot-code" }
+	local clicks = 0
+	mascotButton.Activated:Connect(function()
+		clicks += 1
+		local token = clicks
+		local shown = POSES[clicks % #POSES + 1]
+		mascot.Image = UITheme.imageId(shown)
+		UITheme.play("Press", 1 + (clicks % #POSES) * 0.12)
+		UITheme.animateIcon(mascot, shown, 3)
+		task.delay(1.6, function()
+			if token == clicks then
+				mascot.Image = UITheme.imageId(pose)
+			end
+		end)
+	end)
+	-- poses chargées d'avance : pas de clignotement au premier changement
+	task.spawn(function()
+		local ids = {}
+		for _, name in ipairs(POSES) do
+			table.insert(ids, UITheme.imageId(name))
+		end
+		game:GetService("ContentProvider"):PreloadAsync(ids)
+	end)
+end
 label(panel, {
 	Text = "AI Studio",
 	Font = UITheme.Font,
-	TextSize = 18,
-	Position = UDim2.fromOffset(18, 0),
+	TextSize = 20,
+	Position = UDim2.fromOffset(50, 7),
 	Size = UDim2.new(0.5, 0, 0, 20),
 })
 local headerMeta = label(panel, {
@@ -230,51 +273,36 @@ local headerMeta = label(panel, {
 	TextSize = 13,
 	TextColor3 = COLORS.faint,
 	TextXAlignment = Enum.TextXAlignment.Right,
-	Position = UDim2.new(0.4, 0, 0, 3),
+	Position = UDim2.new(0.4, 0, 0, 10),
 	Size = UDim2.new(0.6, 0, 0, 16),
 	TextTruncate = Enum.TextTruncate.AtEnd,
 	TextWrapped = false,
 })
 
--- rangée : mode (contrôle segmenté), puis actions secondaires. Sans icônes : à la largeur du
--- panneau (42 % de l'écran) la plupart des onglets n'ont pas la place, et une rangée à moitié
--- iconée est moins lisible qu'une rangée de texte.
-local modeComplete = button(panel, "Jeu complet", COLORS.accent, {
-	Position = UDim2.fromOffset(0, 30),
-	Size = UDim2.new(0.24, -3, 0, 28),
-	TextSize = 13,
-})
-local modeCustom = button(panel, "Mécanique", COLORS.steel, {
-	Position = UDim2.new(0.24, 0, 0, 30),
-	Size = UDim2.new(0.2, -3, 0, 28),
-	TextSize = 13,
-})
-local newButton = button(panel, "+ Nouveau", COLORS.steel, {
-	Position = UDim2.new(0.44, 0, 0, 30),
-	Size = UDim2.new(0.18, -3, 0, 28),
-	TextSize = 13,
-})
-local historyButton = button(panel, "Historique", COLORS.steel, {
-	Position = UDim2.new(0.62, 0, 0, 30),
-	Size = UDim2.new(0.19, -3, 0, 28),
-	TextSize = 13,
-})
-local catalogButton = button(panel, "Catalogue", COLORS.steel, {
-	Position = UDim2.new(0.81, 0, 0, 30),
-	Size = UDim2.new(0.19, 0, 0, 28),
-	TextSize = 13,
-})
+-- rangée d'onglets de même largeur, logo au-dessus du texte : mode, puis actions secondaires
+local function topTab(index, text, color, icon)
+	return UITheme.depthButton(panel, text, color, {
+		Position = UDim2.new((index - 1) * 0.2, index > 1 and 2 or 0, 0, 40),
+		Size = UDim2.new(0.2, -4, 0, 47),
+		TextSize = 13,
+	}, { icon = icon, iconSize = 26, stack = true })
+end
+local modeComplete = topTab(1, "Jeu complet", COLORS.accent, "cerveau")
+local modeCustom = topTab(2, "Mécanique", COLORS.steel, "puce")
+local newButton = topTab(3, "Nouveau", COLORS.steel, "etincelles")
+local historyButton = topTab(4, "Historique", COLORS.steel, "discussion")
+local catalogButton = topTab(5, "Catalogue", COLORS.steel, "liste")
 
 local divider = Instance.new("Frame")
 divider.BackgroundColor3 = COLORS.border
 divider.BackgroundTransparency = 0.4
 divider.BorderSizePixel = 0
-divider.Position = UDim2.fromOffset(0, 68)
+divider.Position = UDim2.fromOffset(0, 93)
 divider.Size = UDim2.new(1, 0, 0, 1)
 divider.Parent = panel
 
 -- transcript de la conversation
-local CHAT_TOP, CHAT_H = 78, 180
+local CHAT_TOP, CHAT_H = 102, 180
 local chatScroll = scrollList(panel, UDim2.fromOffset(0, CHAT_TOP), UDim2.new(1, 0, 0, CHAT_H), 10)
 chatScroll.BackgroundTransparency = 1 -- le transcript se lit directement sur la fenêtre
 chatScroll:FindFirstChildOfClass("UIStroke").Enabled = false
@@ -368,34 +396,35 @@ actionsLayout.Parent = actions
 
 -- Tester : quitte le PC et lance le jeu construit (« Retour au PC » dans le HUD pour revenir)
 local testButton = button(actions, "Tester", COLORS.steel, {
-	Size = UDim2.fromOffset(UITheme.hasIcon("game") and 92 or 72, 30),
+	Size = UDim2.fromOffset(iconWidth("Tester"), 30),
 	TextSize = 13,
 	LayoutOrder = 0,
 	Visible = false,
-}, "game")
+}, "insecte")
 -- Publier : ouvre l'app BloxHub sur le formulaire de publication du jeu construit
 local publishButton = button(actions, "Publier", COLORS.steel, {
-	Size = UDim2.fromOffset(UITheme.hasIcon("send") and 96 or 78, 30),
+	Size = UDim2.fromOffset(iconWidth("Publier"), 30),
 	TextSize = 13,
 	LayoutOrder = 0,
 	Visible = false,
-}, "send")
+}, "fusee")
 local cancelButton = button(actions, "Annuler", COLORS.steel, {
 	Size = UDim2.fromOffset(UITheme.hasIcon("stop") and 96 or 78, 30),
 	TextSize = 13,
 	LayoutOrder = 1,
 }, "stop")
 local goButton = button(actions, "Générer", COLORS.steel, {
-	Size = UDim2.fromOffset(UITheme.hasIcon("generate") and 98 or 78, 30),
+	Size = UDim2.fromOffset(iconWidth("Générer"), 30),
 	TextSize = 13,
 	LayoutOrder = 2,
-}, "generate")
-local sendButton = button(actions, "Envoyer", COLORS.accent, {
-	Size = UDim2.fromOffset(UITheme.hasIcon("send") and 106 or 92, 30),
+}, "baguette")
+-- ce logo est une barre très large : affiché plus grand que les autres
+local sendButton = UITheme.depthButton(actions, "Envoyer", COLORS.accent, {
+	Size = UDim2.fromOffset(iconWidth("Envoyer", 40), 30),
 	TextSize = 13,
 	Font = UITheme.Font,
 	LayoutOrder = 3,
-}, "send")
+}, { icon = "envoyer", iconSize = 40 })
 
 -- suivi de la génération (chasse fixe, comme la sortie d'un terminal)
 local STATUS_TOP = COMPOSER_TOP + 116
@@ -426,6 +455,8 @@ local emptyHint = label(panel, {
 	Size = scroll.Size - UDim2.fromOffset(24, 0),
 	ZIndex = 2,
 })
+
+UITheme.labelIcon(emptyHint, "terminal", { size = 34, gap = 10 })
 
 -- ------------------------------------------------------------------ état local
 
@@ -505,15 +536,19 @@ local function setTyping(on)
 	local row = Instance.new("Frame")
 	row.Name = "Typing"
 	row.BackgroundTransparency = 1
-	row.Size = UDim2.new(1, 0, 0, 20)
+	row.Size = UDim2.new(1, 0, 0, 28)
 	row.LayoutOrder = 1e6 -- toujours sous le dernier message
 	row.Parent = chatScroll
 	typingRow = row
+	local thinker = UITheme.icon("robot-pense", 26)
+	if thinker then
+		thinker.Parent = row
+	end
 	local dots = {}
 	for i = 1, 3 do
 		local dot = Instance.new("Frame")
 		dot.Size = UDim2.fromOffset(7, 7)
-		dot.Position = UDim2.fromOffset(4 + (i - 1) * 12, 8)
+		dot.Position = UDim2.fromOffset(36 + (i - 1) * 12, 12)
 		dot.BackgroundColor3 = COLORS.accent
 		dot.BorderSizePixel = 0
 		dot.Parent = row
@@ -525,7 +560,7 @@ local function setTyping(on)
 		while typingRow == row and os.clock() - started < 20 do -- garde-fou : réponse perdue
 			for i, dot in ipairs(dots) do
 				local wave = math.max(0, math.sin((os.clock() - started) * 7 - i * 0.9))
-				dot.Position = UDim2.fromOffset(4 + (i - 1) * 12, 8 - wave * 5)
+				dot.Position = UDim2.fromOffset(36 + (i - 1) * 12, 12 - wave * 6)
 			end
 			task.wait()
 		end
@@ -551,6 +586,9 @@ local function addBubble(role, text, color)
 	row.LayoutOrder = chatOrder
 	row.Parent = chatScroll
 	local bubble
+	if not isUser and not isActive(currentState) and pose == "robot-pense" and not color then
+		setPose("robot") -- la réponse est là : la mascotte ne réfléchit plus
+	end
 	if isUser then
 		bubble = label(row, {
 			Text = text,
@@ -565,18 +603,17 @@ local function addBubble(role, text, color)
 		corner(bubble, 10)
 		padded(bubble, 8, 12)
 	else
-		local dot = Instance.new("Frame")
-		dot.Size = UDim2.fromOffset(8, 8)
-		dot.Position = UDim2.fromOffset(2, 5)
-		dot.BackgroundColor3 = color or COLORS.accent
-		dot.BorderSizePixel = 0
-		dot.Parent = row
-		corner(dot, 4)
+		-- la mascotte parle ; pensive quand le message est coloré (avertissement, erreur)
+		local face = UITheme.icon(color and "robot-pense" or "robot", 28)
+		if face then
+			face.Position = UDim2.fromOffset(0, -4)
+			face.Parent = row
+		end
 		bubble = label(row, {
 			Text = text,
 			TextColor3 = color or COLORS.text,
-			Position = UDim2.fromOffset(18, 0),
-			Size = UDim2.new(1, -18, 0, 0),
+			Position = UDim2.fromOffset(36, 2),
+			Size = UDim2.new(1, -36, 0, 0),
 			AutomaticSize = Enum.AutomaticSize.Y,
 			LineHeight = 1.1,
 		})
@@ -631,8 +668,12 @@ local function render(status)
 	currentRequestId = status.id
 	if status.state ~= currentState then
 		-- sons de résultat : uniquement sur l'état confirmé par le serveur, jamais au clic
+		setPose(
+			isActive(status.state) and "robot-code" or status.state == "Completed" and "robot-fete" or "robot-pense"
+		)
 		if status.state == "Completed" then
 			UITheme.play("Success")
+			UITheme.burst(panel, 30)
 		elseif status.state == "Failed" then
 			UITheme.play("Fail")
 		end
@@ -958,6 +999,7 @@ function sendMessage(text)
 	end
 	hideOverlays()
 	showMessage("Message envoyé...", COLORS.accent)
+	setPose("robot-pense")
 	setTyping(true)
 	requestRemote:FireServer("Chat", { message = text, mode = mode, conversationId = currentChat })
 end
@@ -996,6 +1038,7 @@ newButton.Activated:Connect(function()
 	end
 	currentChat, currentRequestId, currentState = nil, nil, nil
 	hasBuilt = false
+	setPose("robot")
 	hideOverlays()
 	renderChips()
 	showGreeting()
@@ -1014,7 +1057,7 @@ local panelShadow = panel:FindFirstChildOfClass("UIShadow") -- la fenêtre DevOS
 AppRegistry.register({
 	id = "assistant",
 	title = "Assistant IA",
-	icon = "assistant",
+	icon = "robot",
 	order = 1,
 	size = UDim2.fromScale(0.46, 0.92),
 	mount = function(container)
@@ -1064,7 +1107,7 @@ end
 AppRegistry.register({
 	id = "projets",
 	title = "Mes projets",
-	icon = "projets",
+	icon = "code",
 	order = 2,
 	size = UDim2.fromScale(0.42, 0.8),
 	mount = function(container)

@@ -123,7 +123,7 @@ def write_theme(done):
         kind, name = entry.split(":", 1)
         lua_key = f'["{name}"]' if "-" in name else name
         if kind == "sound":
-            lua_key = SOUND_KEYS[name]
+            lua_key = SOUND_KEYS[name.removeprefix("v2_")]  # v2_ : remplace la première version
         pattern = re.compile(r"(\n\t" + re.escape(lua_key) + r' = )"[^"\n]*"')
         new, n = pattern.subn(lambda m: f'{m.group(1)}"rbxassetid://{asset_id}"', text, count=1)
         if n != 1:

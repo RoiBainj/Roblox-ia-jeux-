@@ -78,6 +78,18 @@ return function()
 		label:Destroy()
 	end)
 
+	T:test("UITheme.Moves : chaque icône revient au repos", function()
+		for name, move in pairs(UITheme.Moves) do
+			for _, t in ipairs({ 0, 1 }) do
+				local x, y, rotation, sx, sy = move(t)
+				local still = math.abs(x) < 0.01 and math.abs(y) < 0.01 and math.abs(sx - 1) < 0.01
+				ok(still and math.abs(sy - 1) < 0.01, name .. " : place et taille à t = " .. t)
+				local turn = rotation % 360
+				ok(math.min(turn, 360 - turn) < 0.5, name .. " : rotation à t = " .. t)
+			end
+		end
+	end)
+
 	T:test("WindowManager : open deux fois → une fenêtre", function()
 		local wm, desktop, mounts = setup()
 		local w1 = wm:open("a")

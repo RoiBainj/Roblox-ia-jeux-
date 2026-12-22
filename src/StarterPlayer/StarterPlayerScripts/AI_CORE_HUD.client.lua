@@ -156,7 +156,7 @@ local returnButton = UITheme.depthButton(toastGui, "Retour au PC", COLORS.accent
 	Size = UDim2.fromOffset(160, 40),
 	TextSize = 16,
 	Visible = false,
-}, { icon = "studio" })
+}, { icon = "code" })
 
 -- Tactile : le joystick occupe le bas gauche. Les boutons montent au milieu de l'écran, l'un sous
 -- l'autre, avec des cibles plus grandes. Suit l'appareil en direct (manette, clavier branché).

@@ -453,10 +453,10 @@ local function rebuildApps()
 		local id = app.id
 		local button, dot = taskButton("App_" .. id, i)
 		local letter = app.title:sub(1, 1)
-		springy(
-			button,
+		local dockTile =
 			UITheme.tile(button, { color = UITheme.Tints[id], size = 38, icon = app.icon, letter = letter })
-		)
+		springy(button, dockTile)
+		UITheme.clickIcon(button, dockTile:FindFirstChild("Icon"), app.icon, false) -- son : Open / Close
 		button.Activated:Connect(function()
 			setMenu(false)
 			openFromTaskbar(id)
