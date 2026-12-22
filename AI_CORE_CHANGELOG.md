@@ -44,4 +44,5 @@
 - Piège Roblox constaté en Play : `IsLoaded` n'émet pas de signal de changement, et une image rognée hors de sa zone ne se charge pas. `UITheme` surveille donc le chargement (`whenLoaded`).
 - Vérifié (place d'aperçu locale, logos injectés) : 155 tests réussis, 0 échec ; stylua, selene 0/0 ; Play sur ordinateur, iPhone 6 Plus et iPhone 7 simulés ; aucun texte débordant sur les écrans ouverts (ville, HUD, Assistant).
 - luau-lsp : 2 alertes, sur des lignes non modifiées ici (`Core.lua:524`, `AI_CORE_Interface.client.lua:955`).
-- **Non vérifié** : logos chargés depuis Roblox dans la place publiée, invitation de studio, onglet Publicité, vrai téléphone. **Non publié.**
+- **Non vérifié** : logos chargés depuis Roblox dans la place publiée, invitation de studio, onglet Publicité, vrai téléphone.
+- **Publié le 2026-12-22 : version 13** de la place `100553233811972` (`Published`, commit 7ac5395, `RobloxAIStudio_test48.rbxl`). Contient aussi les 10 sons Sonniss de la version 12. Expérience toujours privée. Pas encore contrôlé en jeu dans la place publiée.
