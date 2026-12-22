@@ -17,6 +17,7 @@ local PCNet = require(script.World.PC.PCNet)
 local PlayerProfile = require(script.Economy.PlayerProfile)
 local BloxHubService = require(script.Economy.BloxHubService)
 local EconomyNet = require(script.Economy.EconomyNet)
+local ShopService = require(script.Economy.ShopService)
 
 -- Hub : place centrale + une base (studio + terrain) par joueur. Chaque jeu est construit dans
 -- la base de son créateur.
@@ -40,12 +41,29 @@ if hub then
 	hub:Start()
 	-- BloxHub : profils joueurs (DevBux, jeux publiés), simulation des visites, vraies visites
 	local Players = game:GetService("Players")
+	local shop
 	local bloxhub = BloxHubService.new({
 		profiles = PlayerProfile.new(),
 		core = core,
 		studios = hub.studios,
+		-- bonus du PC : celui du studio du joueur (acheté par le directeur en Boutique)
+		pcTierOf = function(userId)
+			local index = hub.studios:RoleOf(userId)
+			return (index and shop) and shop:PCTierOf(index) or 1
+		end,
 	})
-	EconomyNet.new({ bloxhub = bloxhub }):Init()
+	shop = ShopService.new({
+		bloxhub = bloxhub,
+		studios = hub.studios,
+		onHardware = function(index, tier)
+			local folder = workspace:FindFirstChild("AI_CORE_Hub")
+			local base = folder and folder:FindFirstChild("Base_" .. index)
+			if base then
+				base:SetAttribute("AIC_PCTier", tier)
+			end
+		end,
+	})
+	EconomyNet.new({ bloxhub = bloxhub, shop = shop }):Init()
 	-- Boutique : l'Assistant IA n'utilise que les décors débloqués par le joueur
 	core:SetProfileSource(function(userId)
 		return bloxhub:GetProfile(userId)
@@ -61,6 +79,7 @@ if hub then
 	local function onJoin(player)
 		task.spawn(function()
 			bloxhub:OnJoin(player)
+			shop:ApplyHardware(player.UserId) -- PC du studio, si le joueur en est le directeur
 		end)
 	end
 	for _, player in ipairs(Players:GetPlayers()) do

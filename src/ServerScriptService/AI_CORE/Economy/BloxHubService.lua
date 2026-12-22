@@ -3,7 +3,7 @@
 	BloxHubService — la plateforme BloxHub côté serveur : publier ses jeux, les mettre à jour,
 	choisir celui qui est sur le terrain, simuler les visites et gagner des DevBux.
 
-	BloxHubService.new({ profiles, core, studios, filter?, clock?, rng?, spawn? })
+	BloxHubService.new({ profiles, core, studios, filter?, clock?, rng?, spawn?, pcTierOf? })
 		profiles : PlayerProfile ; core : GetLastDraft / GetPlotProjectId / BuildProjectOnPlot ;
 		studios : RoleOf ; filter(text, userId) -> texte filtré | nil (TextService par défaut)
 
@@ -53,6 +53,9 @@ function BloxHubService.new(deps)
 		_clock = deps.clock or os.time,
 		_rng = deps.rng or Random.new(),
 		_spawn = deps.spawn or task.spawn,
+		_pcTierOf = deps.pcTierOf or function()
+			return 1
+		end, -- userId -> PC du studio du joueur (1 à 5)
 		_loaded = {}, -- userId -> profile
 		_players = {}, -- userId -> player
 		_lastVisit = {}, -- "owner:visitor" -> moment de la dernière vraie visite comptée
@@ -65,6 +68,12 @@ end
 -- profil chargé d'un joueur connecté (ou nil) : achats, solde... (Core : décors débloqués)
 function BloxHubService:GetProfile(userId)
 	return self._loaded[userId]
+end
+
+-- après une modification externe du profil (achat en Boutique) : attributs, état, sauvegarde
+function BloxHubService:Commit(userId)
+	self:_refreshAttributes(userId)
+	self:_saveLater(userId)
 end
 
 function BloxHubService:_profile(userId)
@@ -102,10 +111,11 @@ function BloxHubService:_saveLater(userId)
 end
 
 -- applique `minutes` de simulation à tous les jeux d'un profil ; retourne les DevBux gagnés
-function BloxHubService:_simulate(profile, minutes, now)
+function BloxHubService:_simulate(profile, minutes, now, userId)
 	local earned = 0
+	local tier = userId and self._pcTierOf(userId) or 1
 	for _, g in ipairs(profile.games) do
-		local r = Rules.tick(g, minutes, now, self._rng)
+		local r = Rules.tick(g, minutes, now, self._rng, tier)
 		g.stats.visits += r.visits
 		g.stats.likes += r.likes
 		g.stats.devbux += r.devbux
@@ -153,7 +163,7 @@ function BloxHubService:OnJoin(player)
 	local now = self._clock()
 	local away = math.min((now - (tonumber(profile.lastSeen) or now)) / 60, Rules.MAX_CATCHUP_MIN)
 	if away >= 1 and #profile.games > 0 then
-		self:_simulate(profile, away, now)
+		self:_simulate(profile, away, now, userId)
 		profile.dirty = true
 	end
 	profile.lastSeen = now
@@ -334,7 +344,7 @@ function BloxHubService:TickAll(minutes)
 	local now = self._clock()
 	for userId, profile in pairs(self._loaded) do
 		if #profile.games > 0 then
-			self:_simulate(profile, minutes, now)
+			self:_simulate(profile, minutes, now, userId)
 			profile.dirty = true
 			self:_refreshAttributes(userId)
 		end
@@ -384,7 +394,7 @@ function BloxHubService:Snapshot(userId)
 			returnRate = 0.1 + 0.4 * score,
 			page = table.clone(g.page),
 			stats = table.clone(g.stats),
-			onlineNow = Rules.onlineNow(g, now),
+			onlineNow = Rules.onlineNow(g, now, self._pcTierOf(userId)),
 			ad = g.ad and table.clone(g.ad) or nil,
 			onPlot = g.id == profile.onPlotGameId,
 		})

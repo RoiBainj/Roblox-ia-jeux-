@@ -7,13 +7,16 @@
 		"Publish"   { name, icon, description? }     publier le dernier jeu généré
 		"Update"    { gameId }                       remplacer un jeu publié par le dernier jeu généré
 		"SetOnPlot" { gameId }                       directeur : mettre ce jeu sur le terrain
+		"Buy"       { itemId }                       Boutique : décor, outil ou matériel
+		"BuyAd"     { gameId, adId }                 Boutique : campagne de pub pour un de ses jeux
 	Serveur -> client : FireClient("State", snapshot) après chaque changement (et chaque tick) ;
 	                    FireClient("Result", action, ok, message)
 
 	Sécurité : actions en liste blanche, types et tailles vérifiés, seau à jetons par joueur
 	(6 jetons, +1/s). Toutes les décisions (filtrage, brouillon, propriétaire) : BloxHubService.
 
-	EconomyNet.new({ bloxhub, clock? }) ; :Handle(player, action, payload) -> (ok, message?, limité?)
+	EconomyNet.new({ bloxhub, shop?, clock? }) ; :Handle(player, action, payload) -> (ok, message?, limité?)
+	L'état envoyé contient aussi le catalogue de la Boutique (snapshot.shop) quand shop est fourni.
 ]]
 
 local Players = game:GetService("Players")
@@ -41,6 +44,24 @@ end
 local HANDLERS = {
 	GetState = function()
 		return true
+	end,
+	Buy = function(_, player, p, shop)
+		if not shop then
+			return false, "Boutique indisponible."
+		end
+		if not gameId(p.itemId) then
+			return false, "Article invalide."
+		end
+		return shop:Buy(player, p.itemId)
+	end,
+	BuyAd = function(_, player, p, shop)
+		if not shop then
+			return false, "Boutique indisponible."
+		end
+		if not gameId(p.gameId) or not gameId(p.adId) then
+			return false, "Campagne invalide."
+		end
+		return shop:BuyAd(player, p.gameId, p.adId)
 	end,
 	Publish = function(hub, player, p)
 		if not text(p.name, Rules.NAME_MAX) then
@@ -72,6 +93,7 @@ function EconomyNet.new(deps)
 	assert(deps and deps.bloxhub, "EconomyNet.new : bloxhub requis")
 	return setmetatable({
 		_hub = deps.bloxhub,
+		_shop = deps.shop,
 		_clock = deps.clock or os.clock,
 		_buckets = {},
 		_limitedNotice = {},
@@ -105,7 +127,7 @@ function EconomyNet:Handle(player, action, payload)
 	if payload ~= nil and type(payload) ~= "table" then
 		return false, "Données invalides."
 	end
-	local ok, a, b = pcall(HANDLERS[action], self._hub, player, payload or {})
+	local ok, a, b = pcall(HANDLERS[action], self._hub, player, payload or {}, self._shop)
 	if not ok then
 		warn("[AI_CORE] EconomyNet " .. action .. " : " .. tostring(a))
 		return false, "Erreur interne."
@@ -117,6 +139,7 @@ function EconomyNet:SendState(player)
 	if self.remote and player.Parent then
 		local snapshot = self._hub:Snapshot(player.UserId)
 		if snapshot then
+			snapshot.shop = self._shop and self._shop:Catalog(player.UserId) or nil
 			self.remote:FireClient(player, "State", snapshot)
 		end
 	end

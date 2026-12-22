@@ -8,10 +8,14 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TestHarness = require(script.Parent.TestHarness)
 local TestEnv = require(script.Parent.TestEnv)
 local ThemeGate = require(script.Parent.Parent.Economy.ThemeGate)
+local ShopService = require(script.Parent.Parent.Economy.ShopService)
+local BloxHubService = require(script.Parent.Parent.Economy.BloxHubService)
+local PlayerProfile = require(script.Parent.Parent.Economy.PlayerProfile)
 local Themes = require(script.Parent.Parent.Engines.Themes)
 local Shared = ReplicatedStorage:WaitForChild("AI_CORE_Shared")
 local Catalog = require(Shared:WaitForChild("CityCatalog"))
 local Constants = require(Shared:WaitForChild("Constants"))
+local Rules = require(Shared:WaitForChild("BloxHubRules"))
 
 local function emptyProfile()
 	return { devbux = 0, games = {}, purchases = {}, totalVisits = 0 }
@@ -104,6 +108,214 @@ return function()
 			end)
 		end
 	)
+
+	-- ------------------------------------------------------------ ShopService
+
+	local function fakePlayer(id)
+		local attrs = {}
+		return {
+			UserId = id,
+			SetAttribute = function(_, k, v)
+				attrs[k] = v
+			end,
+			GetAttribute = function(_, k)
+				return attrs[k]
+			end,
+		}
+	end
+
+	-- 1 = directeur du studio 1, 2 = membre du studio 1
+	local ROLES = { [1] = { 1, "owner" }, [2] = { 1, "member" } }
+	local studios = {
+		RoleOf = function(_, userId)
+			local r = ROLES[userId]
+			if r then
+				return r[1], r[2]
+			end
+			return nil
+		end,
+	}
+
+	local function flatRng()
+		return {
+			NextNumber = function()
+				return 1
+			end,
+		}
+	end
+
+	local function shopEnv()
+		local now = 2000000
+		local env = { tiers = {} }
+		env.clock = function()
+			return now
+		end
+		env.advance = function(s)
+			now += s
+		end
+		local core = {
+			GetLastDraft = function()
+				return { projectId = "proj", title = "Obby", qualityScore = 0.8, builtCount = 3, theme = "Jungle" }
+			end,
+			GetPlotProjectId = function()
+				return nil
+			end,
+		}
+		local profiles = PlayerProfile.new({
+			dataStoreService = TestEnv.fakeDataStoreService(),
+			clock = env.clock,
+			wait = function() end,
+		})
+		env.hub = BloxHubService.new({
+			profiles = profiles,
+			core = core,
+			studios = studios,
+			clock = env.clock,
+			rng = flatRng(),
+			filter = function(t)
+				return t
+			end,
+			spawn = function(fn)
+				fn()
+			end,
+		})
+		env.shop = ShopService.new({
+			bloxhub = env.hub,
+			studios = studios,
+			clock = env.clock,
+			onHardware = function(index, tier)
+				env.tiers[index] = tier
+			end,
+		})
+		env.join = function(id, devbux, visits)
+			local p = fakePlayer(id)
+			env.hub:OnJoin(p)
+			local profile = env.hub:GetProfile(id)
+			profile.devbux = devbux or 0
+			profile.totalVisits = visits or 0
+			return p, profile
+		end
+		return env
+	end
+
+	T:test("ShopService : achat décor débite et ajoute purchases", function()
+		local env = shopEnv()
+		local p, profile = env.join(1, 1000, 800) -- niveau 3
+		ok(env.shop:Buy(p, "Lava"), "achat du Volcan")
+		eq(profile.devbux, 850, "150 DB débités")
+		eq(profile.purchases.Lava, true, "acheté")
+		eq(p:GetAttribute("AIC_DevBux"), 850, "attribut du solde")
+		local item
+		for _, it in ipairs(env.shop:Catalog(1).items) do
+			if it.id == "Lava" then
+				item = it
+			end
+		end
+		eq(item and item.owned, true, "marqué possédé dans le catalogue")
+	end)
+
+	T:test("ShopService : niveau insuffisant refusé avec « Niveau 3 requis »", function()
+		local env = shopEnv()
+		local p, profile = env.join(1, 1000, 200) -- niveau 2
+		local okB, why = env.shop:Buy(p, "Candy")
+		eq(okB, false, "refusé")
+		ok(tostring(why):find("Niveau 3 requis", 1, true), "raison : " .. tostring(why))
+		eq(profile.devbux, 1000, "solde inchangé")
+		eq(profile.purchases.Candy, nil, "pas acheté")
+	end)
+
+	T:test("ShopService : solde insuffisant refusé, solde inchangé", function()
+		local env = shopEnv()
+		local p, profile = env.join(1, 100, 800)
+		eq((env.shop:Buy(p, "Lava")), false, "refusé")
+		eq(profile.devbux, 100, "solde inchangé")
+		eq(profile.purchases.Lava, nil, "pas acheté")
+		eq((env.shop:Buy(p, "Inconnu")), false, "article inconnu")
+		eq((env.shop:Buy(p, "Jungle")), false, "décor de départ déjà débloqué")
+	end)
+
+	T:test("ShopService : double achat", function()
+		local env = shopEnv()
+		local p, profile = env.join(1, 150, 800)
+		ok(env.shop:Buy(p, "Lava"), "premier achat")
+		local again, why = env.shop:Buy(p, "Lava")
+		eq(again, false, "second achat refusé")
+		ok(tostring(why):lower():find("déjà", 1, true), "raison : " .. tostring(why))
+		eq(profile.devbux, 0, "solde 0, jamais négatif")
+	end)
+
+	T:test("ShopService : pub sur le jeu d'un autre refusée", function()
+		local env = shopEnv()
+		local owner = env.join(1, 0, 0)
+		local _, gameId = env.hub:Publish(owner, { name = "Jeu du directeur", icon = Rules.ICONS[1] })
+		local other, profile = env.join(2, 1000, 0)
+		eq((env.shop:BuyAd(other, gameId, "Ad10")), false, "pub refusée")
+		eq(profile.devbux, 1000, "solde inchangé")
+	end)
+
+	T:test("ShopService : seconde pub active refusée", function()
+		local env = shopEnv()
+		local p, profile = env.join(1, 1000, 0)
+		local _, gameId = env.hub:Publish(p, { name = "Mon obby", icon = Rules.ICONS[1] })
+		ok(env.shop:BuyAd(p, gameId, "Ad10"), "première pub")
+		eq(profile.devbux, 900, "100 DB débités")
+		local game = profile.games[1]
+		eq(game.ad.mult, 2, "multiplicateur")
+		eq(game.ad.endsAt, env.clock() + 600, "fin dans 10 min")
+		eq((env.shop:BuyAd(p, gameId, "Ad30")), false, "seconde pub refusée")
+		eq(profile.devbux, 900, "solde inchangé")
+		env.advance(601)
+		ok(env.shop:BuyAd(p, gameId, "Ad30"), "nouvelle pub après la fin")
+	end)
+
+	T:test("BloxHubRules : pub ×2 active double les visites, expirée = ×1", function()
+		local now = 10 ^ 6
+		local function game(ad)
+			return {
+				page = { name = "x", icon = Rules.ICONS[1], description = "y" },
+				qualityScore = 0.5,
+				builtCount = 2,
+				publishedAt = now - 10 ^ 5, -- nouveauté épuisée
+				boost = 0,
+				ad = ad,
+			}
+		end
+		local base = Rules.tick(game(nil), 10, now, flatRng()).visits
+		local active = Rules.tick(game({ mult = 2, endsAt = now + 60 }), 10, now, flatRng()).visits
+		local expired = Rules.tick(game({ mult = 2, endsAt = now - 3600 }), 10, now, flatRng()).visits
+		ok(base > 0, "visites de base")
+		ok(math.abs(active - 2 * base) <= 1, ("×2 : %d contre %d"):format(active, base))
+		eq(expired, base, "pub expirée = ×1")
+	end)
+
+	T:test("BloxHubRules : pcTier 5 donne ×1.2 visites", function()
+		eq(Rules.hardwareFactor(1), 1, "PC Starter")
+		ok(math.abs(Rules.hardwareFactor(5) - 1.2) < 1e-9, "AI Supercomputer")
+		local g = {
+			page = { name = "x", icon = Rules.ICONS[1], description = "y" },
+			qualityScore = 0.5,
+			builtCount = 2,
+			publishedAt = 0,
+			boost = 0,
+		}
+		local a = Rules.tick(table.clone(g), 60, 10 ^ 6, flatRng(), 1).visits
+		local b = Rules.tick(table.clone(g), 60, 10 ^ 6, flatRng(), 5).visits
+		ok(math.abs(b - a * 1.2) <= 1, ("%d contre %d"):format(b, a))
+	end)
+
+	T:test("ShopService : matériel refusé à un membre", function()
+		local env = shopEnv()
+		local member, profile = env.join(2, 100000, 50000)
+		local okB, why = env.shop:Buy(member, "PCAdvanced")
+		eq(okB, false, "membre refusé")
+		ok(tostring(why):find("directeur", 1, true), "raison : " .. tostring(why))
+		eq(profile.devbux, 100000, "solde inchangé")
+		local owner, ownerProfile = env.join(1, 100000, 50000)
+		ok(env.shop:Buy(owner, "PCAdvanced"), "directeur accepté")
+		eq(ownerProfile.devbux, 100000 - 1500, "prix débité")
+		eq(env.tiers[1], 2, "PC du studio 1 au niveau 2")
+		eq(env.shop:PCTierOf(1), 2, "tier du studio")
+	end)
 
 	return T
 end

@@ -3,7 +3,7 @@
 	BloxHubRules — formules de la plateforme BloxHub (fonctions pures, partagées client / serveur).
 
 	Chaque minute, chaque jeu publié reçoit des visites simulées :
-		visites/min = BASE_VISITS × qualité × page × pub × nouveauté × aléa(0,85–1,15)
+		visites/min = BASE_VISITS × qualité × page × pub × nouveauté × matériel × aléa(0,85–1,15)
 	puis :
 		taux de retour = 0,1 + 0,4 × score
 		DevBux         = visites × (0,5 + 0,5 × retour)
@@ -75,6 +75,12 @@ function Rules.pageFactor(page)
 	return f
 end
 
+-- bonus du PC du studio (tier 1 = PC Starter ... 5 = AI Supercomputer) : +5 % par niveau
+function Rules.hardwareFactor(pcTier)
+	pcTier = math.clamp(math.floor(tonumber(pcTier) or 1), 1, 5)
+	return 1 + 0.05 * (pcTier - 1)
+end
+
 -- nouveauté à un instant donné (ageMin minutes après la publication)
 function Rules.noveltyFactor(ageMin, boost)
 	return 1 + math.min(3, 2 * math.exp(-math.max(0, ageMin) / Rules.NOVELTY_HALF_LIFE_MIN) + (boost or 0))
@@ -101,9 +107,9 @@ local function ageMinutes(g, now)
 	return ((now or 0) - (tonumber(g.publishedAt) or 0)) / 60
 end
 
--- Simule `minutes` minutes se terminant à `now` pour le jeu publié `g`.
+-- Simule `minutes` minutes se terminant à `now` pour le jeu publié `g` (pcTier : PC du studio).
 -- Met à jour g.carry ; retourne { visits, likes, devbux } entiers (les stats ne sont pas touchées).
-function Rules.tick(g, minutes, now, rng)
+function Rules.tick(g, minutes, now, rng, pcTier)
 	g.carry = type(g.carry) == "table" and g.carry or {}
 	local carry = g.carry
 	for _, k in ipairs({ "visits", "likes", "devbux" }) do
@@ -121,6 +127,7 @@ function Rules.tick(g, minutes, now, rng)
 		* Rules.pageFactor(g.page)
 		* adOver(g.ad, startTime, endTime)
 		* noveltyOver(ageMinutes(g, startTime), minutes, g.boost)
+		* Rules.hardwareFactor(pcTier)
 	local jitter = rng and rng:NextNumber(0.85, 1.15) or 1
 	local visits = perMinute * minutes * jitter
 	local returnRate = 0.1 + 0.4 * score
@@ -139,12 +146,13 @@ function Rules.tick(g, minutes, now, rng)
 end
 
 -- joueurs « en ligne » affichés : visites par minute à cet instant × 5
-function Rules.onlineNow(g, now)
+function Rules.onlineNow(g, now, pcTier)
 	local perMinute = Rules.BASE_VISITS
 		* Rules.qualityFactor(g.qualityScore, g.builtCount)
 		* Rules.pageFactor(g.page)
 		* adOver(g.ad, now, now + 1)
 		* Rules.noveltyFactor(ageMinutes(g, now), g.boost)
+		* Rules.hardwareFactor(pcTier)
 	return math.floor(perMinute * 5)
 end
 
