@@ -154,10 +154,14 @@ function PlanningEngine:_balance(analysis, inPlan, set)
 	end
 	if inPlan.Survival then
 		set("Enemies", "mustKill", 0)
-		set("Enemies", "boss", 0)
 	end
-	if inPlan.Maze and table.find(analysis.constraints or {}, "Twist:Boss") then
-		set("Combat", "armed", 1)
+	if inPlan.Race or inPlan.Shops then
+		set("Enemies", "mustKill", 0) -- là, les ennemis gênent mais ne sont pas le but
+	end
+	for _, m in ipairs(analysis.mechanics) do
+		if m.id == "Combat" then
+			set("Combat", "armed", 1) -- « labyrinthe avec une épée »
+		end
 	end
 	if table.find(analysis.goals or {}, "ReachGoal") then
 		set("Progression", "goalZone", 1)
@@ -193,6 +197,9 @@ function PlanningEngine:_fromRecipe(recipe, requested, analysis, notes)
 	local function add(id)
 		if table.find(out, id) or not self._registry:Has(id) or blocked(id) then
 			return
+		end
+		if id == "Survival" and recipe.id ~= "survival" and recipe.id ~= "arena" then
+			return -- « obby de survie » : un parcours, sans compte à rebours à tenir
 		end
 		if recipe.closed and (id == "Parkour" or id == "Checkpoints") then
 			table.insert(notes, ("%s ne va pas avec ce genre de jeu (%s)."):format(id, recipe.label))

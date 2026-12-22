@@ -24,8 +24,13 @@ return {
 		for k = 1, count do
 			local index = 1 + math.max(1, math.floor(k * available / (count + 1) + 0.5))
 			index = math.clamp(index, 2, #platforms)
-			while placed[index] and index < #platforms do
+			-- jamais sur une plateforme piégée ou qui disparaît : y réapparaître serait mortel
+			local special = ctx.state.specialPlatforms or {}
+			while (placed[index] or special[index]) and index < #platforms do
 				index += 1
+			end
+			while (placed[index] or special[index]) and index > 2 do
+				index -= 1
 			end
 			placed[index] = true
 			local top = platforms[index]

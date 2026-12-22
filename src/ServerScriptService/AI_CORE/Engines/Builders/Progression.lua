@@ -3,6 +3,7 @@
 	Builder Progression — zone d'arrivée + condition de victoire (portée par des attributs
 	du container, lus par le Runtime).
 	Victoire = avoir récupéré au moins requiredPercent % des objets, puis toucher l'arrivée.
+	goalZone = 0 : pas d'arrivée (arène, survie, simulateur).
 ]]
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("AI_CORE_Shared")
@@ -15,6 +16,10 @@ return {
 		local state = ctx.state
 		if not state.endPosition then
 			return false, "Exploration doit être construite avant Progression"
+		end
+		ctx.container:SetAttribute("AIC_RequiredPercent", params.requiredPercent)
+		if params.goalZone == 0 then
+			return true -- victoire dès que tous les objectifs sont remplis
 		end
 		local goal = Util.part(
 			ctx,
@@ -49,7 +54,6 @@ return {
 		light.Brightness = 1.5
 		light.Parent = beacon
 
-		ctx.container:SetAttribute("AIC_RequiredPercent", params.requiredPercent)
 		return true
 	end,
 }
