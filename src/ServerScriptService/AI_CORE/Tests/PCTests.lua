@@ -6,6 +6,7 @@
 
 local TestHarness = require(script.Parent.TestHarness)
 local PCService = require(script.Parent.Parent.World.PC.PCService)
+local PCNet = require(script.Parent.Parent.World.PC.PCNet)
 
 local function fakeHumanoid()
 	return { WalkSpeed = 16, JumpHeight = 7.2, Sit = false }
@@ -161,6 +162,55 @@ return function()
 	T:test("PCService : StartTest refusé si pas assis", function()
 		local pc = newPC()
 		no(pc:StartTest(fakePlayer(1)), "StartTest debout")
+	end)
+
+	-- PCNet : réseau testé sans RemoteEvent, avec un faux PCService qui note les appels
+	local function fakeNet()
+		local calls = {}
+		local pc = {}
+		for _, m in ipairs({ "Sit", "Stand", "StartTest", "ReturnToPC" }) do
+			pc[m] = function()
+				table.insert(calls, m)
+				return true
+			end
+		end
+		local now = 0
+		local net = PCNet.new({
+			pc = pc,
+			clock = function()
+				return now
+			end,
+		})
+		return net, calls
+	end
+
+	T:test("PCNet : action inconnue refusée", function()
+		local net, calls = fakeNet()
+		no(net:Handle(fakePlayer(1), "Supprimer", {}), "action inconnue")
+		no(net:Handle(fakePlayer(1), "Stand", "texte"), "données non table")
+		eq(#calls, 0, "PCService jamais appelé")
+	end)
+
+	T:test("PCNet : Sit sans Seat refusé", function()
+		local net, calls = fakeNet()
+		local p = fakePlayer(1)
+		no(net:Handle(p, "Sit", {}), "pas de siège")
+		no(net:Handle(p, "Sit", { seat = "PCSeat" }), "siège texte")
+		no(net:Handle(p, "Sit", { seat = fakeSeat(1, true) }), "table qui imite un siège")
+		eq(#calls, 0, "PCService jamais appelé")
+	end)
+
+	T:test("PCNet : 7e demande en 1 s refusée (seau 6)", function()
+		local net, calls = fakeNet()
+		local p = fakePlayer(1)
+		for i = 1, 6 do
+			ok(net:Handle(p, "Stand"), "demande " .. i)
+		end
+		local accepted, why, limited = net:Handle(p, "Stand")
+		no(accepted, "7e demande")
+		eq(limited, true, "marquée limitée")
+		ok(tostring(why):find("Trop", 1, true), "raison claire")
+		eq(#calls, 6, "6 appels transmis")
 	end)
 
 	return T

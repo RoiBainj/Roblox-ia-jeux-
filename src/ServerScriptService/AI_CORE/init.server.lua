@@ -12,6 +12,8 @@ local Constants = require(game:GetService("ReplicatedStorage"):WaitForChild("AI_
 
 local Config = require(game:GetService("ReplicatedStorage"):WaitForChild("AI_CORE_Shared"):WaitForChild("Config"))
 local HubManager = require(script.World.HubManager)
+local PCService = require(script.World.PC.PCService)
+local PCNet = require(script.World.PC.PCNet)
 
 -- Hub : place centrale + une base (studio + terrain) par joueur. Chaque jeu est construit dans
 -- la base de son créateur.
@@ -39,6 +41,9 @@ if hub then
 			player:SetAttribute("AIC_Toast", tostring(err.message) .. "|" .. tostring(os.clock()))
 		end
 	end
+	-- PC DevOS : s'asseoir au poste de son studio, tester son jeu, revenir au PC
+	local pc = PCService.new({ studios = hub.studios, core = core })
+	PCNet.new({ pc = pc }):Init()
 elseif not Workspace:FindFirstChild("AI_CORE_Lobby") then
 	local lobby = Instance.new("Part")
 	lobby.Name = "AI_CORE_Lobby"
