@@ -1,6 +1,6 @@
 # PC « DevOS » : créer, tester, publier et vivre de ses jeux — conception
 
-Date : 2026-12-22 · Statut : à valider
+Date : 2026-12-22 · Statut : validé le 2026-12-22 (à confirmer)
 
 ## 1. Intention
 
@@ -55,6 +55,20 @@ publier → voir les visites et les gains monter → acheter mieux → refaire u
 
 **Monnaie.** DevBux (symbole proposé : « DB »). Elle **remplace** la monnaie « Crédits » déjà déclarée
 mais jamais utilisée dans `CityCatalog` (`Catalog.Currency`) : une seule monnaie dans le jeu.
+
+**Plusieurs jeux par joueur** (décision de l'utilisateur). Chaque jeu publié est un **instantané
+sauvegardé** : la demande et le plan qui permettent de le reconstruire, le score qualité, la page
+BloxHub (nom, icône, description), la date de publication, le minuteur de nouveauté, les stats cumulées.
+Tous les jeux publiés rapportent **en même temps**.
+- Générer dans l'Assistant IA crée un **brouillon**. « Publier » en fait un nouveau jeu ; « Mettre à
+  jour » remplace un jeu déjà publié par le brouillon (il garde ses stats, sa nouveauté se recharge un peu).
+- Le terrain derrière le studio n'accueille qu'**un jeu à la fois** : le dernier brouillon pendant
+  qu'on crée ou teste, sinon celui que le directeur choisit dans Mes projets (« Mettre sur le terrain »),
+  ce qui le reconstruit. Seul ce jeu reçoit les **vraies visites** de la dalle « Jouer ».
+
+**DevBux à chaque joueur** (décision de l'utilisateur). Solde, jeux et stats sont rangés par joueur
+(clé userId), jamais par studio. Les gains d'un jeu vont au joueur qui l'a publié, et chacun
+dépense seul. Les améliorations du studio achetées par le directeur s'appliquent à son studio.
 
 **Gains (simulés côté serveur, chaque minute pour chaque jeu publié).**
 - Visites/minute = base × qualité × page × pub × nouveauté.
@@ -123,5 +137,6 @@ Trois étapes, chacune livrée et testée en Play avant la suivante :
 
 - Formules exactes et équilibrage des gains (cible : premier achat utile en ~15 min de jeu actif).
 - Détails visuels de DevOS (fond d'écran, icônes : réutiliser `assets/icons` et `UITheme`).
-- Les membres d'un studio peuvent-ils utiliser le PC du directeur ? (choix proposé : oui, sur les
-  postes de travail secondaires ; le PC principal reste au directeur.)
+- *Choix de Claude* : les membres d'un studio utilisent les postes de travail secondaires, avec leur
+  propre DevOS, leurs jeux et leurs DevBux. Le PC principal et le choix du jeu sur le terrain restent
+  au directeur ; les jeux des membres reçoivent seulement des visites simulées.
