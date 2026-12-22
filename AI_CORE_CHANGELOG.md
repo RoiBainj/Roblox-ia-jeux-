@@ -20,3 +20,8 @@
 - Vérifié (test44) : 146 tests réussis, 0 échec ; stylua, selene 0/0. Play sur ordinateur et iPhone 13 simulé pendant le travail.
 - **Non vérifié** : icônes et sons réels (ne se chargent pas en place locale), onglet Publicité, « Mes projets », fenêtres vendeur et invitation, vrai écran tactile.
 - **Publié le 2026-12-22 : version 9** de la place `100553233811972` (`Published`, commit 9a5dcad). Pas encore contrôlé en jeu dans la place publiée.
+
+## 0.5.11 — 2026-12-22 — correction : mort à l'arrivée dans le jeu
+- Cause : la ville met environ 5 s à se construire (chargement des décors), mais Roblox faisait apparaître le joueur après 1 à 2 s : il tombait dans le vide et mourait avant de réapparaître au lobby.
+- `default.project.json` : `Players.CharacterAutoLoads = false`. `init.server.lua` : `openSpawns()` fait apparaître les joueurs présents et réactive l'apparition automatique une fois la ville prête.
+- Vérifié en Play (test45, un joueur) : une seule apparition, sur le `HubSpawn`, sans mort ; réapparition au lobby après une mort. **Non publié.**

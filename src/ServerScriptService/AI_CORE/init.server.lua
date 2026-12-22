@@ -19,6 +19,19 @@ local BloxHubService = require(script.Economy.BloxHubService)
 local EconomyNet = require(script.Economy.EconomyNet)
 local ShopService = require(script.Economy.ShopService)
 
+-- Apparition différée : Players.CharacterAutoLoads est à false dans default.project.json. La ville
+-- met plusieurs secondes à se construire (chargement des décors) ; un personnage apparu avant elle
+-- tombait dans le vide et mourait. Appelée quand le sol et le HubSpawn existent.
+local function openSpawns()
+	local Players = game:GetService("Players")
+	Players.CharacterAutoLoads = true -- arrivées suivantes et réapparitions : gérées par Roblox
+	for _, player in ipairs(Players:GetPlayers()) do
+		if not player.Character then
+			task.spawn(player.LoadCharacterAsync, player)
+		end
+	end
+end
+
 -- Hub : place centrale + une base (studio + terrain) par joueur. Chaque jeu est construit dans
 -- la base de son créateur.
 local hub = Config.HubEnabled and HubManager.new({ config = Config, parent = workspace }) or nil
@@ -31,6 +44,7 @@ if not ok then
 	for _, e in ipairs(errs) do
 		warn(("[AI_CORE] Initialisation impossible : %s — %s"):format(tostring(e.code), tostring(e.message)))
 	end
+	openSpawns() -- sans ça, personne n'apparaîtrait
 	return
 end
 
@@ -132,6 +146,7 @@ end
 
 local remotes = RemoteManager.new({ config = built.config, errors = built.errors, core = core })
 remotes:Init()
+openSpawns()
 print(("[AI_CORE] Prêt (version %s)."):format(Constants.ENGINE_VERSION))
 
 if built.config.RunTestsOnStart and game:GetService("RunService"):IsStudio() then

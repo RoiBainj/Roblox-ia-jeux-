@@ -2,6 +2,12 @@
   "name": "RobloxAIStudio",
   "tree": {
     "$className": "DataModel",
+    "Players": {
+      "$className": "Players",
+      "$properties": {
+        "CharacterAutoLoads": false
+      }
+    },
     "ReplicatedStorage": {
       "$className": "ReplicatedStorage",
       "AI_CORE_Shared": {
