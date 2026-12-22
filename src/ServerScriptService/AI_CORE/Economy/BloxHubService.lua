@@ -93,6 +93,7 @@ function BloxHubService:_refreshAttributes(userId)
 	local player, profile = self._players[userId], self._loaded[userId]
 	if player and profile then
 		player:SetAttribute("AIC_DevBux", profile.devbux)
+		player:SetAttribute("AIC_TotalVisits", profile.totalVisits)
 		player:SetAttribute("AIC_StudioLevel", Rules.levelFor(profile.totalVisits))
 	end
 	if self.changed then

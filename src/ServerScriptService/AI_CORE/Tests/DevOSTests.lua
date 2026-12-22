@@ -11,6 +11,7 @@ local TestHarness = require(script.Parent.TestHarness)
 local DevOS = ReplicatedStorage:WaitForChild("AI_CORE_Shared"):WaitForChild("DevOS")
 local AppRegistry = require(DevOS:WaitForChild("AppRegistry"))
 local WindowManager = require(DevOS:WaitForChild("WindowManager"))
+local UITheme = require(ReplicatedStorage.AI_CORE_Shared:WaitForChild("UITheme"))
 
 local function setup()
 	local registry = AppRegistry.new()
@@ -49,6 +50,33 @@ end
 return function()
 	local T = TestHarness.new("DevOSTests")
 	local eq, ok = T.eq, T.ok
+
+	T:test("UITheme.short : montants courts pour les compteurs", function()
+		eq(UITheme.short(0), "0")
+		eq(UITheme.short(999), "999")
+		eq(UITheme.short(9999), "9 999")
+		eq(UITheme.short(18600), "18,6K")
+		eq(UITheme.short(999999), "999,9K", "jamais arrondi au-dessus")
+		eq(UITheme.short(1000000), "1M")
+		eq(UITheme.short(2540000000), "2,5B")
+	end)
+
+	T:test("UITheme.fitBubble : la bulle suit la longueur du texte", function()
+		local label = Instance.new("TextLabel")
+		label.Text = "Oui"
+		UITheme.fitBubble(label, { textSize = 20, maxWidth = 300 })
+		local short = label.Size
+		label.Text = "Un message nettement plus long"
+		task.wait()
+		local long = label.Size
+		ok(long.X.Offset > short.X.Offset, "plus large")
+		eq(long.Y.Offset, short.Y.Offset, "toujours une ligne")
+		label.Text = string.rep("mot ", 60)
+		task.wait()
+		ok(label.Size.X.Offset <= 302, "largeur plafonnée")
+		ok(label.Size.Y.Offset > long.Y.Offset, "passe à la ligne")
+		label:Destroy()
+	end)
 
 	T:test("WindowManager : open deux fois → une fenêtre", function()
 		local wm, desktop, mounts = setup()

@@ -35,7 +35,7 @@ export type Hardware = {
 local Catalog = {}
 
 -- une seule monnaie dans le jeu : gagnée avec les jeux publiés sur BloxHub (BloxHubRules)
-Catalog.Currency = { id = "DevBux", symbol = "DB", name = "DevBux" }
+Catalog.Currency = { id = "DevBux", symbol = "DevBux", name = "DevBux" }
 
 -- Décors de l'Assistant IA (ids = clés de Engines/Themes.lua). Les décors « starter » sont
 -- débloqués d'office ; les autres s'achètent en Boutique, à partir du niveau de studio indiqué.

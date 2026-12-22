@@ -11,7 +11,7 @@
 	    réussite. Tout passe par UITheme.tween, qui respecte le réglage Roblox « réduire les
 	    animations ».
 	  - Tuiles colorées (UITheme.tile) : une couleur par application ou par famille d'articles.
-	  - Texte : BuilderSans pour l'interface, police à chasse fixe (Code) pour les statuts et
+	  - Texte : Fredoka One pour les titres, boutons et montants, BuilderSans pour lire, police à chasse fixe (Code) pour les statuts et
 	    méta-informations, comme dans un terminal.
 	  - Sons : 6 catégories (Hover, Press, Open, Close, Success, Fail), un seul son par catégorie à
 	    la fois, tous dans le SoundGroup « UI ». Success ne se joue que sur une confirmation du
@@ -51,6 +51,8 @@ UITheme.Colors = {
 	-- conversation
 	userBubble = Color3.fromRGB(58, 63, 98), -- message du joueur : surface relevée
 	botBubble = Color3.fromRGB(41, 44, 68), -- puces, lignes d'historique
+	-- contour épais des boutons, tuiles et textes posés sur le jeu (même encre que les logos)
+	ink = Color3.fromRGB(26, 22, 40),
 }
 
 -- couleur des tuiles : une par application, une par famille d'articles de la Boutique
@@ -65,7 +67,7 @@ UITheme.Tints = {
 	ad = Color3.fromRGB(230, 74, 152),
 }
 
-UITheme.Font = Enum.Font.BuilderSansBold
+UITheme.Font = Enum.Font.FredokaOne
 UITheme.MediumFont = Enum.Font.BuilderSansMedium
 UITheme.BodyFont = Enum.Font.BuilderSans
 UITheme.MonoFont = Enum.Font.Code
@@ -110,27 +112,27 @@ UITheme.Icons = {
 -- Logos en couleur (assets/logos/png/<nom>.png, 256 px) : jamais teintés.
 -- Source modifiable : tools/icons/make_logos.py ; envoi : tools/roblox/upload_ui_assets.py logos.
 UITheme.Logos = {
-	devbux = "", -- la monnaie du jeu
-	visites = "",
+	devbux = "rbxassetid://121027255898221", -- la monnaie du jeu
+	visites = "rbxassetid://137753854353140",
 	-- boutons et applications
-	boutique = "",
-	studios = "",
-	jeux = "",
-	assistant = "",
-	projets = "",
-	bloxhub = "",
-	stats = "",
+	boutique = "rbxassetid://104496574324337",
+	studios = "rbxassetid://135717607287815",
+	jeux = "rbxassetid://101445338001295",
+	assistant = "rbxassetid://127526374573390",
+	projets = "rbxassetid://78166445957055",
+	bloxhub = "rbxassetid://138767965680225",
+	stats = "rbxassetid://77128155392277",
 	-- jeu généré
-	objectif = "",
-	objets = "",
-	chrono = "",
-	vies = "",
-	victoire = "",
+	objectif = "rbxassetid://121873493085117",
+	objets = "rbxassetid://117502329659494",
+	chrono = "rbxassetid://136073022402228",
+	vies = "rbxassetid://100916763180372",
+	victoire = "rbxassetid://123256294691223",
 	-- articles et lieux
-	outil = "",
-	materiel = "",
-	pub = "",
-	zone = "",
+	outil = "rbxassetid://114086178151207",
+	materiel = "rbxassetid://129521653430754",
+	pub = "rbxassetid://119315442315099",
+	zone = "rbxassetid://75242080948160",
 }
 
 local function iconId(name)
@@ -139,6 +141,10 @@ local function iconId(name)
 		return nil
 	end
 	return id:match("^rbx") and id or ("rbxassetid://" .. id)
+end
+
+function UITheme.isLogo(name)
+	return name ~= nil and UITheme.Logos[name] ~= nil
 end
 
 -- L'icône a-t-elle un identifiant ? (pour adapter un libellé, ex. « + Nouveau » -> « Nouveau »)
@@ -156,15 +162,17 @@ function UITheme.icon(name, size, color)
 	img.Name = "Icon"
 	img.BackgroundTransparency = 1
 	img.Image = id
-	img.ImageColor3 = color or UITheme.Colors.text
+	-- un logo garde ses couleurs ; une icône blanche est teintée
+	img.ImageColor3 = UITheme.isLogo(name) and Color3.new(1, 1, 1) or color or UITheme.Colors.text
 	img.ScaleType = Enum.ScaleType.Fit
 	img.Size = UDim2.fromOffset(size or 18, size or 18)
 	return img
 end
 
--- Icône devant le texte d'une étiquette (TextLabel). Texte centré : l'icône se colle au texte
--- (marges gauche et droite agrandies pareil, le texte reste centré) ; texte calé à gauche :
--- l'icône prend la marge gauche. Renvoie l'ImageLabel (pour la teinter / l'estomper) ou nil.
+-- Logo ou icône devant le texte d'une étiquette (TextLabel). Le logo et le texte forment un seul
+-- groupe, placé selon l'alignement du texte (centré, à gauche, à droite). Tant que l'image n'est
+-- pas chargée, elle ne prend aucune place : le texte reste centré dans sa bulle.
+-- Renvoie l'ImageLabel (pour la teinter / l'estomper) ou nil.
 function UITheme.labelIcon(label, name, options)
 	options = options or {}
 	local size = options.size or 20
@@ -175,53 +183,60 @@ function UITheme.labelIcon(label, name, options)
 	local pad = label:FindFirstChildOfClass("UIPadding")
 	if not pad then
 		pad = Instance.new("UIPadding")
-		pad.PaddingLeft = UDim.new(0, 12)
 		pad.Parent = label
 	end
 	local gap = options.gap or 8
-	local room = size + gap
+	local base = pad.PaddingLeft
 	img.ZIndex = label.ZIndex + 1
-	img.Parent = label
-	if label.TextXAlignment == Enum.TextXAlignment.Left then
-		img.AnchorPoint = Vector2.new(1, 0.5)
-		img.Position = UDim2.new(0, -gap, 0.5, 0) -- dans la marge gauche agrandie
-		pad.PaddingLeft = UDim.new(pad.PaddingLeft.Scale, pad.PaddingLeft.Offset + room)
-		return img
-	end
-	pad.PaddingLeft = UDim.new(pad.PaddingLeft.Scale, pad.PaddingLeft.Offset + room)
-	pad.PaddingRight = UDim.new(pad.PaddingRight.Scale, pad.PaddingRight.Offset + room)
 	img.AnchorPoint = Vector2.new(1, 0.5)
+	img.Parent = label
 	local function place()
+		pad.PaddingLeft = img.IsLoaded and UDim.new(base.Scale, base.Offset + size + gap) or base
+		if label.TextXAlignment == Enum.TextXAlignment.Left then
+			img.Position = UDim2.new(0, -gap, 0.5, 0)
+			return
+		end
 		-- TextBounds est en pixels écran ; l'échelle réelle (UIScale des parents) vient de l'icône
 		local k = img.AbsoluteSize.X > 0 and img.AbsoluteSize.X / size or 1
-		img.Position = UDim2.new(0.5, -(label.TextBounds.X / k) / 2 - gap, 0.5, 0)
+		local width = label.TextBounds.X / k
+		if label.TextXAlignment == Enum.TextXAlignment.Right then
+			img.Position = UDim2.new(1, -width - gap, 0.5, 0)
+		else
+			img.Position = UDim2.new(0.5, -width / 2 - gap, 0.5, 0)
+		end
 	end
 	label:GetPropertyChangedSignal("TextBounds"):Connect(place)
 	img:GetPropertyChangedSignal("AbsoluteSize"):Connect(place)
+	img:GetPropertyChangedSignal("IsLoaded"):Connect(place)
 	place()
 	return img
+end
+
+-- Pièce DevBux devant un montant.
+function UITheme.money(label, size)
+	return UITheme.labelIcon(label, "devbux", { size = size or 20, gap = 5 })
 end
 
 -- IDs Roblox des sons (à remplir après import de assets/sfx/*.wav). Vide = silencieux.
 UITheme.Sounds = {
 	Hover = "rbxassetid://96401264867459",
-	Press = "rbxassetid://97753772796212",
-	Open = "rbxassetid://81016664251847",
-	Close = "rbxassetid://77126061837268",
-	Success = "rbxassetid://103001215849908",
-	Fail = "rbxassetid://94643370768680",
+	Press = "rbxassetid://104534320339711",
+	Open = "rbxassetid://71916173830604",
+	Close = "rbxassetid://131114633261728",
+	Success = "rbxassetid://91121593910253",
+	Fail = "rbxassetid://140041421670101",
 	-- sons de jeu (aventure générée) : assets/sfx/game_*.wav
-	Collect = "rbxassetid://100421030491911",
-	Checkpoint = "rbxassetid://120237232981787",
-	Hurt = "rbxassetid://129204847403208",
-	Win = "rbxassetid://79266388680838", -- game_win.wav : victoire
+	Collect = "rbxassetid://76897459785904",
+	Checkpoint = "rbxassetid://112302048382615",
+	Hurt = "rbxassetid://80261574749711",
+	Win = "rbxassetid://78943553034370", -- game_win.wav : victoire
 	GameStart = "rbxassetid://115502179827523", -- game_start.wav : entrée dans un jeu
 	Respawn = "rbxassetid://114745613611509", -- game_respawn.wav : réapparition pendant une partie
 	-- sons de Developer City : assets/sfx/city_*.wav (Door, Elevator*, Teleport sont spatialisés)
 	Door = "rbxassetid://131566692210585",
 	ElevatorDing = "rbxassetid://80374343581770",
 	ElevatorHum = "rbxassetid://136146274102916", -- boucle
-	Teleport = "rbxassetid://118713147796019",
+	Teleport = "rbxassetid://110484948692990",
 	Notify = "rbxassetid://121510659052609",
 	Zone = "rbxassetid://129527676566041",
 }
@@ -388,6 +403,22 @@ function UITheme.number(n)
 	return (s:reverse():gsub("(%d%d%d)", "%1 "):reverse():gsub("^ ", ""))
 end
 
+-- 18600 -> « 18,6K » (compteurs) ; nombre entier sous 10 000 ; tronqué, jamais arrondi au-dessus.
+function UITheme.short(n)
+	n = math.floor(tonumber(n) or 0)
+	if n < 10000 then
+		return UITheme.number(n)
+	end
+	for _, unit in ipairs({ { 1e9, "B" }, { 1e6, "M" }, { 1e3, "K" } }) do
+		if n >= unit[1] then
+			local tenths = math.floor(n * 10 / unit[1])
+			local whole, rest = tenths // 10, tenths % 10
+			return (rest == 0 and ("%d"):format(whole) or ("%d,%d"):format(whole, rest)) .. unit[2]
+		end
+	end
+	return tostring(n)
+end
+
 -- Fait défiler un nombre jusqu'à sa nouvelle valeur ; format(n) -> texte. Le premier appel pose
 -- la valeur directement ; un gain fait rebondir l'étiquette.
 local counters = setmetatable({}, { __mode = "k" })
@@ -477,8 +508,8 @@ function UITheme.tile(parent, options)
 	tile.BorderSizePixel = 0
 	corner(tile, options.radius or math.floor(size * 0.26))
 	sheen(tile, 0.72)
-	local rim = UITheme.stroke(tile, Color3.new(1, 1, 1), 0.72)
-	sheen(rim, 0.3)
+	local rim = UITheme.stroke(tile, UITheme.Colors.ink)
+	rim.Thickness = size >= 34 and 2 or 1.5
 
 	local letter = Instance.new("TextLabel")
 	letter.Name = "Letter"
@@ -490,7 +521,7 @@ function UITheme.tile(parent, options)
 	letter.Text = options.letter or ""
 	letter.Parent = tile
 
-	local iconSize = math.floor(size * 0.6)
+	local iconSize = math.floor(size * (UITheme.isLogo(options.icon) and 0.8 or 0.6))
 	local img = UITheme.icon(options.icon, iconSize, Color3.new(1, 1, 1))
 	if not img and type(options.image) == "string" then
 		img = Instance.new("ImageLabel")
@@ -688,12 +719,12 @@ function UITheme.depthButton(parent, text, color, props, options)
 	root.BorderSizePixel = 0
 	root.Text = text
 	root.TextTransparency = 1
-	root.Font = UITheme.MediumFont
+	root.Font = UITheme.Font
 	root.TextSize = 14
 	root.TextColor3 = UITheme.Colors.text
 	root.BackgroundColor3 = color
 
-	local DEPTH = 3
+	local DEPTH = options.depth or 3
 	local radius = options.radius or 9
 	local edge = Instance.new("Frame")
 	edge.Name = "Edge"
@@ -702,6 +733,8 @@ function UITheme.depthButton(parent, text, color, props, options)
 	edge.Size = UDim2.new(1, 0, 1, -DEPTH)
 	edge.Parent = root
 	corner(edge, radius)
+	local edgeStroke = UITheme.stroke(edge, UITheme.Colors.ink)
+	edgeStroke.Thickness = options.outline or 2
 
 	local top = Instance.new("Frame")
 	top.Name = "Top"
@@ -728,8 +761,8 @@ function UITheme.depthButton(parent, text, color, props, options)
 	pad.PaddingLeft, pad.PaddingRight = UDim.new(0, 10), UDim.new(0, 10)
 	pad.Parent = face
 
-	local stroke = UITheme.stroke(plate)
-	sheen(stroke, 0.45) -- arête éclairée par le haut
+	local stroke = UITheme.stroke(plate, UITheme.Colors.ink) -- contour épais, comme les logos
+	stroke.Thickness = options.outline or 2
 
 	local scale = Instance.new("UIScale")
 	scale.Parent = root
@@ -759,13 +792,15 @@ function UITheme.depthButton(parent, text, color, props, options)
 		end
 		edge.BackgroundColor3 = shade(base, 0.55)
 		face.TextColor3 = UITheme.onColor(base)
-		stroke.Color = lighten(base, 0.3)
-		stroke.Transparency = disabled and 0.85 or 0.25
+		stroke.Transparency = disabled and 0.7 or 0
+		edgeStroke.Transparency = disabled and 1 or 0
 		plate.BackgroundTransparency = disabled and 0.55 or 0
 		edge.BackgroundTransparency = disabled and 1 or 0
 		face.TextTransparency = disabled and 0.5 or 0
 		if icon then
-			icon.ImageColor3 = face.TextColor3
+			if not UITheme.isLogo(options.icon) then
+				icon.ImageColor3 = face.TextColor3
+			end
 			icon.ImageTransparency = face.TextTransparency
 		end
 	end
@@ -797,7 +832,7 @@ function UITheme.depthButton(parent, text, color, props, options)
 		local width = root.AbsoluteSize.X / k
 		local fits = width <= 0 or w + iconSize + ICON_GAP + 20 <= width + 0.5
 		icon.Visible = fits
-		if not fits then
+		if not fits or not icon.IsLoaded then -- image absente : le texte reste centré
 			pad.PaddingLeft = UDim.new(0, 10)
 			return
 		end
@@ -833,6 +868,9 @@ function UITheme.depthButton(parent, text, color, props, options)
 		paint(true)
 	end)
 	root:GetPropertyChangedSignal("AbsoluteSize"):Connect(placeIcon)
+	if icon then
+		icon:GetPropertyChangedSignal("IsLoaded"):Connect(placeIcon)
+	end
 	face:GetPropertyChangedSignal("TextBounds"):Connect(placeIcon)
 	root:GetAttributeChangedSignal("Disabled"):Connect(function()
 		paint()
@@ -885,6 +923,90 @@ function UITheme.depthButton(parent, text, color, props, options)
 	paint()
 	root.Parent = parent
 	return root
+end
+
+-- ------------------------------------------------------------------ interface posée sur le jeu
+
+-- Texte lisible sur n'importe quel décor : police ronde et contour sombre.
+function UITheme.gameText(label, thickness)
+	label.BackgroundTransparency = 1
+	label.Font = UITheme.Font
+	local s = Instance.new("UIStroke")
+	s.Color = UITheme.Colors.ink
+	s.Thickness = thickness or 2.5
+	s.LineJoinMode = Enum.LineJoinMode.Round
+	s.Parent = label
+	return label
+end
+
+-- Gros bouton carré : logo au centre, nom écrit sur le bas du bouton.
+function UITheme.hudButton(parent, text, logo, color, props)
+	local button = UITheme.depthButton(parent, "", color, props, { radius = 20, depth = 5, outline = 3 })
+	button.Size = UDim2.fromOffset(84, 89)
+	local top = button:FindFirstChild("Top")
+	local img = UITheme.icon(logo, 58)
+	if img then
+		img.AnchorPoint = Vector2.new(0.5, 0.5)
+		img.Position = UDim2.new(0.5, 0, 0.5, -7)
+		img.ZIndex = button.ZIndex + 3
+		img.Parent = top
+	end
+	local caption = Instance.new("TextLabel")
+	caption.Name = "Caption"
+	caption.AnchorPoint = Vector2.new(0.5, 1)
+	caption.Position = UDim2.new(0.5, 0, 1, 1)
+	caption.Size = UDim2.new(1, 30, 0, 22)
+	caption.TextSize = 19
+	caption.TextColor3 = UITheme.Colors.text
+	caption.Text = text
+	caption.ZIndex = button.ZIndex + 4
+	UITheme.gameText(caption)
+	caption.Parent = top
+	return button
+end
+
+--[[
+	Bulle à la taille de son texte (recalculée à chaque changement de texte, de logo ou d'écran).
+	Le texte passe à la ligne au-delà de maxWidth. options : textSize, maxWidth, minWidth, padY.
+	Les marges gauche / droite viennent du UIPadding de l'étiquette.
+]]
+function UITheme.fitBubble(label, options)
+	options = options or {}
+	local base = options.textSize or label.TextSize
+	local padY = options.padY or 8
+	local pad = label:FindFirstChildOfClass("UIPadding")
+	if not pad then
+		pad = Instance.new("UIPadding")
+		pad.PaddingLeft, pad.PaddingRight = UDim.new(0, 16), UDim.new(0, 16)
+		pad.Parent = label
+	end
+	label.TextScaled = false
+	label.TextWrapped = true
+	local function fit()
+		local camera = workspace.CurrentCamera
+		local view = camera and camera.ViewportSize or Vector2.new(1280, 720)
+		local size = math.floor(base * math.clamp(view.Y / 720, 0.7, 1) + 0.5)
+		label.TextSize = size
+		local side = pad.PaddingLeft.Offset + pad.PaddingRight.Offset
+		local widest = math.min(options.maxWidth or 560, math.max(view.X, 320) * 0.7) - side
+		-- chiffres remplacés par le plus large : un chrono ne fait pas trembler la bulle
+		local bounds =
+			TextService:GetTextSize((label.Text:gsub("%d", "8")), size, label.Font, Vector2.new(widest, 2000))
+		label.Size = UDim2.fromOffset(
+			math.max(options.minWidth or 0, math.ceil(bounds.X) + side + 2),
+			math.ceil(bounds.Y) + padY * 2
+		)
+	end
+	label:GetPropertyChangedSignal("Text"):Connect(fit)
+	pad:GetPropertyChangedSignal("PaddingLeft"):Connect(fit)
+	local camera = workspace.CurrentCamera
+	if camera then
+		local connection = camera:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
+		label.Destroying:Connect(function()
+			connection:Disconnect()
+		end)
+	end
+	fit()
 end
 
 -- Largeur d'un texte (pour les puces à taille fixe : AutomaticSize ne voit pas le padding de la face).

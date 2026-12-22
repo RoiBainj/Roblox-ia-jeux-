@@ -301,6 +301,7 @@ return function()
 		local snap = env.hub:Snapshot(1)
 		ok(snap.devbux > 0, "solde > 0")
 		eq(p:GetAttribute("AIC_DevBux"), snap.devbux, "attribut")
+		eq(p:GetAttribute("AIC_TotalVisits"), snap.totalVisits, "attribut des visites (compteur en ville)")
 		ok(snap.games[1].stats.visits > 0, "visites")
 		ok(snap.level >= 1, "niveau")
 		-- dépenses : refus si solde insuffisant, jamais négatif
