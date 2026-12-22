@@ -418,7 +418,7 @@ local testButton = button(actions, "Jouer", COLORS.accent, {
 	TextSize = 18,
 	LayoutOrder = 0,
 	Visible = false,
-}, "manette")
+}, "game")
 local fill = Instance.new("UIFlexItem") -- prend toute la place laissée par les autres boutons
 fill.FlexMode = Enum.UIFlexMode.Fill
 fill.Parent = testButton

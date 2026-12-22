@@ -100,7 +100,9 @@ return function()
 			local pads = tagged(container, Tags.JumpPad)
 			h.eq(#tagged(container, Tags.Bonus), 3, "bonus")
 			h.eq(#pads, 3, "trampolines")
-			h.eq(#tagged(container, Tags.PowerUp), 3, "pouvoirs")
+			local platforms = #tagged(container, Tags.Platform)
+			h.eq(platforms, 12, "toutes les plateformes demandées sont posées")
+			h.eq(#tagged(container, Tags.PowerUp), 4, "un pouvoir pour trois plateformes")
 			for _, pad in ipairs(pads) do
 				for _, hazard in ipairs(tagged(container, Tags.Hazard)) do
 					local d = pad.Position - hazard.Position

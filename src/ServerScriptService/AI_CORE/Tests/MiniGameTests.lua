@@ -95,7 +95,7 @@ return function()
 			"course",
 			"simulateur",
 			"chasse au trésor",
-			"un jeu de dauphins",
+			"un jeu",
 		}) do
 			for _, setting in ipairs({ "", " facile et court", " difficile et long" }) do
 				withGame(idea .. setting, function(container, _, p)
