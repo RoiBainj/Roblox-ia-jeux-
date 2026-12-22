@@ -109,4 +109,5 @@
 - `Backdrop` : un fond animé par fenêtre de la ville (Boutique, Jeux, Mes jeux, Progrès, Studios), gerbe de pièces après un achat, un cadeau ou une quête. Il s'efface pendant la marche, s'allège sur téléphone ou si le jeu rame, et reste fixe avec « Réduire les animations ».
 - Ouverture des fenêtres en ressort, lignes en cascade, boutons du HUD animés. Le conseil du haut se cache quand une fenêtre est ouverte.
 - Vérifié : 233 tests, 0 échec ; stylua, selene 0/0. Play sur une copie avec les images intégrées : les 5 fenêtres, achat, cadeau, marche, fermeture, iPhone 13 simulé, animations réduites (forcées dans la copie).
-- **Non vérifié** : chargement des images envoyées dans la place publiée, vrai téléphone, fenêtres du PC en jeu. **Non publié.**
+- **Non vérifié** : chargement des images envoyées dans la place publiée, vrai téléphone, fenêtres du PC en jeu.
+- **Publié le 2026-12-22 : version 19** de la place `100553233811972` (`Published`, `rojo build` du commit 7229955 ; 233 tests réussis sur ce fichier). Expérience toujours privée. Pas encore contrôlé en jeu dans la place publiée.
