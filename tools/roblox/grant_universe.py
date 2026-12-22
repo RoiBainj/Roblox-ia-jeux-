@@ -1,0 +1,41 @@
+"""
+Autorise une expérience (univers) à utiliser les assets envoyés par upload_meshes.py
+(API Asset Permissions d'Open Cloud : sujet = Universe, action = Use).
+
+Variables d'environnement : ROBLOX_API_KEY (système `asset-permissions`, opération write).
+Usage : python tools/roblox/grant_universe.py <universeId> [piece ...]   (sans pièce : toutes)
+"""
+
+import json
+import os
+import sys
+import urllib.error
+import urllib.request
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+IDS = os.path.join(ROOT, "assets", "meshes", "uploaded.json")
+URL = "https://apis.roblox.com/asset-permissions-api/v1/assets/permissions"
+
+key = os.environ.get("ROBLOX_API_KEY")
+if not key or len(sys.argv) < 2 or not sys.argv[1].isdigit():
+    sys.exit("Usage : ROBLOX_API_KEY=... python grant_universe.py <universeId> [piece ...]")
+universe = sys.argv[1]
+ids = json.load(open(IDS, encoding="utf-8"))
+pieces = sys.argv[2:] or list(ids)
+
+body = {
+    "subjectType": "Universe",
+    "subjectId": universe,
+    "action": "Use",
+    "requests": [{"assetId": int(ids[p]), "grantToDependencies": True} for p in pieces],
+}
+req = urllib.request.Request(
+    URL, data=json.dumps(body).encode(), method="PATCH",
+    headers={"x-api-key": key, "Content-Type": "application/json"},
+)
+try:
+    with urllib.request.urlopen(req, timeout=60) as r:
+        print(r.status, r.read().decode(errors="replace")[:800])
+except urllib.error.HTTPError as e:
+    print(e.code, e.read().decode(errors="replace")[:800])
+    sys.exit(1)

@@ -1,0 +1,5 @@
+{"name":"ui_fail","description":"Fail/error: two low square notes falling (E3 -> C#3), low-passed so it says no without buzzing. One falling line, no chord.","key":"A major pentatonic",
+ "layers":[{"wave":"square","duty":0.5,"detune_cents":10,"freq":[[0,165],[0.1,165],[0.1,139]],"env":{"attack":0.002,"hold":0.16,"release":0.08,"curve":2},"filters":[{"type":"lowpass","cutoff":2200}],"lead":true},
+  {"wave":"triangle","freq":[[0,330],[0.1,330],[0.1,277]],"env":{"attack":0.002,"hold":0.15,"release":0.07,"curve":2},"gain_db":-8}],
+ "master":{"lufs":-21,"peak_db":-1,"highpass":120},"vary":{"pitch":0.2,"gain_db":1},
+ "expect":{"duration":[0.2,0.32],"pitch":"falling"}}

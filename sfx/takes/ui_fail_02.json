@@ -1,0 +1,76 @@
+{
+  "name": "ui_fail_02",
+  "description": "Fail/error: two low square notes falling (E3 -> C#3), low-passed so it says no without buzzing. One falling line, no chord. (mutate 0.2, seed 8: render with --seed 8)",
+  "key": "A major pentatonic",
+  "layers": [
+    {
+      "wave": "square",
+      "duty": 0.5629041143461049,
+      "detune_cents": 8.701272637527675,
+      "freq": [
+        [
+          0.0,
+          165.0
+        ],
+        [
+          0.10079049824429608,
+          165.0
+        ],
+        [
+          0.10079049824429608,
+          139.0
+        ]
+      ],
+      "env": {
+        "attack": 0.002268478980648576,
+        "hold": 0.1724801342442479,
+        "release": 0.08295992844248544,
+        "curve": 1.8833329109808055
+      },
+      "filters": [
+        {
+          "type": "lowpass",
+          "cutoff": 2504.9978654147158
+        }
+      ],
+      "lead": true,
+      "gain_db": -0.8927828270607852
+    },
+    {
+      "wave": "triangle",
+      "freq": [
+        [
+          0.0,
+          330.0
+        ],
+        [
+          0.10079049824429608,
+          330.0
+        ],
+        [
+          0.10079049824429608,
+          277.0
+        ]
+      ],
+      "env": {
+        "attack": 0.0022032762623275105,
+        "hold": 0.17329017134794034,
+        "release": 0.0810282102025543,
+        "curve": 1.7630671744426953
+      },
+      "gain_db": -7.2900620766357145
+    }
+  ],
+  "master": {
+    "lufs": -21,
+    "peak_db": -1,
+    "highpass": 120
+  },
+  "expect": {
+    "duration": [
+      0.2,
+      0.32
+    ],
+    "pitch": "falling"
+  }
+}

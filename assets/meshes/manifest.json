@@ -1,0 +1,282 @@
+{
+  "tree_trunk": {
+    "group": "tree",
+    "size": [
+      3.707,
+      8.5,
+      2.165
+    ],
+    "center": [
+      0.166,
+      4.25,
+      -0.132
+    ],
+    "tris": 176
+  },
+  "tree_canopy": {
+    "group": "tree",
+    "size": [
+      10.125,
+      9.242,
+      8.877
+    ],
+    "center": [
+      0.058,
+      11.003,
+      0.235
+    ],
+    "tris": 1920
+  },
+  "pine_trunk": {
+    "group": "pine",
+    "size": [
+      0.9,
+      5.0,
+      0.9
+    ],
+    "center": [
+      0.0,
+      2.5,
+      -0.0
+    ],
+    "tris": 44
+  },
+  "pine_canopy": {
+    "group": "pine",
+    "size": [
+      7.025,
+      10.55,
+      6.478
+    ],
+    "center": [
+      0.003,
+      7.525,
+      0.034
+    ],
+    "tris": 136
+  },
+  "lamp_body": {
+    "group": "lamp",
+    "size": [
+      1.725,
+      16.352,
+      7.013
+    ],
+    "center": [
+      -0.0,
+      8.176,
+      -2.644
+    ],
+    "tris": 1180
+  },
+  "lamp_glow": {
+    "group": "lamp",
+    "size": [
+      1.24,
+      10.77,
+      6.27
+    ],
+    "center": [
+      0.0,
+      9.995,
+      -2.665
+    ],
+    "tris": 280
+  },
+  "bench_slats": {
+    "group": "bench",
+    "size": [
+      6.0,
+      1.67,
+      2.38
+    ],
+    "center": [
+      0.0,
+      2.615,
+      0.22
+    ],
+    "tris": 864
+  },
+  "bench_frame": {
+    "group": "bench",
+    "size": [
+      5.32,
+      3.538,
+      2.575
+    ],
+    "center": [
+      0.0,
+      1.769,
+      0.252
+    ],
+    "tris": 820
+  },
+  "bench_glow": {
+    "group": "bench",
+    "size": [
+      4.8,
+      0.1,
+      0.1
+    ],
+    "center": [
+      0.0,
+      1.62,
+      -0.95
+    ],
+    "tris": 108
+  },
+  "desk_body": {
+    "group": "desk",
+    "size": [
+      7.0,
+      3.2,
+      3.2
+    ],
+    "center": [
+      0.0,
+      2.0,
+      -0.0
+    ],
+    "tris": 324
+  },
+  "desk_frame": {
+    "group": "desk",
+    "size": [
+      6.5,
+      3.489,
+      2.9
+    ],
+    "center": [
+      0.0,
+      1.71,
+      -0.0
+    ],
+    "tris": 1188
+  },
+  "desk_glow": {
+    "group": "desk",
+    "size": [
+      6.8,
+      2.9,
+      0.55
+    ],
+    "center": [
+      0.0,
+      2.0,
+      -1.375
+    ],
+    "tris": 24
+  },
+  "chair_seat": {
+    "group": "chair",
+    "size": [
+      2.92,
+      3.168,
+      3.507
+    ],
+    "center": [
+      0.0,
+      3.125,
+      -0.605
+    ],
+    "tris": 2128
+  },
+  "chair_base": {
+    "group": "chair",
+    "size": [
+      2.74,
+      2.688,
+      2.611
+    ],
+    "center": [
+      -0.0,
+      1.351,
+      0.022
+    ],
+    "tris": 1240
+  },
+  "fountain_stone": {
+    "group": "fountain",
+    "size": [
+      16.3,
+      3.15,
+      16.3
+    ],
+    "center": [
+      0.0,
+      1.575,
+      -0.0
+    ],
+    "tris": 1722
+  },
+  "fountain_water": {
+    "group": "fountain",
+    "size": [
+      14.52,
+      2.07,
+      14.52
+    ],
+    "center": [
+      0.0,
+      2.015,
+      -0.0
+    ],
+    "tris": 188
+  },
+  "fountain_glow": {
+    "group": "fountain",
+    "size": [
+      15.4,
+      0.08,
+      15.4
+    ],
+    "center": [
+      0.0,
+      1.34,
+      -0.0
+    ],
+    "tris": 512
+  },
+  "bush_leaves": {
+    "group": "bush",
+    "size": [
+      3.772,
+      2.62,
+      3.085
+    ],
+    "center": [
+      -0.033,
+      1.271,
+      -0.224
+    ],
+    "tris": 400
+  },
+  "bush_flowers": {
+    "group": "bush",
+    "size": [
+      2.534,
+      1.529,
+      2.958
+    ],
+    "center": [
+      -0.027,
+      1.914,
+      -0.251
+    ],
+    "tris": 320
+  },
+  "rock": {
+    "group": "rock",
+    "size": [
+      3.529,
+      1.054,
+      2.35
+    ],
+    "center": [
+      0.03,
+      0.508,
+      -0.028
+    ],
+    "tris": 112
+  }
+}

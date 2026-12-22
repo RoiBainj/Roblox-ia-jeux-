@@ -1,0 +1,88 @@
+{
+  "name": "ui_success_04",
+  "description": "Success (only after server confirmation): bright triangle notes A5 -> E6 -> A6 with a sine octave and a small room, glassy. (mutate 0.2, seed 10: render with --seed 10)",
+  "key": "A major pentatonic",
+  "layers": [
+    {
+      "wave": "triangle",
+      "freq": [
+        [
+          0.0,
+          880.0
+        ],
+        [
+          0.07427112452426222,
+          880.0
+        ],
+        [
+          0.07427112452426222,
+          1319.0
+        ],
+        [
+          0.14854224904852445,
+          1319.0
+        ],
+        [
+          0.14854224904852445,
+          1760.0
+        ]
+      ],
+      "env": {
+        "attack": 0.0022335160806083738,
+        "hold": 0.22395750299433975,
+        "release": 0.19917447768860688,
+        "curve": 2.121442679284407
+      },
+      "lead": true,
+      "gain_db": -0.2621109387241729
+    },
+    {
+      "wave": "sine",
+      "freq": [
+        [
+          0.0,
+          1760.0
+        ],
+        [
+          0.07427112452426222,
+          1760.0
+        ],
+        [
+          0.07427112452426222,
+          2637.0
+        ],
+        [
+          0.14854224904852445,
+          2637.0
+        ],
+        [
+          0.14854224904852445,
+          3520.0
+        ]
+      ],
+      "env": {
+        "attack": 0.0022109103800577773,
+        "hold": 0.19610842895298905,
+        "release": 0.12755280033449254,
+        "curve": 2.5473208972426615
+      },
+      "gain_db": -16.35617458762477
+    }
+  ],
+  "master": {
+    "lufs": -20,
+    "peak_db": -1,
+    "highpass": 300,
+    "reverb": {
+      "mix": 0.12,
+      "decay": 0.4
+    }
+  },
+  "expect": {
+    "duration": [
+      0.25,
+      0.7
+    ],
+    "pitch": "rising"
+  }
+}

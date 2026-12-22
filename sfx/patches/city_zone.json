@@ -1,0 +1,58 @@
+{
+ "name": "city_zone",
+ "description": "Entering a zone (banner): very soft airy swish, band sweeping up then settling, faint A5 tone. Quiet, heard often.",
+ "key": "A major pentatonic",
+ "layers": [
+  {
+   "wave": "noise",
+   "env": {
+    "attack": 0.08,
+    "hold": 0.04,
+    "release": 0.18,
+    "curve": 2
+   },
+   "filters": [
+    {
+     "type": "bandpass",
+     "cutoff": [
+      [
+       0,
+       600
+      ],
+      [
+       0.12,
+       2800
+      ],
+      [
+       0.3,
+       1400
+      ]
+     ],
+     "q": 1.8
+    }
+   ]
+  },
+  {
+   "wave": "sine",
+   "freq": "A5",
+   "env": {
+    "attack": 0.06,
+    "hold": 0.05,
+    "release": 0.2,
+    "curve": 2.5
+   },
+   "gain_db": -12
+  }
+ ],
+ "master": {
+  "lufs": -24,
+  "peak_db": -1,
+  "highpass": 250
+ },
+ "expect": {
+  "duration": [
+   0.2,
+   0.6
+  ]
+ }
+}

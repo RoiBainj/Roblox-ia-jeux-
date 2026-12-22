@@ -1,0 +1,84 @@
+{
+ "name": "game_start",
+ "description": "Entering a generated game: filtered rising swell (panel powering up, bigger) ending on a soft E5 ping.",
+ "key": "A major pentatonic",
+ "layers": [
+  {
+   "wave": "noise",
+   "env": {
+    "attack": 0.25,
+    "hold": 0.05,
+    "release": 0.2,
+    "curve": 2
+   },
+   "filters": [
+    {
+     "type": "bandpass",
+     "cutoff": [
+      [
+       0,
+       400
+      ],
+      [
+       0.3,
+       3500
+      ]
+     ],
+     "q": 1.5
+    }
+   ],
+   "gain_db": -6
+  },
+  {
+   "wave": "triangle",
+   "freq": [
+    [
+     0,
+     "A3"
+    ],
+    [
+     0.3,
+     "E5"
+    ]
+   ],
+   "env": {
+    "attack": 0.2,
+    "hold": 0.1,
+    "release": 0.25,
+    "curve": 2
+   },
+   "gain_db": -4,
+   "lead": true
+  },
+  {
+   "wave": "sine",
+   "freq": "E5",
+   "env": {
+    "attack": 0.002,
+    "hold": 0.05,
+    "release": 0.35,
+    "curve": 3
+   },
+   "at": [
+    0.3
+   ],
+   "gain_db": -2
+  }
+ ],
+ "master": {
+  "lufs": -19,
+  "peak_db": -1,
+  "highpass": 150,
+  "reverb": {
+   "mix": 0.12,
+   "decay": 0.5
+  }
+ },
+ "expect": {
+  "duration": [
+   0.5,
+   1.2
+  ],
+  "pitch": "rising"
+ }
+}

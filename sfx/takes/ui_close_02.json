@@ -1,0 +1,86 @@
+{
+  "name": "ui_close_02",
+  "description": "Panel close: mirror of ui_open, triangle sweep falling A5 -> A4, a bit shorter, swish closing. (mutate 0.2, seed 8: render with --seed 8)",
+  "key": "A major pentatonic",
+  "layers": [
+    {
+      "wave": "triangle",
+      "freq": [
+        [
+          0.0,
+          880.0
+        ],
+        [
+          0.10079049824429608,
+          440.0
+        ]
+      ],
+      "env": {
+        "attack": 0.0034027184709728635,
+        "hold": 0.06468005034159297,
+        "release": 0.07258993738717476,
+        "curve": 2.354166138726007
+      },
+      "lead": true,
+      "gain_db": -0.8927828270607852
+    },
+    {
+      "wave": "sine",
+      "freq": [
+        [
+          0.0,
+          1760.0
+        ],
+        [
+          0.10079049824429608,
+          880.0
+        ]
+      ],
+      "env": {
+        "attack": 0.0034397049981838646,
+        "hold": 0.05168219070634675,
+        "release": 0.05531396338412542,
+        "curve": 3.1331351170026123
+      },
+      "gain_db": -13.831258578113598
+    },
+    {
+      "wave": "noise",
+      "env": {
+        "attack": 0.011575458600364899,
+        "hold": 0.04117668204374924,
+        "release": 0.05746283494719258,
+        "curve": 2.113958998069143
+      },
+      "filters": [
+        {
+          "type": "bandpass",
+          "cutoff": [
+            [
+              0.0,
+              4954.1705976455405
+            ],
+            [
+              0.124161932910629,
+              1457.4198206462775
+            ]
+          ],
+          "q": 2.327811850906952
+        }
+      ],
+      "gain_db": -13.864126050479472
+    }
+  ],
+  "master": {
+    "lufs": -22,
+    "peak_db": -1,
+    "highpass": 200
+  },
+  "expect": {
+    "duration": [
+      0.1,
+      0.22
+    ],
+    "pitch": "falling"
+  }
+}

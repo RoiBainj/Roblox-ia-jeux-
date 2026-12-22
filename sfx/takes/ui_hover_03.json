@@ -1,0 +1,58 @@
+{
+  "name": "ui_hover_03",
+  "description": "Hover: tiny soft glass tick, sine blip at A6 falling slightly, very quiet, no tail. (mutate 0.2, seed 9: render with --seed 9)",
+  "key": "A major pentatonic",
+  "layers": [
+    {
+      "wave": "sine",
+      "freq": [
+        [
+          0.0,
+          1760.0
+        ],
+        [
+          0.02031546388966346,
+          1660.0
+        ]
+      ],
+      "env": {
+        "attack": 0.0010516057427576995,
+        "hold": 0.002765034494324691,
+        "release": 0.0193269304302243,
+        "curve": 2.8073033387648634
+      },
+      "gain_db": 0.6139421964709056
+    },
+    {
+      "wave": "noise",
+      "env": {
+        "attack": 0.0004858501343974027,
+        "hold": 0.0005267863345304539,
+        "release": 0.004080450280786454,
+        "curve": 2.916298327753609
+      },
+      "filters": [
+        {
+          "type": "highpass",
+          "cutoff": 3486.587539689746
+        },
+        {
+          "type": "lowpass",
+          "cutoff": 6383.05711744765
+        }
+      ],
+      "gain_db": -17.073321468173305
+    }
+  ],
+  "master": {
+    "lufs": -26,
+    "peak_db": -1,
+    "highpass": 800
+  },
+  "expect": {
+    "duration": [
+      0.01,
+      0.05
+    ]
+  }
+}

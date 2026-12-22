@@ -1,0 +1,48 @@
+{
+  "name": "RobloxAIStudio",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "$className": "ReplicatedStorage",
+      "AI_CORE_Shared": {
+        "$path": "src/ReplicatedStorage/AI_CORE_Shared"
+      }
+    },
+    "ServerScriptService": {
+      "$className": "ServerScriptService",
+      "AI_CORE": {
+        "$path": "src/ServerScriptService/AI_CORE"
+      }
+    },
+    "StarterPlayer": {
+      "$className": "StarterPlayer",
+      "StarterPlayerScripts": {
+        "$className": "StarterPlayerScripts",
+        "AI_CORE_HUD": {
+          "$path": "src/StarterPlayer/StarterPlayerScripts/AI_CORE_HUD.client.lua"
+        },
+        "AI_CORE_Interface": {
+          "$path": "src/StarterPlayer/StarterPlayerScripts/AI_CORE_Interface.client.lua"
+        },
+        "AI_CORE_CityFX": {
+          "$path": "src/StarterPlayer/StarterPlayerScripts/AI_CORE_CityFX.client.lua"
+        },
+        "AI_CORE_GameFX": {
+          "$path": "src/StarterPlayer/StarterPlayerScripts/AI_CORE_GameFX.client.lua"
+        },
+        "AI_CORE_CityUI": {
+          "$path": "src/StarterPlayer/StarterPlayerScripts/AI_CORE_CityUI.client.lua"
+        },
+        "AI_CORE_WorldFX": {
+          "$path": "src/StarterPlayer/StarterPlayerScripts/AI_CORE_WorldFX.client.lua"
+        }
+      }
+    },
+    "Workspace": {
+      "$className": "Workspace",
+      "$properties": {
+        "StreamingEnabled": true
+      }
+    }
+  }
+}

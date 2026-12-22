@@ -1,0 +1,6 @@
+{"name":"game_collect","description":"Collectible pickup: quick bright two-note sparkle (E6 -> A6) on triangle + sine octave, tiny glass tick on the attack, light room. Shorter and lighter than ui_success so it can repeat often.","key":"A major pentatonic",
+ "layers":[{"wave":"triangle","freq":[[0,1319],[0.05,1319],[0.05,1760]],"env":{"attack":0.001,"hold":0.08,"release":0.12,"curve":2.5},"lead":true},
+  {"wave":"sine","freq":[[0,2637],[0.05,2637],[0.05,3520]],"env":{"attack":0.001,"hold":0.06,"release":0.08,"curve":3},"gain_db":-14},
+  {"wave":"noise","env":{"attack":0.0005,"hold":0.001,"release":0.006,"curve":3},"filters":[{"type":"highpass","cutoff":4000},{"type":"lowpass","cutoff":9000}],"gain_db":-12}],
+ "master":{"lufs":-17,"peak_db":-1,"highpass":400,"reverb":{"mix":0.08,"decay":0.3}},"vary":{"pitch":0.2,"gain_db":1},
+ "expect":{"duration":[0.15,0.4],"pitch":"rising"}}

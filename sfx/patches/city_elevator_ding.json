@@ -1,0 +1,84 @@
+{
+ "name": "city_elevator_ding",
+ "description": "Elevator arrival: two soft glass bell notes E6 then A5 (falling = arrived, settled), FM ratio 2 low index.",
+ "key": "A major pentatonic",
+ "layers": [
+  {
+   "wave": "sine",
+   "freq": [
+    [
+     0,
+     "E6"
+    ],
+    [
+     0.16,
+     "E6"
+    ],
+    [
+     0.16,
+     "A5"
+    ]
+   ],
+   "fm": {
+    "ratio": 2,
+    "index": [
+     [
+      0,
+      1.2
+     ],
+     [
+      0.6,
+      0.2
+     ]
+    ]
+   },
+   "env": {
+    "attack": 0.002,
+    "hold": 0.2,
+    "release": 0.6,
+    "curve": 3
+   },
+   "lead": true
+  },
+  {
+   "wave": "triangle",
+   "freq": [
+    [
+     0,
+     "E5"
+    ],
+    [
+     0.16,
+     "E5"
+    ],
+    [
+     0.16,
+     "A4"
+    ]
+   ],
+   "env": {
+    "attack": 0.002,
+    "hold": 0.2,
+    "release": 0.5,
+    "curve": 3
+   },
+   "gain_db": -8
+  }
+ ],
+ "master": {
+  "lufs": -19,
+  "peak_db": -1,
+  "highpass": 200,
+  "reverb": {
+   "mix": 0.1,
+   "decay": 0.5
+  }
+ },
+ "expect": {
+  "duration": [
+   0.5,
+   1.4
+  ],
+  "pitch": "falling"
+ }
+}

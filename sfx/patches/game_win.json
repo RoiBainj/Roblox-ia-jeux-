@@ -1,0 +1,140 @@
+{
+ "name": "game_win",
+ "description": "Victory jingle: A major arpeggio A4 C#5 E5 then A5 held, triangle lead + sine octave + soft glass shimmer, light room. Bigger than checkpoint, same family.",
+ "key": "A major pentatonic",
+ "layers": [
+  {
+   "wave": "triangle",
+   "freq": [
+    [
+     0,
+     "A4"
+    ],
+    [
+     0.09,
+     "A4"
+    ],
+    [
+     0.09,
+     "C#5"
+    ],
+    [
+     0.18,
+     "C#5"
+    ],
+    [
+     0.18,
+     "E5"
+    ],
+    [
+     0.27,
+     "E5"
+    ],
+    [
+     0.27,
+     "A5"
+    ]
+   ],
+   "env": {
+    "attack": 0.003,
+    "hold": 0.55,
+    "release": 0.45,
+    "curve": 2.5
+   },
+   "detune_cents": 6,
+   "lead": true
+  },
+  {
+   "wave": "sine",
+   "freq": [
+    [
+     0,
+     "A5"
+    ],
+    [
+     0.09,
+     "A5"
+    ],
+    [
+     0.09,
+     "C#6"
+    ],
+    [
+     0.18,
+     "C#6"
+    ],
+    [
+     0.18,
+     "E6"
+    ],
+    [
+     0.27,
+     "E6"
+    ],
+    [
+     0.27,
+     "A6"
+    ]
+   ],
+   "env": {
+    "attack": 0.003,
+    "hold": 0.5,
+    "release": 0.35,
+    "curve": 3
+   },
+   "gain_db": -12
+  },
+  {
+   "wave": "triangle",
+   "freq": "A3",
+   "env": {
+    "attack": 0.01,
+    "hold": 0.5,
+    "release": 0.4,
+    "curve": 2.5
+   },
+   "at": [
+    0.27
+   ],
+   "gain_db": -12
+  },
+  {
+   "wave": "sine",
+   "freq": "E7",
+   "env": {
+    "attack": 0.001,
+    "hold": 0.01,
+    "release": 0.08,
+    "curve": 3
+   },
+   "at": [
+    0.27,
+    0.36,
+    0.45,
+    0.54
+   ],
+   "jitter": {
+    "time": 0.01,
+    "pitch": 0,
+    "gain_db": 3
+   },
+   "gain_db": -24
+  }
+ ],
+ "master": {
+  "lufs": -16,
+  "peak_db": -1,
+  "highpass": 120,
+  "reverb": {
+   "mix": 0.14,
+   "decay": 0.7
+  }
+ },
+ "expect": {
+  "duration": [
+   0.8,
+   1.8
+  ],
+  "pitch": "rising"
+ }
+}

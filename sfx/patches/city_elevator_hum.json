@@ -1,0 +1,65 @@
+{
+ "name": "city_elevator_hum",
+ "description": "Elevator motor loop while the car moves: low electric hum A1 (whole periods in the loop) with a soft second harmonic and a gently gusting air band. Seamless 2 s loop.",
+ "key": "A major pentatonic",
+ "duration": 2,
+ "render": {
+  "loop": true
+ },
+ "layers": [
+  {
+   "wave": "triangle",
+   "freq": 55,
+   "env": {
+    "hold": 2.6
+   },
+   "filters": [
+    {
+     "type": "lowpass",
+     "cutoff": 600
+    }
+   ]
+  },
+  {
+   "wave": "sine",
+   "freq": 110,
+   "env": {
+    "hold": 2.6
+   },
+   "gain_db": -8
+  },
+  {
+   "wave": "noise",
+   "env": {
+    "hold": 2.6
+   },
+   "filters": [
+    {
+     "type": "bandpass",
+     "cutoff": 700,
+     "q": 1
+    }
+   ],
+   "gust": {
+    "rate": 0.5,
+    "cutoff": 0.4,
+    "gain_db": 4
+   },
+   "gain_db": -16
+  }
+ ],
+ "master": {
+  "lufs": -22,
+  "peak_db": -1,
+  "highpass": 40
+ },
+ "expect": {
+  "duration": [
+   1.9,
+   2.1
+  ],
+  "allow": [
+   "flat"
+  ]
+ }
+}

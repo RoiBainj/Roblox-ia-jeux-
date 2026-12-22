@@ -1,0 +1,5 @@
+{"name":"game_hurt","description":"Lost a life / hit a hazard: low thud (driven sine 110 -> 55 Hz) under a short falling square buzz (E3 -> A2) low-passed, says ouch without being harsh.","key":"A major pentatonic",
+ "layers":[{"wave":"sine","freq":[[0,110],[0.15,55]],"env":{"attack":0.001,"hold":0.03,"release":0.15,"curve":2},"drive":1.2},
+  {"wave":"square","duty":0.5,"freq":[[0,165],[0.18,110]],"env":{"attack":0.002,"hold":0.08,"release":0.12,"curve":2},"filters":[{"type":"lowpass","cutoff":1800}],"gain_db":-6,"lead":true}],
+ "master":{"lufs":-17,"peak_db":-1,"highpass":40},"vary":{"pitch":0.2,"gain_db":1},
+ "expect":{"duration":[0.15,0.35],"pitch":"falling"}}

@@ -1,0 +1,979 @@
+--!nonstrict
+--[[
+	AI_CORE_Interface — conversation pour créer un jeu + suivi de génération.
+
+	Le joueur discute avec l'assistant (une conversation = un jeu) : l'assistant peut poser des
+	questions, puis lance la génération ; les messages suivants modifient le jeu. Les anciennes
+	conversations sont listées dans « Historique » et rechargées depuis la sauvegarde du serveur.
+
+	Suggestions cliquables (idées de départ, puis modifications) et « Catalogue » (mécaniques avec
+	leur statut réel + décors) aident à formuler la demande ; le résumé du jeu construit arrive en
+	direct dans la conversation.
+
+	Le client n'envoie que des ACTIONS simples (Chat / ListChats / LoadChat / Catalog / Cancel / Resume) via
+	AI_Request et affiche ce que le serveur renvoie sur AI_Update. Il ne décide de rien : le serveur
+	valide le texte, vérifie l'autorisation et la propriété des conversations et des demandes.
+	Aucun secret ici.
+]]
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("AI_CORE_Shared")
+local Constants = require(Shared:WaitForChild("Constants"))
+local Config = require(Shared:WaitForChild("Config"))
+local UITheme = require(Shared:WaitForChild("UITheme"))
+
+local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
+
+local remotes = ReplicatedStorage:WaitForChild(Constants.Remotes.Folder, 30)
+if not remotes then
+	return -- le serveur n'a pas démarré le AI CORE : pas d'interface
+end
+local requestRemote = remotes:WaitForChild(Constants.Remotes.Request)
+local updateRemote = remotes:WaitForChild(Constants.Remotes.Update)
+
+local COLORS = UITheme.Colors -- palette tirée de Developer City (métal sombre + néon cyan)
+
+local STATUS_TEXT = {
+	Pending = { "en attente", COLORS.muted },
+	Running = { "en cours", COLORS.accent },
+	Completed = { "terminé", COLORS.ok },
+	NeedsReview = { "à revoir", COLORS.warn },
+	Failed = { "échec", COLORS.danger },
+	Cancelled = { "annulé", COLORS.muted },
+}
+
+-- repères des étapes, comme la liste de tâches de Claude Code
+local STEP_MARK = {
+	Pending = "○",
+	Running = "●",
+	Completed = "✓",
+	NeedsReview = "!",
+	Failed = "×", -- « ✕ » n'existe pas dans la police Code (vérifié en Play)
+	Cancelled = "–",
+}
+
+local STATE_SUMMARY = {
+	Completed = "Génération terminée.",
+	NeedsReview = "Génération terminée avec des réserves (voir ci-dessous).",
+	Failed = "La génération a échoué.",
+	Cancelled = "Génération annulée.",
+	Running = "Génération en cours...",
+	Pending = "Demande envoyée...",
+}
+
+local GREETING =
+	"Décris le jeu que tu veux (type, but, éléments, décor). Je peux te poser quelques questions, puis je le génère. Tu pourras ensuite me demander des modifications. Idées en dessous, ou « Catalogue » pour tout ce que je sais construire."
+
+-- idées de départ (remplissent la zone de texte) et modifications (envoyées directement)
+local STARTERS = {
+	"Un obby facile avec 10 plateformes et 8 pièces, il faut atteindre l'arrivée",
+	"Un parkour difficile dans l'espace avec un chrono",
+	"Une aventure dans la jungle avec des checkpoints et 3 vies",
+	"Un parcours de glace court avec 5 pièces",
+	"Un obby de lave contre la montre en 60 secondes",
+}
+local MODIFIERS = {
+	"Ajoute un chrono",
+	"Ajoute des checkpoints",
+	"Mets 3 vies",
+	"Décor lave",
+	"Décor espace",
+	"Décor bonbons",
+	"Plus difficile",
+	"Mets 20 pièces",
+	"Mets 15 plateformes",
+}
+
+-- ------------------------------------------------------------------ construction de l'interface
+
+local gui = Instance.new("ScreenGui")
+gui.Name = "AI_CORE_Interface"
+gui.ResetOnSpawn = false
+gui.DisplayOrder = 10
+gui.Parent = playerGui
+
+local function corner(parent, radius)
+	local c = Instance.new("UICorner")
+	c.CornerRadius = UDim.new(0, radius or 8)
+	c.Parent = parent
+end
+
+local function label(parent, props)
+	local l = Instance.new("TextLabel")
+	l.BackgroundTransparency = 1
+	l.Font = UITheme.BodyFont
+	l.TextColor3 = COLORS.text
+	l.TextSize = 15
+	l.TextXAlignment = Enum.TextXAlignment.Left
+	l.TextYAlignment = Enum.TextYAlignment.Top
+	l.TextWrapped = true
+	for k, v in pairs(props) do
+		l[k] = v
+	end
+	l.Parent = parent
+	return l
+end
+
+-- bouton plat (style Claude Code) : accent = action principale, steel = secondaire
+local function button(parent, text, color, props, icon)
+	return UITheme.depthButton(parent, text, color, props, icon and { icon = icon } or nil)
+end
+
+local function padded(frame, top, side)
+	local p = Instance.new("UIPadding")
+	p.PaddingTop, p.PaddingBottom = UDim.new(0, top), UDim.new(0, top)
+	p.PaddingLeft, p.PaddingRight = UDim.new(0, side), UDim.new(0, side)
+	p.Parent = frame
+end
+
+local function scrollList(parent, position, size, gap)
+	local s = Instance.new("ScrollingFrame")
+	s.Position = position
+	s.Size = size
+	s.CanvasSize = UDim2.fromOffset(0, 0)
+	s.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	UITheme.styleField(s, 10)
+	UITheme.styleScroll(s)
+	local layout = Instance.new("UIListLayout")
+	layout.Padding = UDim.new(0, gap or 6)
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Parent = s
+	padded(s, 10, 10)
+	s.Parent = parent
+	return s, layout
+end
+
+local toggle = button(gui, "AI Studio", COLORS.accent, {
+	-- en bas à gauche : le chat Roblox occupe le haut à gauche et masquerait le bouton
+	AnchorPoint = Vector2.new(0, 1),
+	Position = UDim2.new(0, 12, 1, -12),
+	Size = UDim2.fromOffset(110, 36),
+	TextSize = 15,
+	Font = UITheme.Font,
+}, "studio")
+-- Mobile : hors de la zone du joystick (bas gauche), sous les boutons Rejouer / Quitter du HUD
+local UserInputService = game:GetService("UserInputService")
+local TOUCH_ONLY = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+if TOUCH_ONLY then
+	toggle.AnchorPoint = Vector2.new(0, 0)
+	toggle.Position = UDim2.new(0, 12, 0.3, 104)
+end
+
+local panel = Instance.new("Frame")
+panel.Name = "Panel"
+-- à droite, sous la liste des joueurs : ne chevauche ni le chat (haut gauche) ni le bouton (bas gauche)
+panel.AnchorPoint = Vector2.new(1, 0)
+panel.Position = UDim2.new(1, -12, 0, 100)
+panel.Size = UDim2.new(0.42, 0, 1, -112)
+panel.Visible = false
+panel.Parent = gui
+UITheme.stylePanel(panel, 14)
+local sizeLimit = Instance.new("UISizeConstraint")
+sizeLimit.MinSize = Vector2.new(340, 560)
+sizeLimit.MaxSize = Vector2.new(520, 800)
+sizeLimit.Parent = panel
+-- petits écrans (téléphone en paysage ≈ 375 px de haut) : le panneau doit tenir en entier,
+-- on le réduit proportionnellement au lieu de le laisser déborder
+local panelScale = Instance.new("UIScale")
+panelScale.Parent = panel
+local function fitPanel()
+	local h = gui.AbsoluteSize.Y
+	if h <= 0 then
+		return
+	end
+	local top = TOUCH_ONLY and 8 or 100
+	panel.Position = UDim2.new(1, -12, 0, top)
+	panelScale.Scale = math.clamp((h - top - 12) / sizeLimit.MinSize.Y, 0.55, 1)
+end
+gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitPanel)
+task.defer(fitPanel)
+padded(panel, 14, 14)
+
+-- en-tête : pastille corail + titre, sous-titre en chasse fixe (comme l'en-tête de Claude Code)
+local logo = Instance.new("Frame")
+logo.Size = UDim2.fromOffset(10, 10)
+logo.Position = UDim2.fromOffset(0, 5)
+logo.BackgroundColor3 = COLORS.accent
+logo.BorderSizePixel = 0
+logo.Parent = panel
+corner(logo, 3)
+label(panel, {
+	Text = "AI Studio",
+	Font = UITheme.Font,
+	TextSize = 18,
+	Position = UDim2.fromOffset(18, 0),
+	Size = UDim2.new(0.5, 0, 0, 20),
+})
+local headerMeta = label(panel, {
+	Text = "crée ton jeu en discutant",
+	Font = UITheme.MonoFont,
+	TextSize = 13,
+	TextColor3 = COLORS.faint,
+	TextXAlignment = Enum.TextXAlignment.Right,
+	Position = UDim2.new(0.4, 0, 0, 3),
+	Size = UDim2.new(0.6, 0, 0, 16),
+	TextTruncate = Enum.TextTruncate.AtEnd,
+	TextWrapped = false,
+})
+
+-- rangée : mode (contrôle segmenté), puis actions secondaires. Sans icônes : à la largeur du
+-- panneau (42 % de l'écran) la plupart des onglets n'ont pas la place, et une rangée à moitié
+-- iconée est moins lisible qu'une rangée de texte.
+local modeComplete = button(panel, "Jeu complet", COLORS.accent, {
+	Position = UDim2.fromOffset(0, 30),
+	Size = UDim2.new(0.24, -3, 0, 28),
+	TextSize = 13,
+})
+local modeCustom = button(panel, "Mécanique", COLORS.steel, {
+	Position = UDim2.new(0.24, 0, 0, 30),
+	Size = UDim2.new(0.2, -3, 0, 28),
+	TextSize = 13,
+})
+local newButton = button(panel, "+ Nouveau", COLORS.steel, {
+	Position = UDim2.new(0.44, 0, 0, 30),
+	Size = UDim2.new(0.18, -3, 0, 28),
+	TextSize = 13,
+})
+local historyButton = button(panel, "Historique", COLORS.steel, {
+	Position = UDim2.new(0.62, 0, 0, 30),
+	Size = UDim2.new(0.19, -3, 0, 28),
+	TextSize = 13,
+})
+local catalogButton = button(panel, "Catalogue", COLORS.steel, {
+	Position = UDim2.new(0.81, 0, 0, 30),
+	Size = UDim2.new(0.19, 0, 0, 28),
+	TextSize = 13,
+})
+
+local divider = Instance.new("Frame")
+divider.BackgroundColor3 = COLORS.border
+divider.BackgroundTransparency = 0.4
+divider.BorderSizePixel = 0
+divider.Position = UDim2.fromOffset(0, 68)
+divider.Size = UDim2.new(1, 0, 0, 1)
+divider.Parent = panel
+
+-- transcript de la conversation
+local CHAT_TOP, CHAT_H = 78, 180
+local chatScroll = scrollList(panel, UDim2.fromOffset(0, CHAT_TOP), UDim2.new(1, 0, 0, CHAT_H), 10)
+chatScroll.BackgroundTransparency = 1 -- le transcript se lit directement sur la fenêtre
+chatScroll:FindFirstChildOfClass("UIStroke").Enabled = false
+chatScroll:FindFirstChildOfClass("UIPadding").PaddingLeft = UDim.new(0, 0)
+
+-- liste des conversations passées (par-dessus le transcript)
+local historyFrame = scrollList(panel, UDim2.fromOffset(0, CHAT_TOP), UDim2.new(1, 0, 0, CHAT_H), 4)
+historyFrame.Visible = false
+historyFrame.ZIndex = 5
+
+-- catalogue (par-dessus le transcript, comme l'historique)
+local catalogFrame = historyFrame:Clone()
+catalogFrame.Name = "Catalog"
+catalogFrame.Parent = panel
+
+-- suggestions cliquables
+local chips = Instance.new("ScrollingFrame")
+chips.BackgroundTransparency = 1
+chips.BorderSizePixel = 0
+chips.Position = UDim2.fromOffset(0, CHAT_TOP + CHAT_H + 8)
+chips.Size = UDim2.new(1, 0, 0, 32)
+chips.ScrollBarThickness = 0
+chips.ScrollingDirection = Enum.ScrollingDirection.X
+chips.CanvasSize = UDim2.fromOffset(0, 0)
+chips.AutomaticCanvasSize = Enum.AutomaticSize.X
+chips.Parent = panel
+local chipsLayout = Instance.new("UIListLayout")
+chipsLayout.FillDirection = Enum.FillDirection.Horizontal
+chipsLayout.Padding = UDim.new(0, 6)
+chipsLayout.SortOrder = Enum.SortOrder.LayoutOrder
+chipsLayout.Parent = chips
+
+-- zone de saisie façon composer : champ + barre d'actions dans le même cadre
+local COMPOSER_TOP = CHAT_TOP + CHAT_H + 46
+local composer = Instance.new("Frame")
+composer.Position = UDim2.fromOffset(0, COMPOSER_TOP)
+composer.Size = UDim2.new(1, 0, 0, 104)
+composer.Parent = panel
+UITheme.styleField(composer, 12)
+local composerStroke = composer:FindFirstChildOfClass("UIStroke")
+composerStroke.Transparency = 0
+
+local input = Instance.new("TextBox")
+input.BackgroundTransparency = 1
+input.ClearTextOnFocus = false
+input.MultiLine = true
+input.TextWrapped = true
+input.Font = UITheme.BodyFont
+input.TextSize = 15
+input.TextColor3 = COLORS.text
+input.PlaceholderColor3 = COLORS.faint
+input.PlaceholderText = "Décris ton jeu… (dis « go » pour lancer)"
+input.TextXAlignment = Enum.TextXAlignment.Left
+input.TextYAlignment = Enum.TextYAlignment.Top
+input.Text = ""
+input.Position = UDim2.fromOffset(12, 10)
+input.Size = UDim2.new(1, -24, 0, 52)
+input.Parent = composer
+-- le cadre s'éclaire quand on écrit
+input.Focused:Connect(function()
+	composerStroke.Color = COLORS.muted
+end)
+input.FocusLost:Connect(function()
+	composerStroke.Color = COLORS.border
+end)
+
+local counter = label(composer, {
+	Text = "0 / " .. Config.MaxPromptLength,
+	Font = UITheme.MonoFont,
+	TextColor3 = COLORS.faint,
+	TextSize = 12,
+	TextYAlignment = Enum.TextYAlignment.Center,
+	Position = UDim2.new(0, 12, 1, -38),
+	Size = UDim2.fromOffset(70, 30),
+})
+
+local actions = Instance.new("Frame")
+actions.BackgroundTransparency = 1
+actions.AnchorPoint = Vector2.new(1, 1)
+actions.Position = UDim2.new(1, -8, 1, -8)
+actions.Size = UDim2.new(1, -90, 0, 30)
+actions.Parent = composer
+local actionsLayout = Instance.new("UIListLayout")
+actionsLayout.FillDirection = Enum.FillDirection.Horizontal
+actionsLayout.HorizontalAlignment = Enum.HorizontalAlignment.Right
+actionsLayout.Padding = UDim.new(0, 6)
+actionsLayout.SortOrder = Enum.SortOrder.LayoutOrder
+actionsLayout.Parent = actions
+
+local cancelButton = button(actions, "Annuler", COLORS.steel, {
+	Size = UDim2.fromOffset(UITheme.hasIcon("stop") and 96 or 78, 30),
+	TextSize = 13,
+	LayoutOrder = 1,
+}, "stop")
+local goButton = button(actions, "Générer", COLORS.steel, {
+	Size = UDim2.fromOffset(UITheme.hasIcon("generate") and 98 or 78, 30),
+	TextSize = 13,
+	LayoutOrder = 2,
+}, "generate")
+local sendButton = button(actions, "Envoyer", COLORS.accent, {
+	Size = UDim2.fromOffset(UITheme.hasIcon("send") and 106 or 92, 30),
+	TextSize = 13,
+	Font = UITheme.Font,
+	LayoutOrder = 3,
+}, "send")
+
+-- suivi de la génération (chasse fixe, comme la sortie d'un terminal)
+local STATUS_TOP = COMPOSER_TOP + 116
+local summaryLabel = label(panel, {
+	Text = "",
+	Font = UITheme.MonoFont,
+	TextSize = 13,
+	Position = UDim2.fromOffset(2, STATUS_TOP),
+	Size = UDim2.new(1, -2, 0, 18),
+	TextTruncate = Enum.TextTruncate.AtEnd,
+	TextWrapped = false,
+})
+
+local scroll = scrollList(panel, UDim2.fromOffset(0, STATUS_TOP + 24), UDim2.new(1, 0, 1, -(STATUS_TOP + 24)), 3)
+
+-- ------------------------------------------------------------------ état local
+
+local mode = Constants.Modes.CompleteGame
+local currentChat = nil -- conversationId courant (nil = nouveau jeu)
+local currentRequestId = nil
+local currentState = nil
+local lastActionAt = 0
+
+local function isActive(state)
+	return state == "Pending" or state == "Running"
+end
+
+local function canResume(state)
+	return state == "Failed" or state == "NeedsReview"
+end
+
+local hasBuilt = false -- la conversation courante a déjà produit un jeu : suggestions = modifications
+local lastBuilt = {} -- mécaniques du dernier jeu construit : on ne propose pas de les ajouter à nouveau
+local CHIP_MECHANIC =
+	{ ["Ajoute un chrono"] = "Timer", ["Ajoute des checkpoints"] = "Checkpoints", ["Mets 3 vies"] = "Lives" }
+
+local function refreshControls()
+	local active = isActive(currentState)
+	for _, b in ipairs({ sendButton, goButton }) do
+		b.Active = not active
+		b:SetAttribute("Disabled", active) -- face estompée, pas d'enfoncement, son d'échec au clic
+	end
+	cancelButton.Visible = currentRequestId ~= nil and (active or canResume(currentState))
+	cancelButton.Text = canResume(currentState) and "Reprendre" or "Annuler"
+	cancelButton.BackgroundColor3 = canResume(currentState) and COLORS.warn or COLORS.steel
+	modeComplete.BackgroundColor3 = mode == Constants.Modes.CompleteGame and COLORS.accent or COLORS.steel
+	modeCustom.BackgroundColor3 = mode == Constants.Modes.CustomMechanic and COLORS.accent or COLORS.steel
+	local state = currentState and (STATUS_TEXT[currentState] or STATUS_TEXT.Pending)[1]
+	headerMeta.Text = (mode == Constants.Modes.CompleteGame and "jeu complet" or "mécanique")
+		.. (currentChat and " · conversation" or " · nouveau jeu")
+		.. (state and (" · " .. state) or "")
+end
+
+-- transcript ----------------------------------------------------------------
+
+local chatOrder = 0
+local function clearChat()
+	for _, child in ipairs(chatScroll:GetChildren()) do
+		if child:IsA("GuiObject") then
+			child:Destroy()
+		end
+	end
+	chatOrder = 0
+end
+
+local function addBubble(role, text, color)
+	chatOrder += 1
+	-- comme Claude Code : le joueur dans une bulle relevée à droite, l'assistant en texte libre
+	-- précédé d'une pastille corail
+	local isUser = role == "user"
+	local row = Instance.new("Frame")
+	row.BackgroundTransparency = 1
+	row.Size = UDim2.fromScale(1, 0)
+	row.AutomaticSize = Enum.AutomaticSize.Y
+	row.LayoutOrder = chatOrder
+	row.Parent = chatScroll
+	local bubble
+	if isUser then
+		bubble = label(row, {
+			Text = text,
+			TextColor3 = color or COLORS.text,
+			BackgroundTransparency = 0,
+			BackgroundColor3 = COLORS.userBubble,
+			AnchorPoint = Vector2.new(1, 0),
+			Position = UDim2.fromScale(1, 0),
+			Size = UDim2.fromScale(0.86, 0),
+			AutomaticSize = Enum.AutomaticSize.Y,
+		})
+		corner(bubble, 10)
+		padded(bubble, 8, 12)
+	else
+		local dot = Instance.new("Frame")
+		dot.Size = UDim2.fromOffset(6, 6)
+		dot.Position = UDim2.fromOffset(2, 7)
+		dot.BackgroundColor3 = color or COLORS.accent
+		dot.BorderSizePixel = 0
+		dot.Parent = row
+		corner(dot, 3)
+		bubble = label(row, {
+			Text = text,
+			TextColor3 = color or COLORS.text,
+			Position = UDim2.fromOffset(16, 0),
+			Size = UDim2.new(1, -18, 0, 0),
+			AutomaticSize = Enum.AutomaticSize.Y,
+			LineHeight = 1.1,
+		})
+	end
+	task.defer(function()
+		chatScroll.CanvasPosition = Vector2.new(0, math.max(0, chatScroll.AbsoluteCanvasSize.Y))
+	end)
+	return bubble
+end
+
+local function showGreeting()
+	clearChat()
+	addBubble("assistant", GREETING)
+end
+
+-- suivi de génération ---------------------------------------------------------
+
+local function clearList()
+	for _, child in ipairs(scroll:GetChildren()) do
+		if child:IsA("TextLabel") then
+			child:Destroy()
+		end
+	end
+end
+
+local lineOrder = 0
+local function addLine(text, color, bold, mono)
+	lineOrder += 1
+	return label(scroll, {
+		Text = text,
+		TextColor3 = color or COLORS.text,
+		Font = mono and UITheme.MonoFont or (bold and UITheme.Font or UITheme.BodyFont),
+		TextSize = mono and 13 or 14,
+		Size = UDim2.fromScale(1, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		LayoutOrder = lineOrder,
+	})
+end
+
+local function joinIds(list)
+	local out = {}
+	for _, v in ipairs(list or {}) do
+		table.insert(out, type(v) == "table" and tostring(v.id) or tostring(v))
+	end
+	return table.concat(out, ", ")
+end
+
+local renderChips -- défini plus bas (suggestions)
+
+local function render(status)
+	currentRequestId = status.id
+	if status.state ~= currentState then
+		-- sons de résultat : uniquement sur l'état confirmé par le serveur, jamais au clic
+		if status.state == "Completed" then
+			UITheme.play("Success")
+		elseif status.state == "Failed" then
+			UITheme.play("Fail")
+		end
+	end
+	currentState = status.state
+	summaryLabel.Text = STATE_SUMMARY[status.state] or status.state
+	summaryLabel.TextColor3 = (STATUS_TEXT[status.state] or STATUS_TEXT.Pending)[2]
+
+	clearList()
+	lineOrder = 0
+	for _, step in ipairs(status.steps or {}) do
+		local info = STATUS_TEXT[step.status] or STATUS_TEXT.Pending
+		local mark = STEP_MARK[step.status] or "○"
+		addLine(("%s %s  %s"):format(mark, step.name, info[1]), info[2], step.id == status.currentStep, true)
+	end
+
+	for _, e in ipairs(status.errors or {}) do
+		addLine(("× Erreur %s : %s"):format(tostring(e.code), tostring(e.message)), COLORS.danger, false, true)
+	end
+
+	local result = status.result
+	if type(result) == "table" then
+		local built = {}
+		for _, v in ipairs(result.built or {}) do
+			built[type(v) == "table" and v.id or v] = true
+		end
+		lastBuilt = built
+		if hasBuilt then
+			renderChips()
+		end
+		addLine("RÉSULTAT", COLORS.faint, false, true)
+		if result.built and #result.built > 0 then
+			addLine("Construit : " .. joinIds(result.built), COLORS.ok)
+		end
+		if result.notBuilt and #result.notBuilt > 0 then
+			addLine("Prévu mais PAS construit : " .. joinIds(result.notBuilt), COLORS.warn)
+		end
+		if result.experimental and #result.experimental > 0 then
+			local names = {}
+			for _, p in ipairs(result.experimental) do
+				table.insert(names, tostring(p.feature))
+			end
+			addLine("Idées expérimentales (non programmées) : " .. table.concat(names, ", "), COLORS.warn)
+		end
+		if result.reviewReasons and #result.reviewReasons > 0 then
+			addLine("À revoir : " .. table.concat(result.reviewReasons, " ; "), COLORS.warn)
+		end
+		if result.qualityScore then
+			addLine(("Contrôles qualité : %d %%"):format(math.floor(result.qualityScore * 100 + 0.5)))
+		end
+		if result.savedVersion then
+			addLine("Projet sauvegardé (version " .. result.savedVersion .. ").", COLORS.ok)
+		end
+		if result.profileId then
+			addLine(("Profil utilisé : %s (simulé, aucun modèle externe)"):format(result.profileId), COLORS.muted)
+		end
+	end
+	refreshControls()
+end
+
+local function showMessage(text, color)
+	clearList()
+	lineOrder = 0
+	summaryLabel.Text = text
+	summaryLabel.TextColor3 = color or COLORS.text
+end
+
+-- suggestions ----------------------------------------------------------------
+
+local sendMessage -- défini plus bas
+
+function renderChips()
+	for _, child in ipairs(chips:GetChildren()) do
+		if child:IsA("TextButton") then
+			child:Destroy()
+		end
+	end
+	local list = {}
+	for _, text in ipairs(hasBuilt and MODIFIERS or STARTERS) do
+		if not (hasBuilt and CHIP_MECHANIC[text] and lastBuilt[CHIP_MECHANIC[text]]) then
+			table.insert(list, text)
+		end
+	end
+	for i, text in ipairs(list) do
+		local chip = UITheme.depthButton(chips, text, COLORS.botBubble, {
+			Size = UDim2.fromOffset(UITheme.textWidth(text, 13, UITheme.BodyFont) + 26, 30),
+			LayoutOrder = i,
+			TextSize = 13,
+			Font = UITheme.BodyFont,
+		}, { radius = 15 })
+		chip.Activated:Connect(function()
+			if hasBuilt then
+				sendMessage(text) -- modification : envoyée telle quelle
+			else
+				input.Text = text -- idée de départ : modifiable avant l'envoi
+				input:CaptureFocus()
+			end
+		end)
+	end
+	chips.CanvasPosition = Vector2.zero
+end
+
+-- catalogue ------------------------------------------------------------------
+
+local STATUS_LABEL = {
+	Implemented = { "jouable", COLORS.ok },
+	Planned = { "prévu, pas encore programmé", COLORS.muted },
+	Experimental = { "expérimental", COLORS.warn },
+	Disabled = { "désactivé", COLORS.muted },
+}
+
+local function showCatalog(catalog)
+	for _, child in ipairs(catalogFrame:GetChildren()) do
+		if child:IsA("TextButton") or child:IsA("TextLabel") then
+			child:Destroy()
+		end
+	end
+	local order = 0
+	local function line(text, color, bold)
+		order += 1
+		return label(catalogFrame, {
+			Text = text,
+			TextColor3 = color or COLORS.text,
+			Font = bold and UITheme.MediumFont or UITheme.BodyFont,
+			TextSize = 13,
+			Size = UDim2.fromScale(1, 0),
+			AutomaticSize = Enum.AutomaticSize.Y,
+			LayoutOrder = order,
+			ZIndex = 6,
+		})
+	end
+	local mechanics = table.clone(catalog.mechanics or {})
+	table.sort(mechanics, function(a, b)
+		if (a.status == "Implemented") ~= (b.status == "Implemented") then
+			return a.status == "Implemented"
+		end
+		return tostring(a.name) < tostring(b.name)
+	end)
+	line("MÉCANIQUES", COLORS.faint).Font = UITheme.MonoFont
+	for _, m in ipairs(mechanics) do
+		local st = STATUS_LABEL[m.status] or { tostring(m.status), COLORS.muted }
+		line(("%s — %s"):format(tostring(m.name), st[1]), st[2], true)
+		local words = (m.keywords and #m.keywords > 0) and ("mots : " .. table.concat(m.keywords, ", ")) or ""
+		line(("%s %s"):format(tostring(m.description), words), COLORS.muted)
+	end
+	line("DÉCORS  ·  dis par ex. « décor lave »", COLORS.faint).Font = UITheme.MonoFont
+	local names = {}
+	for _, t in ipairs(catalog.themes or {}) do
+		table.insert(names, tostring(t.name))
+	end
+	line(table.concat(names, " · "), COLORS.muted)
+	catalogFrame.CanvasPosition = Vector2.zero
+	catalogFrame.Visible = true
+end
+
+-- historique ------------------------------------------------------------------
+
+local function clearHistory()
+	for _, child in ipairs(historyFrame:GetChildren()) do
+		if child:IsA("TextButton") or child:IsA("TextLabel") then
+			child:Destroy()
+		end
+	end
+end
+
+local function showHistory(chats)
+	clearHistory()
+	if #chats == 0 then
+		label(historyFrame, {
+			Text = "Aucune conversation sauvegardée.",
+			TextColor3 = COLORS.muted,
+			ZIndex = 6,
+			Size = UDim2.new(1, 0, 0, 20),
+		})
+	end
+	for i, chat in ipairs(chats) do
+		local b = button(
+			historyFrame,
+			("%s  (%d messages)"):format(tostring(chat.title), tonumber(chat.turns) or 0),
+			COLORS.botBubble,
+			{
+				Size = UDim2.new(1, 0, 0, 34),
+				LayoutOrder = i,
+				TextSize = 14,
+				TextXAlignment = Enum.TextXAlignment.Left,
+				TextTruncate = Enum.TextTruncate.AtEnd,
+				ZIndex = 6,
+			}
+		)
+		b.Activated:Connect(function()
+			requestRemote:FireServer("LoadChat", { conversationId = chat.id })
+			historyFrame.Visible = false
+		end)
+	end
+	historyFrame.Visible = true
+end
+
+-- ------------------------------------------------------------------ studio de la base (hub)
+
+-- Le bureau de chaque base propose « Ouvrir mon studio ». L'invite n'est active que pour le
+-- propriétaire (réglage LOCAL : chacun ne voit active que la sienne) ; le serveur décide toujours.
+local ProximityPromptService = game:GetService("ProximityPromptService")
+
+local function isMyStudioPrompt(prompt)
+	return prompt:IsA("ProximityPrompt")
+		and prompt:GetAttribute("AIC_Action") == "OpenStudio"
+		and prompt:GetAttribute("AIC_Owner") == player.UserId
+end
+
+local function watchPrompt(prompt)
+	if not prompt:IsA("ProximityPrompt") or prompt:GetAttribute("AIC_Action") ~= "OpenStudio" then
+		return
+	end
+	local function refresh()
+		prompt.Enabled = isMyStudioPrompt(prompt)
+	end
+	prompt:GetAttributeChangedSignal("AIC_Owner"):Connect(refresh)
+	refresh()
+end
+
+task.spawn(function()
+	local hubFolder = workspace:WaitForChild("AI_CORE_Hub", 30)
+	if not hubFolder then
+		return
+	end
+	for _, inst in ipairs(hubFolder:GetDescendants()) do
+		watchPrompt(inst)
+	end
+	hubFolder.DescendantAdded:Connect(watchPrompt)
+end)
+
+ProximityPromptService.PromptTriggered:Connect(function(prompt)
+	if isMyStudioPrompt(prompt) then
+		panel.Visible = true
+	end
+end)
+
+local function refreshToggle()
+	local base = player:GetAttribute("AIC_Base")
+	toggle.Text = base and ("Mon studio · base " .. base) or "AI Studio"
+	toggle.Size = UDim2.fromOffset(math.max(110, UITheme.textWidth(toggle.Text, 15, UITheme.Font) + 32), 36)
+end
+player:GetAttributeChangedSignal("AIC_Base"):Connect(refreshToggle)
+refreshToggle()
+
+-- ------------------------------------------------------------------ interactions
+
+toggle.Activated:Connect(function()
+	panel.Visible = not panel.Visible
+end)
+
+-- sons d'ouverture / fermeture (panneau, historique, catalogue)
+panel:GetPropertyChangedSignal("Visible"):Connect(function()
+	UITheme.play(panel.Visible and "Open" or "Close")
+end)
+for _, frame in ipairs({ historyFrame, catalogFrame }) do
+	frame:GetPropertyChangedSignal("Visible"):Connect(function()
+		if panel.Visible then
+			UITheme.play(frame.Visible and "Open" or "Close")
+		end
+	end)
+end
+
+modeComplete.Activated:Connect(function()
+	mode = Constants.Modes.CompleteGame
+	refreshControls()
+end)
+modeCustom.Activated:Connect(function()
+	mode = Constants.Modes.CustomMechanic
+	refreshControls()
+end)
+
+input:GetPropertyChangedSignal("Text"):Connect(function()
+	if #input.Text > Config.MaxPromptLength then
+		input.Text = input.Text:sub(1, Config.MaxPromptLength)
+		return
+	end
+	counter.Text = ("%d / %d"):format(#input.Text, Config.MaxPromptLength)
+end)
+
+-- anti-clics répétés côté client (le serveur limite aussi)
+local function throttled()
+	local now = os.clock()
+	if now - lastActionAt < 0.5 then
+		return true
+	end
+	lastActionAt = now
+	return false
+end
+
+function sendMessage(text)
+	if isActive(currentState) then
+		showMessage("Génération en cours : attends la fin avant d'envoyer un autre message.", COLORS.warn)
+		return
+	end
+	if throttled() then
+		return
+	end
+	text = text:match("^%s*(.-)%s*$")
+	if #text < 2 then
+		showMessage("Écris d'abord un message.", COLORS.warn)
+		return
+	end
+	historyFrame.Visible = false
+	catalogFrame.Visible = false
+	showMessage("Message envoyé...", COLORS.accent)
+	requestRemote:FireServer("Chat", { message = text, mode = mode, conversationId = currentChat })
+end
+
+sendButton.Activated:Connect(function()
+	local text = input.Text
+	if text:match("^%s*$") then
+		showMessage("Écris d'abord un message.", COLORS.warn)
+		return
+	end
+	input.Text = ""
+	sendMessage(text)
+end)
+
+goButton.Activated:Connect(function()
+	sendMessage("go")
+end)
+
+newButton.Activated:Connect(function()
+	if isActive(currentState) then
+		return
+	end
+	currentChat, currentRequestId, currentState = nil, nil, nil
+	hasBuilt = false
+	historyFrame.Visible = false
+	catalogFrame.Visible = false
+	renderChips()
+	showGreeting()
+	clearList()
+	summaryLabel.Text = ""
+	refreshControls()
+end)
+
+historyButton.Activated:Connect(function()
+	if historyFrame.Visible then
+		historyFrame.Visible = false
+		return
+	end
+	if throttled() then
+		return
+	end
+	catalogFrame.Visible = false
+	requestRemote:FireServer("ListChats", {})
+end)
+
+catalogButton.Activated:Connect(function()
+	if catalogFrame.Visible then
+		catalogFrame.Visible = false
+		return
+	end
+	if throttled() then
+		return
+	end
+	historyFrame.Visible = false
+	requestRemote:FireServer("Catalog", {})
+end)
+
+cancelButton.Activated:Connect(function()
+	if not currentRequestId or throttled() then
+		return
+	end
+	if canResume(currentState) then
+		requestRemote:FireServer("Resume", { requestId = currentRequestId })
+	else
+		requestRemote:FireServer("Cancel", { requestId = currentRequestId })
+	end
+end)
+
+updateRemote.OnClientEvent:Connect(function(message)
+	if type(message) ~= "table" then
+		return
+	end
+	if message.type == "Accepted" and type(message.requestId) == "string" then
+		currentRequestId = message.requestId
+		currentState = "Pending"
+		refreshControls()
+	elseif message.type == "ChatReply" then
+		if message.action == "result" then
+			-- résumé de fin de génération, poussé par le serveur : seulement pour la conversation affichée
+			if message.conversationId ~= currentChat then
+				return
+			end
+			for _, turn in ipairs(message.added or {}) do
+				addBubble(turn.role, tostring(turn.text))
+			end
+			if not hasBuilt then
+				hasBuilt = true
+				renderChips()
+			end
+			return
+		end
+		currentChat = message.conversationId
+		for _, turn in ipairs(message.added or {}) do
+			addBubble(turn.role, tostring(turn.text))
+		end
+		if message.action == "ask" then
+			showMessage(
+				message.error and "Impossible de lancer la génération." or "Réponds à l'assistant, ou dis « go ».",
+				message.error and COLORS.danger or COLORS.muted
+			)
+		end
+	elseif message.type == "Catalog" and type(message.catalog) == "table" then
+		showCatalog(message.catalog)
+	elseif message.type == "ChatList" and type(message.chats) == "table" then
+		showHistory(message.chats)
+	elseif message.type == "ChatHistory" and type(message.chat) == "table" then
+		local chat = message.chat
+		currentChat = chat.id
+		currentRequestId, currentState = nil, nil
+		clearChat()
+		hasBuilt = false
+		for _, turn in ipairs(chat.turns or {}) do
+			addBubble(turn.role, tostring(turn.text))
+			if turn.role == "assistant" and tostring(turn.text):find("^Jeu généré") ~= nil then
+				hasBuilt = true
+			end
+		end
+		renderChips()
+		if chat.saveError then
+			addBubble(
+				"assistant",
+				"Attention : la dernière sauvegarde de cette conversation a échoué ("
+					.. tostring(chat.saveError)
+					.. ").",
+				COLORS.warn
+			)
+		end
+		clearList()
+		showMessage("Conversation chargée : écris pour modifier ce jeu.", COLORS.muted)
+		refreshControls()
+	elseif message.type == "Status" and type(message.status) == "table" then
+		if currentRequestId == nil or message.status.id == currentRequestId then
+			render(message.status)
+		end
+	elseif message.type == "Error" then
+		UITheme.play("Fail")
+		-- erreur de validation/autorisation avant ou pendant la génération
+		if currentState ~= nil and not isActive(currentState) then
+			-- une erreur tardive (ex. reprise refusée) n'écrase pas le résultat affiché
+			addLine(("Erreur %s : %s"):format(tostring(message.code), tostring(message.message)), COLORS.danger)
+		else
+			currentState = nil
+			showMessage(("Refusé (%s) : %s"):format(tostring(message.code), tostring(message.message)), COLORS.danger)
+			refreshControls()
+		end
+	end
+end)
+
+showGreeting()
+renderChips()
+refreshControls()

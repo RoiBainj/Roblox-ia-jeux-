@@ -1,0 +1,87 @@
+{
+ "name": "city_door",
+ "description": "Automatic sliding glass door: pneumatic air hiss with a band sweeping down + soft metal rail thunk at the end. Positional (3D) sound.",
+ "key": "A major pentatonic",
+ "layers": [
+  {
+   "wave": "noise",
+   "env": {
+    "attack": 0.03,
+    "hold": 0.15,
+    "release": 0.25,
+    "curve": 2
+   },
+   "filters": [
+    {
+     "type": "bandpass",
+     "cutoff": [
+      [
+       0,
+       3500
+      ],
+      [
+       0.4,
+       900
+      ]
+     ],
+     "q": 1.2
+    }
+   ]
+  },
+  {
+   "modes": "metal_plate",
+   "freq": "A3",
+   "strike": {
+    "hardness": 0.3,
+    "position": 0.3
+   },
+   "damping": 12,
+   "at": [
+    0.38
+   ],
+   "gain_db": -8,
+   "env": {
+    "hold": 0.06,
+    "release": 0.12
+   }
+  },
+  {
+   "wave": "sine",
+   "freq": [
+    [
+     0,
+     165
+    ],
+    [
+     0.06,
+     "A2"
+    ]
+   ],
+   "env": {
+    "attack": 0.002,
+    "hold": 0.01,
+    "release": 0.08,
+    "curve": 3
+   },
+   "at": [
+    0.38
+   ],
+   "gain_db": -10
+  }
+ ],
+ "master": {
+  "lufs": -20,
+  "peak_db": -1,
+  "highpass": 80,
+  "reverb": {
+   "mix": 0.06,
+   "decay": 0.3
+  }
+ },
+ "expect": {
+  "duration": [
+   0.4,
+   1.2
+  ]
+ }
+}

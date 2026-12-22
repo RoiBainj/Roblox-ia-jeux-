@@ -1,0 +1,63 @@
+{
+  "name": "ui_press_01",
+  "description": "Press: dry metal click (noise tick band-passed) + short falling triangle blip with a light ring-mod for a sci-fi edge. (mutate 0.2, seed 7: render with --seed 7)",
+  "key": "A major pentatonic",
+  "layers": [
+    {
+      "wave": "noise",
+      "env": {
+        "attack": 0.0005848890111589602,
+        "hold": 0.0011357386073901237,
+        "release": 0.009288367527341667,
+        "curve": 2.979512836757119
+      },
+      "filters": [
+        {
+          "type": "highpass",
+          "cutoff": 2339.336065794444
+        },
+        {
+          "type": "lowpass",
+          "cutoff": 8358.729206592569
+        }
+      ],
+      "gain_db": -7.025275283093268
+    },
+    {
+      "wave": "triangle",
+      "freq": [
+        [
+          0.0,
+          1760.0
+        ],
+        [
+          0.038124650493239896,
+          1320.0
+        ]
+      ],
+      "env": {
+        "attack": 0.0005182857438632148,
+        "hold": 0.003330883981698825,
+        "release": 0.03394136064738509,
+        "curve": 2.6155272326560395
+      },
+      "ring": {
+        "freq": 1200.0,
+        "mix": 0.30359962874744006
+      },
+      "lead": true,
+      "gain_db": 2.2903406521405727
+    }
+  ],
+  "master": {
+    "lufs": -21,
+    "peak_db": -1,
+    "highpass": 300
+  },
+  "expect": {
+    "duration": [
+      0.015,
+      0.07
+    ]
+  }
+}

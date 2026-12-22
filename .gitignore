@@ -1,0 +1,27 @@
+# Places Roblox : seules les versions de référence sont suivies
+*.rbxl
+*.rbxlx
+!RobloxAIStudio_test23.rbxl
+*.rbxl.lock
+*.rbxlx.lock
+places/archive/
+
+# Sauvegardes Blender
+*.blend1
+*.blend2
+
+# Python
+__pycache__/
+*.pyc
+
+# Secrets et environnement
+.env
+.env.*
+*.key
+
+# Système / éditeurs
+Thumbs.db
+desktop.ini
+.DS_Store
+.vscode/
+sourcemap.json

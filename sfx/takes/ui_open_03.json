@@ -1,0 +1,86 @@
+{
+  "name": "ui_open_03",
+  "description": "Panel open: soft triangle sweep rising A4 -> A5 with a filtered noise swish under it, like a holo panel powering on. (mutate 0.2, seed 9: render with --seed 9)",
+  "key": "A major pentatonic",
+  "layers": [
+    {
+      "wave": "triangle",
+      "freq": [
+        [
+          0.0,
+          440.0
+        ],
+        [
+          0.12189278333798075,
+          880.0
+        ]
+      ],
+      "env": {
+        "attack": 0.004206422971030798,
+        "hold": 0.07373425318199175,
+        "release": 0.0773077217208972,
+        "curve": 2.339419448970719
+      },
+      "lead": true,
+      "gain_db": 0.6139421964709056
+    },
+    {
+      "wave": "sine",
+      "freq": [
+        [
+          0.0,
+          880.0
+        ],
+        [
+          0.12189278333798075,
+          1760.0
+        ]
+      ],
+      "env": {
+        "attack": 0.004214290676243631,
+        "hold": 0.06120675421179681,
+        "release": 0.05833877719140873,
+        "curve": 3.4865875396897463
+      },
+      "gain_db": -12.393234855323875
+    },
+    {
+      "wave": "noise",
+      "env": {
+        "attack": 0.029365273053145163,
+        "hold": 0.0502273959592257,
+        "release": 0.06293469335631408,
+        "curve": 1.861441110535526
+      },
+      "filters": [
+        {
+          "type": "bandpass",
+          "cutoff": [
+            [
+              0.0,
+              1370.1010586649393
+            ],
+            [
+              0.13517771628966727,
+              4851.777613482562
+            ]
+          ],
+          "q": 1.9721565142131077
+        }
+      ],
+      "gain_db": -17.214509082614654
+    }
+  ],
+  "master": {
+    "lufs": -22,
+    "peak_db": -1,
+    "highpass": 200
+  },
+  "expect": {
+    "duration": [
+      0.12,
+      0.25
+    ],
+    "pitch": "rising"
+  }
+}

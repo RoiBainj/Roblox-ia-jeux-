@@ -1,0 +1,118 @@
+--!strict
+--[[
+	Constants — valeurs fixes partagées client/serveur (aucun secret ici).
+]]
+
+local Constants = {
+	ENGINE_NAME = "AI_CORE",
+	ENGINE_VERSION = "0.4.0",
+
+	Modes = {
+		CompleteGame = "CompleteGame",
+		CustomMechanic = "CustomMechanic",
+	},
+
+	RequestState = {
+		Pending = "Pending",
+		Running = "Running",
+		Completed = "Completed",
+		Failed = "Failed",
+		NeedsReview = "NeedsReview",
+		Cancelled = "Cancelled",
+	},
+
+	StepStatus = {
+		Pending = "Pending",
+		Running = "Running",
+		Completed = "Completed",
+		Failed = "Failed",
+		NeedsReview = "NeedsReview",
+	},
+
+	MechanicStatus = {
+		Implemented = "Implemented", -- un builder réel existe et est enregistré
+		Experimental = "Experimental", -- proposé par l'InnovationEngine, non construit
+		Planned = "Planned", -- défini mais pas encore programmé
+		Disabled = "Disabled",
+	},
+
+	Complexity = {
+		Simple = "Simple",
+		Medium = "Medium",
+		Complex = "Complex",
+	},
+
+	ErrorCode = {
+		InvalidPlayer = "INVALID_PLAYER",
+		InvalidPrompt = "INVALID_PROMPT",
+		PromptEmpty = "PROMPT_EMPTY",
+		PromptTooLong = "PROMPT_TOO_LONG",
+		InvalidMode = "INVALID_MODE",
+		DuplicateRequest = "DUPLICATE_REQUEST",
+		TooManyRequests = "TOO_MANY_REQUESTS",
+		NotAuthorized = "NOT_AUTHORIZED",
+		RequestNotFound = "REQUEST_NOT_FOUND",
+		InvalidTransition = "INVALID_TRANSITION",
+		NotInitialized = "NOT_INITIALIZED",
+		ModuleMissing = "MODULE_MISSING",
+		ModuleInvalid = "MODULE_INVALID",
+		DependencyMissing = "DEPENDENCY_MISSING",
+		DependencyCycle = "DEPENDENCY_CYCLE",
+		StepFailed = "STEP_FAILED",
+		StepException = "STEP_EXCEPTION",
+		StepInvalidResult = "STEP_INVALID_RESULT",
+		Timeout = "TIMEOUT",
+		Cancelled = "CANCELLED",
+		ResumeUnsafe = "RESUME_UNSAFE",
+		MechanicInvalid = "MECHANIC_INVALID",
+		MechanicDuplicate = "MECHANIC_DUPLICATE",
+		ParamInvalid = "PARAM_INVALID",
+		BuildFailed = "BUILD_FAILED",
+		QualityFailed = "QUALITY_FAILED",
+		RepairFailed = "REPAIR_FAILED",
+		SaveFailed = "SAVE_FAILED",
+		SaveQuota = "SAVE_QUOTA",
+		SaveTooLarge = "SAVE_TOO_LARGE",
+		LoadFailed = "LOAD_FAILED",
+		ConversationNotFound = "CONVERSATION_NOT_FOUND",
+		RateLimited = "RATE_LIMITED",
+		Malformed = "MALFORMED_REQUEST",
+		Internal = "INTERNAL",
+	},
+
+	-- Noms des objets réseau (créés par RemoteManager côté serveur).
+	Remotes = {
+		Folder = "AI_CORE_Remotes",
+		Request = "AI_Request", -- client -> serveur
+		Update = "AI_Update", -- serveur -> client
+	},
+
+	Tags = {
+		Hazard = "AIC_Hazard",
+		Platform = "AIC_Platform",
+		Collectible = "AIC_Collectible",
+		Goal = "AIC_Goal",
+		Checkpoint = "AIC_Checkpoint",
+	},
+
+	-- Noms d'attributs posés sur les joueurs par le runtime d'aventure (lus par le HUD).
+	PlayerAttr = {
+		Collected = "AIC_Collected",
+		Required = "AIC_Required",
+		Won = "AIC_Won",
+		Objective = "AIC_Objective",
+		Taken = "AIC_Taken", -- indices des objets déjà ramassés par CE joueur ("1,4,7")
+		Checkpoint = "AIC_Checkpoint", -- numéro du dernier point de contrôle atteint (0 = aucun)
+		CheckpointTotal = "AIC_CheckpointTotal",
+		Lives = "AIC_Lives", -- vies restantes (absent = vies illimitées)
+		MaxLives = "AIC_MaxLives",
+		RunStart = "AIC_RunStart", -- workspace:GetServerTimeNow() au début de la partie (chrono)
+		FinishTime = "AIC_FinishTime", -- secondes, posé à la victoire si le chrono est actif
+		BestTime = "AIC_BestTime",
+		ParSeconds = "AIC_ParSeconds", -- temps cible (0 = aucun)
+		Theme = "AIC_Theme",
+		Toast = "AIC_Toast", -- court message affiché par le HUD ("texte|horodatage")
+	},
+}
+
+return Constants
