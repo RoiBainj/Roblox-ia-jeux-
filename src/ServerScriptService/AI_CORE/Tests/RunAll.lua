@@ -20,6 +20,7 @@ function RunAll.run()
 		"HubTests",
 		"CityTests",
 		"StudioTests",
+		"PCTests",
 	}) do
 		local ok, built = pcall(function()
 			return require(script.Parent[name])()
