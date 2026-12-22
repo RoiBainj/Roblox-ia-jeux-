@@ -437,7 +437,7 @@ end
 AppRegistry.register({
 	id = "bloxhub",
 	title = "BloxHub",
-	icon = "game",
+	icon = "bloxhub",
 	order = 3,
 	size = UDim2.fromScale(0.6, 0.86),
 	mount = mountBloxHub,
@@ -485,6 +485,7 @@ local function mountStats(container)
 		TextSize = 28,
 		TextColor3 = C.accent2,
 	})
+	UITheme.money(ui.balance, 34)
 	ui.level = label(container, {
 		Position = UDim2.fromOffset(18, 52),
 		Size = UDim2.new(1, -36, 0, 18),
@@ -505,11 +506,9 @@ function stats.render()
 		return
 	end
 	if state then
-		UITheme.countTo(ui.balance, state.devbux, function(n)
-			return fmt(n) .. " DB"
-		end)
+		UITheme.countTo(ui.balance, state.devbux, fmt)
 	else
-		ui.balance.Text = "— DB"
+		ui.balance.Text = "—"
 	end
 	if state then
 		local nextAt = state.nextLevelAt
@@ -533,25 +532,45 @@ function stats.render()
 		UITheme.styleCard(row, 12)
 		label(row, {
 			Position = UDim2.fromOffset(14, 8),
-			Size = UDim2.new(1, -200, 0, 20),
+			Size = UDim2.new(1, -200, 0, 22),
 			Text = g.page.name or g.title,
-			Font = UITheme.MediumFont,
+			Font = UITheme.Font,
+			TextSize = 17,
 		})
-		label(row, {
-			Position = UDim2.fromOffset(14, 32),
-			Size = UDim2.new(1, -200, 0, 30),
-			TextWrapped = true,
-			Text = ("%s visites (%s réelles) · %s j'aime · retour %d %% · %s DB gagnés"):format(
-				fmt(g.stats.visits),
-				fmt(g.stats.realVisits),
-				fmt(g.stats.likes),
-				math.floor((g.returnRate or 0) * 100 + 0.5),
-				fmt(g.stats.devbux)
-			),
-			Font = UITheme.MonoFont,
-			TextSize = 12,
-			TextColor3 = C.muted,
-		})
+		local numbers = Instance.new("Frame")
+		numbers.Name = "Numbers"
+		numbers.BackgroundTransparency = 1
+		numbers.Position = UDim2.fromOffset(14, 34)
+		numbers.Size = UDim2.new(1, -190, 0, 28)
+		numbers.ClipsDescendants = true
+		numbers.Parent = row
+		local flow = Instance.new("UIListLayout")
+		flow.FillDirection = Enum.FillDirection.Horizontal
+		flow.VerticalAlignment = Enum.VerticalAlignment.Center
+		flow.SortOrder = Enum.SortOrder.LayoutOrder
+		flow.Padding = UDim.new(0, 16)
+		flow.Parent = numbers
+		for n, entry in ipairs({
+			{ "visites", UITheme.short(g.stats.visits), C.text },
+			{ "vies", UITheme.short(g.stats.likes), C.text },
+			{ "devbux", UITheme.short(g.stats.devbux), C.accent2 },
+			{ nil, ("retour %d %%"):format(math.floor((g.returnRate or 0) * 100 + 0.5)), C.muted },
+		}) do
+			local logo, text, color = entry[1], entry[2], entry[3]
+			local l = label(numbers, {
+				AutomaticSize = Enum.AutomaticSize.X,
+				Size = UDim2.fromOffset(0, 26),
+				LayoutOrder = n,
+				Text = text,
+				Font = logo and UITheme.Font or UITheme.BodyFont,
+				TextSize = 15,
+				TextColor3 = color,
+				TextTruncate = Enum.TextTruncate.None,
+			})
+			if logo then
+				UITheme.labelIcon(l, logo, { size = 22, gap = 5 })
+			end
+		end
 		local line = sparkline(row, history[g.id] or {})
 		line.AnchorPoint = Vector2.new(1, 0.5)
 		line.Position = UDim2.new(1, -14, 0.5, 0)
@@ -567,8 +586,8 @@ end
 
 AppRegistry.register({
 	id = "stats",
-	title = "Stats",
-	icon = "target",
+	title = "Mes jeux",
+	icon = "stats",
 	order = 4,
 	size = UDim2.fromScale(0.5, 0.7),
 	mount = mountStats,
@@ -585,7 +604,7 @@ local boutique = { tab = "themes", mounted = nil, gameId = nil }
 local KIND_LABEL = { theme = "Décor", tool = "Outil IA", hardware = "Matériel" }
 
 local function priceText(price)
-	return price == 0 and "Gratuit" or (fmt(price) .. " DB")
+	return price == 0 and "Gratuit" or fmt(price)
 end
 
 local STATUS_TEXT =
@@ -601,7 +620,7 @@ local function buyControl(card, price, status, lockText, props, onBuy)
 			card,
 			"Acheter",
 			affordable and C.accent or C.steel,
-			{ TextSize = 14, Font = UITheme.Font }
+			{ TextSize = 17, Font = UITheme.Font }
 		)
 		control.Activated:Connect(onBuy)
 	else
@@ -626,6 +645,20 @@ local function priceColor(price, status)
 		return C.faint
 	end
 	return state and state.devbux < price and C.danger or C.accent2
+end
+
+-- prix aligné à droite, avec la pièce DevBux (sauf « Gratuit »)
+local function priceLabel(card, price, status, props)
+	local l = label(card, props)
+	l.Font = UITheme.Font
+	l.TextSize = 17
+	l.TextColor3 = priceColor(price, status)
+	l.TextXAlignment = Enum.TextXAlignment.Right
+	l.Text = priceText(price)
+	if price > 0 then
+		UITheme.money(l, 24)
+	end
+	return l
 end
 
 -- ligne d'article : tuile colorée, nom, détail, prix, puis état ou bouton
@@ -657,15 +690,10 @@ local function shopCard(parent, order, item, onBuy)
 		TextSize = 13,
 		TextColor3 = C.muted,
 	})
-	label(card, {
+	priceLabel(card, item.price, status, {
 		AnchorPoint = Vector2.new(1, 0.5),
-		Position = UDim2.new(1, -150, 0.5, 0),
+		Position = UDim2.new(1, -154, 0.5, 0),
 		Size = UDim2.fromOffset(84, 22),
-		Text = priceText(item.price),
-		Font = UITheme.Font,
-		TextSize = 16,
-		TextColor3 = priceColor(item.price, status),
-		TextXAlignment = Enum.TextXAlignment.Right,
 	})
 	buyControl(card, item.price, status, item.lockText, {
 		AnchorPoint = Vector2.new(1, 0.5),
@@ -795,15 +823,10 @@ local function themeCard(parent, order, it, status, onBuy)
 		Font = UITheme.Font,
 		TextSize = 18,
 	})
-	label(card, {
+	priceLabel(card, it.price, status, {
 		AnchorPoint = Vector2.new(1, 0),
 		Position = UDim2.new(1, -12, 0, 110),
 		Size = UDim2.fromOffset(90, 24),
-		Text = priceText(it.price),
-		Font = UITheme.Font,
-		TextSize = 16,
-		TextColor3 = priceColor(it.price, status),
-		TextXAlignment = Enum.TextXAlignment.Right,
 	})
 	buyControl(card, it.price, status, ("Niveau %d requis"):format(it.level), {
 		Position = UDim2.fromOffset(8, 140),
@@ -833,18 +856,19 @@ local function mountBoutique(container)
 	bar.Parent = container
 	ui.balance = label(bar, {
 		Position = UDim2.fromOffset(16, 0),
-		Size = UDim2.fromOffset(200, 44),
+		Size = UDim2.fromOffset(250, 44),
 		Font = UITheme.Font,
 		TextSize = 18,
 		TextColor3 = C.accent2,
 	})
+	UITheme.money(ui.balance, 28)
 	ui.tabs = {}
 	for i, t in ipairs({ { "themes", "Décors" }, { "ads", "Publicité" }, { "studio", "Studio" } }) do
 		local b = UITheme.depthButton(bar, t[2], C.steel, {
 			AnchorPoint = Vector2.new(1, 0),
-			Position = UDim2.new(1, -12 - (3 - i) * 112, 0, 8),
-			Size = UDim2.fromOffset(106, 28),
-			TextSize = 13,
+			Position = UDim2.new(1, -12 - (3 - i) * 114, 0, 6),
+			Size = UDim2.fromOffset(106, 30),
+			TextSize = 15,
 		})
 		b.Activated:Connect(function()
 			boutique.tab = t[1]
@@ -871,10 +895,10 @@ function boutique.render()
 	end
 	if state then
 		UITheme.countTo(ui.balance, state.devbux, function(n)
-			return fmt(n) .. " DB · niveau " .. state.level
+			return fmt(n) .. "  ·  niveau " .. state.level
 		end)
 	else
-		ui.balance.Text = "— DB"
+		ui.balance.Text = "—"
 	end
 	for name, b in pairs(ui.tabs) do
 		b.BackgroundColor3 = name == boutique.tab and C.accent or C.steel
@@ -913,7 +937,7 @@ function boutique.render()
 			status = itemStatus(it),
 			lockText = ("Niveau %d requis"):format(it.level),
 			tint = UITheme.Tints[it.kind],
-			icon = it.kind == "tool" and "bolt" or "studio",
+			icon = it.kind == "tool" and "outil" or "materiel",
 		}, buy(it))
 	end
 
@@ -998,7 +1022,7 @@ function boutique.render()
 				price = ad.price,
 				status = active and "running" or "buy",
 				tint = UITheme.Tints.ad,
-				icon = "bell",
+				icon = "pub",
 			}, function()
 				ui.message.TextColor3 = C.muted
 				ui.message.Text = "Achat…"
@@ -1011,7 +1035,7 @@ end
 AppRegistry.register({
 	id = "boutique",
 	title = "Boutique",
-	icon = "gem",
+	icon = "boutique",
 	order = 5,
 	size = UDim2.fromScale(0.55, 0.86),
 	mount = mountBoutique,

@@ -35,3 +35,13 @@
 - Vérifié (test46) : 153 tests réussis, 0 échec ; selene 0/0 ; en Play : aimant, réapparition (1,84 s mesurées), objets conservés, saut normal (un seul), marge au bord.
 - **Non vérifié** : appui juste avant l'atterrissage en Play, sons (ne se chargent pas en place locale), tactile. **Non publié.**
 - **Publié le 2026-12-22 : version 11** de la place `100553233811972` (`Published`, commit a88def8). Expérience toujours privée. Pas encore contrôlé en jeu dans la place publiée.
+
+## 0.5.13 — 2026-12-22 — logos, pièce DevBux et bulles ajustées
+- 18 logos originaux (`tools/icons/make_logos.py` → `assets/logos/`), envoyés par Open Cloud et autorisés pour l'univers 10792684789. Pièce DevBux : hexagone doré avec un « D », à la place de « DB » dans les fenêtres.
+- Ville (`AI_CORE_CityHUD`) : boutons carrés Boutique et Studios à gauche, Mes jeux à droite, compteurs visites / DevBux en bas à gauche (en haut à gauche au tactile, à cause du joystick). Boutique et Mes jeux s'ouvrent en ville ; créer un jeu reste au PC.
+- `UITheme.fitBubble` : une bulle suit la longueur de son texte, marges égales. Utilisé par le HUD de jeu, les messages et les bannières. Boutons du panneau Studios à la largeur de leur texte.
+- HUD de jeu : message court toujours sous les bulles du haut ; boutons placés selon `PreferredInput` (suit l'appareil en direct).
+- Piège Roblox constaté en Play : `IsLoaded` n'émet pas de signal de changement, et une image rognée hors de sa zone ne se charge pas. `UITheme` surveille donc le chargement (`whenLoaded`).
+- Vérifié (place d'aperçu locale, logos injectés) : 155 tests réussis, 0 échec ; stylua, selene 0/0 ; Play sur ordinateur, iPhone 6 Plus et iPhone 7 simulés ; aucun texte débordant sur les écrans ouverts (ville, HUD, Assistant).
+- luau-lsp : 2 alertes, sur des lignes non modifiées ici (`Core.lua:524`, `AI_CORE_Interface.client.lua:955`).
+- **Non vérifié** : logos chargés depuis Roblox dans la place publiée, invitation de studio, onglet Publicité, vrai téléphone. **Non publié.**

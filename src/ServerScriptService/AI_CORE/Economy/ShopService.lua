@@ -146,7 +146,7 @@ function ShopService:Buy(player, itemId)
 	end
 	local price = priceOf(item)
 	if not self._hub:Spend(userId, price) then
-		return false, ("Solde insuffisant : %d DB requis."):format(price)
+		return false, ("Solde insuffisant : %d DevBux requis."):format(price)
 	end
 	profile.purchases[item.id] = true
 	if kind == "hardware" then
@@ -181,7 +181,7 @@ function ShopService:BuyAd(player, gameId, adId)
 			("Une pub est déjà en cours pour ce jeu (encore %d min)."):format(math.ceil((game.ad.endsAt - now) / 60))
 	end
 	if not self._hub:Spend(userId, ad.price) then
-		return false, ("Solde insuffisant : %d DB requis."):format(ad.price)
+		return false, ("Solde insuffisant : %d DevBux requis."):format(ad.price)
 	end
 	game.ad = { mult = ad.mult, endsAt = now + ad.minutes * 60, id = ad.id }
 	self._hub:Commit(userId)

@@ -40,6 +40,9 @@
         "AI_CORE_CityUI": {
           "$path": "src/StarterPlayer/StarterPlayerScripts/AI_CORE_CityUI.client.lua"
         },
+        "AI_CORE_CityHUD": {
+          "$path": "src/StarterPlayer/StarterPlayerScripts/AI_CORE_CityHUD.client.lua"
+        },
         "AI_CORE_WorldFX": {
           "$path": "src/StarterPlayer/StarterPlayerScripts/AI_CORE_WorldFX.client.lua"
         },

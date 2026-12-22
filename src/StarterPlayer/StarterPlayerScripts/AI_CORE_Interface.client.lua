@@ -1014,7 +1014,7 @@ local panelShadow = panel:FindFirstChildOfClass("UIShadow") -- la fenêtre DevOS
 AppRegistry.register({
 	id = "assistant",
 	title = "Assistant IA",
-	icon = "studio",
+	icon = "assistant",
 	order = 1,
 	size = UDim2.fromScale(0.46, 0.92),
 	mount = function(container)
@@ -1064,7 +1064,7 @@ end
 AppRegistry.register({
 	id = "projets",
 	title = "Mes projets",
-	icon = "history",
+	icon = "projets",
 	order = 2,
 	size = UDim2.fromScale(0.42, 0.8),
 	mount = function(container)

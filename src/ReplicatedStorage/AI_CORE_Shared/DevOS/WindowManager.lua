@@ -134,20 +134,20 @@ function WindowManager:_build(app)
 	square.Parent = bar
 	local tile = UITheme.tile(bar, {
 		color = UITheme.Tints[app.id],
-		size = 22,
+		size = 26,
 		icon = app.icon,
 		letter = app.title:sub(1, 1),
 	})
-	tile.Position = UDim2.fromOffset(10, (TITLE_H - 22) / 2)
+	tile.Position = UDim2.fromOffset(10, (TITLE_H - 26) / 2)
 	tile.ZIndex = 2
 	local title = Instance.new("TextLabel")
 	title.Name = "Title"
 	title.BackgroundTransparency = 1
-	title.Position = UDim2.fromOffset(42, 0)
+	title.Position = UDim2.fromOffset(44, 0)
 	title.ZIndex = 2
 	title.Size = UDim2.new(1, -180, 1, 0)
-	title.Font = UITheme.MediumFont
-	title.TextSize = 14
+	title.Font = UITheme.Font
+	title.TextSize = 16
 	title.TextColor3 = C.text
 	title.TextXAlignment = Enum.TextXAlignment.Left
 	title.TextTruncate = Enum.TextTruncate.AtEnd

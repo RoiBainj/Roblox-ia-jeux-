@@ -1,0 +1,235 @@
+--!nonstrict
+--[[
+	AI_CORE_CityHUD — écran de jeu en ville.
+
+	  - gros boutons à logo : Boutique et Studios à gauche, Mes jeux à droite ;
+	  - compteurs : visites et DevBux, en bas à gauche (en haut à gauche au tactile, le joystick
+	    occupe le bas) ;
+	  - Boutique et Mes jeux ouvrent en ville les mêmes applications qu'au PC (AppRegistry). Une
+	    application n'est montée qu'à un endroit : l'ouvrir ici la ferme au PC, et inversement.
+	Masqué au PC (AIC_AtPC) et pendant un jeu généré (AIC_Objective).
+	Le client ne décide de rien : soldes et visites sont des attributs posés par le serveur.
+]]
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
+local Workspace = game:GetService("Workspace")
+
+local Shared = ReplicatedStorage:WaitForChild("AI_CORE_Shared")
+local UITheme = require(Shared:WaitForChild("UITheme"))
+local DevOS = Shared:WaitForChild("DevOS")
+local AppRegistry = require(DevOS:WaitForChild("AppRegistry"))
+local WindowManager = require(DevOS:WaitForChild("WindowManager"))
+
+local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
+local C = UITheme.Colors
+local MARGIN = 16
+local COLUMN = 116 -- largeur réservée aux boutons de chaque côté
+
+local gui = Instance.new("ScreenGui")
+gui.Name = "AI_CORE_CityHUD"
+gui.ResetOnSpawn = false
+gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+gui.DisplayOrder = 14
+gui.Parent = playerGui
+
+-- calque réduit sur petit écran (agrandi d'autant pour couvrir tout l'écran, comme DevOS)
+local layer = Instance.new("Frame")
+layer.Name = "Layer"
+layer.BackgroundTransparency = 1
+layer.Parent = gui
+local scale = Instance.new("UIScale")
+scale.Parent = layer
+
+local function column(name, anchorX, position)
+	local f = Instance.new("Frame")
+	f.Name = name
+	f.BackgroundTransparency = 1
+	f.AnchorPoint = Vector2.new(anchorX, 0.5)
+	f.Position = position
+	f.AutomaticSize = Enum.AutomaticSize.XY
+	local layout = Instance.new("UIListLayout")
+	layout.Padding = UDim.new(0, 18)
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	layout.Parent = f
+	f.Parent = layer
+	return f
+end
+local left = column("Left", 0, UDim2.new(0, MARGIN, 0.5, 0))
+local right = column("Right", 1, UDim2.new(1, -MARGIN, 0.5, 0))
+
+local shopButton = UITheme.hudButton(left, "Boutique", "boutique", UITheme.Tints.boutique, { LayoutOrder = 1 })
+local studiosButton = UITheme.hudButton(left, "Studios", "studios", UITheme.Tints.bloxhub, { LayoutOrder = 2 })
+local gamesButton = UITheme.hudButton(right, "Mes jeux", "jeux", UITheme.Tints.projets, { LayoutOrder = 1 })
+
+-- ------------------------------------------------------------------ compteurs
+
+local counters = Instance.new("Frame")
+counters.Name = "Counters"
+counters.BackgroundTransparency = 1
+counters.AutomaticSize = Enum.AutomaticSize.XY
+counters.Parent = layer
+local countersLayout = Instance.new("UIListLayout")
+countersLayout.SortOrder = Enum.SortOrder.LayoutOrder
+countersLayout.Parent = counters
+
+local function counter(order, logo, attribute, color)
+	local l = Instance.new("TextLabel")
+	l.Name = attribute
+	l.LayoutOrder = order
+	l.AutomaticSize = Enum.AutomaticSize.X
+	l.Size = UDim2.fromOffset(0, 40)
+	l.TextSize = 28
+	l.TextColor3 = color
+	l.TextXAlignment = Enum.TextXAlignment.Left
+	l.Text = ""
+	UITheme.gameText(l)
+	l.Parent = counters
+	UITheme.labelIcon(l, logo, { size = 38, gap = 8 })
+	local function refresh()
+		local value = player:GetAttribute(attribute)
+		l.Visible = type(value) == "number"
+		if l.Visible then
+			UITheme.countTo(l, value, UITheme.short)
+		end
+	end
+	player:GetAttributeChangedSignal(attribute):Connect(refresh)
+	refresh()
+	return l
+end
+counter(1, "visites", "AIC_TotalVisits", Color3.fromRGB(168, 214, 255))
+counter(2, "devbux", "AIC_DevBux", Color3.fromRGB(255, 214, 92))
+
+-- prochaine étape du joueur, tant qu'il n'a encore aucune visite
+local hint = Instance.new("TextLabel")
+hint.Name = "Hint"
+hint.AnchorPoint = Vector2.new(0.5, 0)
+hint.Position = UDim2.fromScale(0.5, 0)
+hint.Size = UDim2.new(1, 0, 0, 38)
+hint.TextSize = 30
+hint.TextColor3 = C.text
+hint.Text = ""
+UITheme.gameText(hint, 3)
+hint.Parent = layer
+
+-- ------------------------------------------------------------------ fenêtres en ville
+
+local desktop = Instance.new("Frame")
+desktop.Name = "Windows"
+desktop.BackgroundTransparency = 1
+desktop.Position = UDim2.fromOffset(COLUMN, 0)
+desktop.Size = UDim2.new(1, -2 * COLUMN, 1, 0)
+desktop.ZIndex = 10
+desktop.Parent = layer
+
+local function screenHeight()
+	local camera = Workspace.CurrentCamera
+	return camera and camera.ViewportSize.Y or 720
+end
+local wm = WindowManager.new(desktop, {
+	getScale = function()
+		return scale.Scale
+	end,
+	compact = function()
+		return screenHeight() < 500
+	end,
+})
+
+-- panneau Studios : il appartient à AI_CORE_CityUI, qui l'expose par un BindableEvent
+local cityGui = nil
+task.spawn(function()
+	cityGui = playerGui:WaitForChild("AI_CORE_CityUI", 60)
+end)
+local function studiosPanel(action) -- "toggle" ou "close"
+	local event = cityGui and cityGui:FindFirstChild("StudiosPanelEvent")
+	if event then
+		event:Fire(action)
+	end
+end
+
+-- écran bas : la fenêtre passerait sur les compteurs, on les masque tant qu'elle est ouverte
+local function refreshCounters()
+	counters.Visible = screenHeight() >= 500 or #desktop:GetChildren() == 0
+end
+desktop.ChildAdded:Connect(refreshCounters)
+desktop.ChildRemoved:Connect(function()
+	task.defer(refreshCounters)
+end)
+
+local APPS = { "boutique", "stats" }
+local function closeWindows()
+	for _, id in ipairs(APPS) do
+		if wm:isOpen(id) then
+			wm:close(id)
+		end
+	end
+end
+local function toggleApp(id)
+	local wasOpen = wm:isVisible(id)
+	closeWindows()
+	studiosPanel("close")
+	if wasOpen or not AppRegistry.get(id) then
+		return
+	end
+	local pc = WindowManager.main
+	if pc and pc:isOpen(id) then
+		pc:close(id) -- une application n'est montée qu'à un seul endroit
+	end
+	wm:open(id)
+	UITheme.play("Open")
+end
+shopButton.Activated:Connect(function()
+	toggleApp("boutique")
+end)
+gamesButton.Activated:Connect(function()
+	toggleApp("stats")
+end)
+studiosButton.Activated:Connect(function()
+	closeWindows()
+	studiosPanel("toggle")
+end)
+
+-- ------------------------------------------------------------------ visibilité et mise en page
+
+local function refreshVisible()
+	local show = player:GetAttribute("AIC_AtPC") == nil and type(player:GetAttribute("AIC_Objective")) ~= "string"
+	if not show then
+		closeWindows()
+		studiosPanel("close")
+	end
+	gui.Enabled = show
+end
+player:GetAttributeChangedSignal("AIC_AtPC"):Connect(refreshVisible)
+player:GetAttributeChangedSignal("AIC_Objective"):Connect(refreshVisible)
+
+local function refreshHint()
+	hint.Visible = player:GetAttribute("AIC_TotalVisits") == 0
+	hint.Text = player:GetAttribute("AIC_HasStudio") and "Va créer ton jeu au PC !" or "Fonde ton studio !"
+end
+player:GetAttributeChangedSignal("AIC_TotalVisits"):Connect(refreshHint)
+player:GetAttributeChangedSignal("AIC_HasStudio"):Connect(refreshHint)
+
+local function fit()
+	scale.Scale = math.clamp(screenHeight() / 720, 0.6, 1)
+	refreshCounters()
+	layer.Size = UDim2.fromScale(1 / scale.Scale, 1 / scale.Scale)
+	local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
+	countersLayout.FillDirection = touch and Enum.FillDirection.Horizontal or Enum.FillDirection.Vertical
+	countersLayout.Padding = UDim.new(0, touch and 18 or 4)
+	counters.AnchorPoint = Vector2.new(0, touch and 0 or 1)
+	counters.Position = touch and UDim2.fromOffset(MARGIN, 4) or UDim2.new(0, MARGIN, 1, -12)
+	-- tactile : la colonne monte sous les compteurs, au-dessus du joystick
+	left.AnchorPoint = Vector2.new(0, touch and 0 or 0.5)
+	left.Position = touch and UDim2.fromOffset(MARGIN, 58) or UDim2.new(0, MARGIN, 0.5, -30)
+	right.Position = UDim2.new(1, -MARGIN, touch and 0.35 or 0.5, 0)
+end
+UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(fit)
+if Workspace.CurrentCamera then
+	Workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
+end
+fit()
+refreshHint()
+refreshVisible()

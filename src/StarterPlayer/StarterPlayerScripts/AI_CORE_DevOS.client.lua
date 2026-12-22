@@ -309,25 +309,6 @@ end
 
 -- zone de droite : solde DevBux et horloge
 local right = island("Tray", 1, UDim2.new(1, -12, 0, 0), 10)
-do -- pièce d'or devant le solde
-	local coin = Instance.new("Frame")
-	coin.Name = "Coin"
-	coin.LayoutOrder = 0
-	coin.Size = UDim2.fromOffset(18, 18)
-	coin.BackgroundColor3 = C.accent2
-	coin.BorderSizePixel = 0
-	UITheme.corner(coin, 9)
-	UITheme.sheen(coin, 0.75)
-	coin.Parent = right
-	local hole = Instance.new("Frame")
-	hole.AnchorPoint = Vector2.new(0.5, 0.5)
-	hole.Position = UDim2.fromScale(0.5, 0.5)
-	hole.Size = UDim2.fromOffset(6, 6)
-	hole.Rotation = 45
-	hole.BackgroundColor3 = UITheme.shade(C.accent2, 0.6)
-	hole.BorderSizePixel = 0
-	hole.Parent = coin
-end
 local function trayLabel(name, order, font, color)
 	local l = Instance.new("TextLabel")
 	l.Name = name
@@ -342,16 +323,17 @@ local function trayLabel(name, order, font, color)
 	return l
 end
 local balance = trayLabel("Balance", 1, UITheme.Font, C.accent2)
+balance.TextXAlignment = Enum.TextXAlignment.Left
+balance.TextSize = 18
+UITheme.money(balance, 26)
 local clock = trayLabel("Clock", 2, UITheme.MediumFont, C.text)
 local function refreshBalance()
 	local value = player:GetAttribute("AIC_DevBux")
 	if type(value) ~= "number" then
-		balance.Text = "— DB"
+		balance.Text = "—"
 		return
 	end
-	UITheme.countTo(balance, math.floor(value), function(n)
-		return UITheme.number(n) .. " DB"
-	end)
+	UITheme.countTo(balance, math.floor(value), UITheme.number)
 end
 player:GetAttributeChangedSignal("AIC_DevBux"):Connect(refreshBalance)
 refreshBalance()

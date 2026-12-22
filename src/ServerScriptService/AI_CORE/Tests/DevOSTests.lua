@@ -66,7 +66,7 @@ return function()
 		label.Text = "Oui"
 		UITheme.fitBubble(label, { textSize = 20, maxWidth = 300 })
 		local short = label.Size
-		label.Text = "Un message nettement plus long"
+		label.Text = "Un message plus long"
 		task.wait()
 		local long = label.Size
 		ok(long.X.Offset > short.X.Offset, "plus large")

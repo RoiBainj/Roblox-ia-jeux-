@@ -169,6 +169,28 @@ function UITheme.icon(name, size, color)
 	return img
 end
 
+-- Appelle fn quand l'image est chargée. Roblox n'émet pas de signal pour IsLoaded (vérifié en
+-- Play) : on regarde de moins en moins souvent, jusqu'au chargement ou à la destruction.
+local function whenLoaded(img, fn)
+	if img.IsLoaded then
+		return
+	end
+	local alive = true
+	img.Destroying:Connect(function()
+		alive = false
+	end)
+	task.spawn(function()
+		local pause = 0.1
+		while alive and not img.IsLoaded do
+			task.wait(pause)
+			pause = math.min(pause * 1.5, 1)
+		end
+		if alive then
+			fn()
+		end
+	end)
+end
+
 -- Logo ou icône devant le texte d'une étiquette (TextLabel). Le logo et le texte forment un seul
 -- groupe, placé selon l'alignement du texte (centré, à gauche, à droite). Tant que l'image n'est
 -- pas chargée, elle ne prend aucune place : le texte reste centré dans sa bulle.
@@ -193,7 +215,9 @@ function UITheme.labelIcon(label, name, options)
 	local function place()
 		pad.PaddingLeft = img.IsLoaded and UDim.new(base.Scale, base.Offset + size + gap) or base
 		if label.TextXAlignment == Enum.TextXAlignment.Left then
-			img.Position = UDim2.new(0, -gap, 0.5, 0)
+			-- pas encore chargée : dans l'étiquette, car une image hors d'une zone rognée ne se
+			-- charge jamais (elle est transparente en attendant)
+			img.Position = UDim2.new(0, img.IsLoaded and -gap or size, 0.5, 0)
 			return
 		end
 		-- TextBounds est en pixels écran ; l'échelle réelle (UIScale des parents) vient de l'icône
@@ -207,7 +231,7 @@ function UITheme.labelIcon(label, name, options)
 	end
 	label:GetPropertyChangedSignal("TextBounds"):Connect(place)
 	img:GetPropertyChangedSignal("AbsoluteSize"):Connect(place)
-	img:GetPropertyChangedSignal("IsLoaded"):Connect(place)
+	whenLoaded(img, place)
 	place()
 	return img
 end
@@ -538,7 +562,7 @@ function UITheme.tile(parent, options)
 		local function refresh()
 			letter.Visible = not img.IsLoaded
 		end
-		img:GetPropertyChangedSignal("IsLoaded"):Connect(refresh)
+		whenLoaded(img, refresh)
 		refresh()
 	end
 	tile.Parent = parent
@@ -869,7 +893,7 @@ function UITheme.depthButton(parent, text, color, props, options)
 	end)
 	root:GetPropertyChangedSignal("AbsoluteSize"):Connect(placeIcon)
 	if icon then
-		icon:GetPropertyChangedSignal("IsLoaded"):Connect(placeIcon)
+		whenLoaded(icon, placeIcon)
 	end
 	face:GetPropertyChangedSignal("TextBounds"):Connect(placeIcon)
 	root:GetAttributeChangedSignal("Disabled"):Connect(function()
@@ -967,8 +991,8 @@ end
 
 --[[
 	Bulle à la taille de son texte (recalculée à chaque changement de texte, de logo ou d'écran).
-	Le texte passe à la ligne au-delà de maxWidth. options : textSize, maxWidth, minWidth, padY.
-	Les marges gauche / droite viennent du UIPadding de l'étiquette.
+	Le texte passe à la ligne au-delà de maxWidth. options : textSize, maxWidth, minWidth, padY, padX (marges égales),
+	logo + logoSize + logoColor (nom UITheme.Logos ou Icons). Renvoie l'image du logo ou nil.
 ]]
 function UITheme.fitBubble(label, options)
 	options = options or {}
@@ -977,14 +1001,18 @@ function UITheme.fitBubble(label, options)
 	local pad = label:FindFirstChildOfClass("UIPadding")
 	if not pad then
 		pad = Instance.new("UIPadding")
-		pad.PaddingLeft, pad.PaddingRight = UDim.new(0, 16), UDim.new(0, 16)
 		pad.Parent = label
 	end
+	local padX = options.padX or 16
+	pad.PaddingLeft, pad.PaddingRight = UDim.new(0, padX), UDim.new(0, padX)
+	local logo = options.logo
+		and UITheme.labelIcon(label, options.logo, { size = options.logoSize or 24, color = options.logoColor })
 	label.TextScaled = false
 	label.TextWrapped = true
 	local function fit()
 		local camera = workspace.CurrentCamera
-		local view = camera and camera.ViewportSize or Vector2.new(1280, 720)
+		-- caméra pas encore prête (1 × 1) : écran standard, recalculé dès que sa taille est connue
+		local view = camera and camera.ViewportSize.X > 1 and camera.ViewportSize or Vector2.new(1280, 720)
 		local size = math.floor(base * math.clamp(view.Y / 720, 0.7, 1) + 0.5)
 		label.TextSize = size
 		local side = pad.PaddingLeft.Offset + pad.PaddingRight.Offset
@@ -1007,6 +1035,7 @@ function UITheme.fitBubble(label, options)
 		end)
 	end
 	fit()
+	return logo
 end
 
 -- Largeur d'un texte (pour les puces à taille fixe : AutomaticSize ne voit pas le padding de la face).

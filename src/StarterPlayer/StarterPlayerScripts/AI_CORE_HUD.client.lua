@@ -33,52 +33,68 @@ gui.IgnoreGuiInset = false
 gui.Enabled = false -- visible seulement quand un jeu généré est actif
 gui.Parent = playerGui
 
-local function makeLabel(name, position, size, maxText)
+-- bulle : même surface que les fenêtres, taille calculée d'après le texte (UITheme.fitBubble)
+local function makeLabel(parent, name, textSize, logo, logoSize)
 	local label = Instance.new("TextLabel")
 	label.Name = name
 	label.AnchorPoint = Vector2.new(0.5, 0)
-	label.Position = position
-	label.Size = size
 	label.TextColor3 = COLORS.text
-	label.Font = UITheme.MediumFont
-	label.TextScaled = true
-	label.Parent = gui
-	UITheme.stylePanel(label, 12) -- même surface que les fenêtres
+	label.Font = UITheme.Font
+	label.Text = ""
+	UITheme.stylePanel(label, 14)
 	label.BackgroundTransparency = 0.08
-	local constraint = Instance.new("UITextSizeConstraint")
-	constraint.MaxTextSize = maxText or 22
-	constraint.Parent = label
-	local padding = Instance.new("UIPadding")
-	padding.PaddingLeft, padding.PaddingRight = UDim.new(0, 14), UDim.new(0, 14)
-	padding.PaddingTop, padding.PaddingBottom = UDim.new(0, 2), UDim.new(0, 3)
-	padding.Parent = label
+	label.Parent = parent
+	UITheme.fitBubble(label, { textSize = textSize, maxWidth = 620, logo = logo, logoSize = logoSize or 26 })
 	return label
 end
 
-local objectiveLabel = makeLabel("Objective", UDim2.fromScale(0.5, 0.02), UDim2.fromScale(0.5, 0.06))
-local counterLabel = makeLabel("Counter", UDim2.fromScale(0.5, 0.09), UDim2.fromScale(0.25, 0.06))
-local statsLabel = makeLabel("Stats", UDim2.fromScale(0.5, 0.16), UDim2.fromScale(0.36, 0.045), 18)
-statsLabel.Font = UITheme.MonoFont -- chrono / vies / contrôles : chiffres alignés
-statsLabel.TextColor3 = COLORS.muted
-objectiveLabel.Font = UITheme.Font
+local function stack(parent, name, direction)
+	local f = Instance.new("Frame")
+	f.Name = name
+	f.BackgroundTransparency = 1
+	f.AutomaticSize = Enum.AutomaticSize.XY
+	local layout = Instance.new("UIListLayout")
+	layout.FillDirection = direction
+	layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Padding = UDim.new(0, 8)
+	layout.Parent = f
+	f.Parent = parent
+	return f
+end
+
+-- en haut au centre : objectif, objets, puis chrono / vies / contrôles côte à côte
+local top = stack(gui, "Top", Enum.FillDirection.Vertical)
+top.AnchorPoint = Vector2.new(0.5, 0)
+top.Position = UDim2.new(0.5, 0, 0, 8)
+local objectiveLabel = makeLabel(top, "Objective", 21, "objectif")
+objectiveLabel.LayoutOrder = 1
+local counterLabel = makeLabel(top, "Counter", 19, "objets")
+counterLabel.LayoutOrder = 2
+local statsRow = stack(top, "Stats", Enum.FillDirection.Horizontal)
+statsRow.LayoutOrder = 3
+local chronoLabel = makeLabel(statsRow, "Chrono", 16, "chrono", 22)
+local livesLabel = makeLabel(statsRow, "Lives", 16, "vies", 22)
+local checkpointLabel = makeLabel(statsRow, "Checkpoint", 16, "zone", 22)
+chronoLabel.LayoutOrder, livesLabel.LayoutOrder, checkpointLabel.LayoutOrder = 1, 2, 3
+
 -- messages courts : visibles même hors d'un jeu (ex. « ce joueur n'a pas encore de jeu »)
 local toastGui = Instance.new("ScreenGui")
 toastGui.Name = "AI_CORE_Toast"
 toastGui.ResetOnSpawn = false
 toastGui.DisplayOrder = 20
 toastGui.Parent = playerGui
-local toastLabel = makeLabel("Toast", UDim2.fromScale(0.5, 0.22), UDim2.fromScale(0.42, 0.055), 20)
-toastLabel.Parent = toastGui
+local toastLabel = makeLabel(toastGui, "Toast", 18)
+toastLabel.Position = UDim2.fromScale(0.5, 0.26)
 toastLabel.BackgroundColor3 = COLORS.steel
 toastLabel.Visible = false
-local winLabel = makeLabel("Win", UDim2.fromScale(0.5, 0.4), UDim2.fromScale(0.4, 0.15), 40)
-winLabel.Text = "Victoire !"
+local winLabel = makeLabel(gui, "Win", 40, "victoire", 58)
+winLabel.Position = UDim2.fromScale(0.5, 0.42)
 winLabel.Visible = false
-winLabel.Font = UITheme.Font
 winLabel.TextColor3 = COLORS.ok
 local winStroke = winLabel:FindFirstChildOfClass("UIStroke")
 winStroke.Color = COLORS.ok -- liseré vert
-winStroke.Thickness = 2
+winStroke.Thickness = 3
 UITheme.popOnShow(winLabel, 0.6)
 UITheme.popOnShow(toastLabel, 0.85)
 
@@ -87,42 +103,22 @@ local replayButton = UITheme.depthButton(gui, "Rejouer", COLORS.accent, {
 	Name = "Replay",
 	AnchorPoint = Vector2.new(0, 1),
 	Position = UDim2.new(0, 12, 1, -56),
-	Size = UDim2.fromOffset(110, 36),
-	TextSize = 14,
+	Size = UDim2.fromOffset(120, 40),
+	TextSize = 16,
 }, { icon = "replay" })
 local leaveButton = UITheme.depthButton(gui, "Quitter", COLORS.steel, {
 	Name = "Leave",
 	AnchorPoint = Vector2.new(0, 1),
-	Position = UDim2.new(0, 128, 1, -56),
-	Size = UDim2.fromOffset(110, 36),
-	TextSize = 14,
+	Position = UDim2.new(0, 142, 1, -56),
+	Size = UDim2.fromOffset(120, 40),
+	TextSize = 16,
 }, { icon = "exit" })
-
--- icônes en tête des étiquettes (absentes tant que les images ne sont pas importées)
-UITheme.labelIcon(objectiveLabel, "target", { size = 22, color = COLORS.accent })
-UITheme.labelIcon(counterLabel, "gem", { size = 20, color = COLORS.accent2 })
-UITheme.labelIcon(statsLabel, "timer", { size = 16, color = COLORS.muted })
-UITheme.labelIcon(winLabel, "trophy", { size = 40, color = COLORS.ok, gap = 12 })
-
--- Mobile : le joystick tactile occupe le bas gauche. On remonte les boutons au milieu de l'écran
--- (côté gauche), hors de la zone du pouce, avec des cibles plus grandes.
-local UserInputService = game:GetService("UserInputService")
-if UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled then
-	replayButton.AnchorPoint = Vector2.new(0, 0)
-	replayButton.Position = UDim2.new(0, 12, 0.3, 0)
-	replayButton.Size = UDim2.fromOffset(120, 44)
-	leaveButton.AnchorPoint = Vector2.new(0, 0)
-	leaveButton.Position = UDim2.new(0, 12, 0.3, 52)
-	leaveButton.Size = UDim2.fromOffset(120, 44)
-end
 
 -- le compteur d'objets « saute » quand il augmente (retour visuel immédiat)
 -- et une barre fine montre ce qu'il reste à trouver
 local counterTrack, setCounterProgress = UITheme.progress(counterLabel, COLORS.accent2, 3)
 counterTrack.AnchorPoint = Vector2.new(0, 1)
-counterTrack.Position = UDim2.new(0, 0, 1, 4) -- au ras du bord : le texte garde sa taille sur téléphone
-local counterPad = counterLabel:FindFirstChildOfClass("UIPadding")
-counterPad.PaddingTop, counterPad.PaddingBottom = UDim.new(0, 2), UDim.new(0, 5)
+counterTrack.Position = UDim2.new(0, 0, 1, -3) -- au ras du bord, sous le texte
 local lastCollected = player:GetAttribute(Attr.Collected) or 0
 player:GetAttributeChangedSignal(Attr.Collected):Connect(function()
 	local value = player:GetAttribute(Attr.Collected) or 0
@@ -156,16 +152,28 @@ end)
 local returnButton = UITheme.depthButton(toastGui, "Retour au PC", COLORS.accent, {
 	Name = "ReturnToPC",
 	AnchorPoint = Vector2.new(0, 1),
-	Position = UDim2.new(0, 244, 1, -56),
-	Size = UDim2.fromOffset(140, 36),
-	TextSize = 14,
+	Position = UDim2.new(0, 272, 1, -56),
+	Size = UDim2.fromOffset(160, 40),
+	TextSize = 16,
 	Visible = false,
 }, { icon = "studio" })
-if UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled then
-	returnButton.AnchorPoint = Vector2.new(0, 0)
-	returnButton.Position = UDim2.new(0, 12, 0.3, 104)
-	returnButton.Size = UDim2.fromOffset(140, 44)
+
+-- Tactile : le joystick occupe le bas gauche. Les boutons montent au milieu de l'écran, l'un sous
+-- l'autre, avec des cibles plus grandes. Suit l'appareil en direct (manette, clavier branché).
+local UserInputService = game:GetService("UserInputService")
+local BUTTONS = { { replayButton, 12, 120 }, { leaveButton, 142, 120 }, { returnButton, 272, 160 } }
+local function placeButtons()
+	local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
+	for i, entry in ipairs(BUTTONS) do
+		local button, x, width = entry[1], entry[2], entry[3]
+		button.AnchorPoint = Vector2.new(0, touch and 0 or 1)
+		button.Position = touch and UDim2.new(0, 12, 0.24, (i - 1) * 50) or UDim2.new(0, x, 1, -56)
+		button.Size = UDim2.fromOffset(width, touch and 44 or 40)
+	end
 end
+UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(placeButtons)
+placeButtons()
+
 local function refreshReturn()
 	returnButton.Visible = player:GetAttribute("AIC_ReturnToPC") == true
 end
@@ -217,6 +225,16 @@ end
 
 -- ------------------------------------------------------------------ messages courts
 
+-- toujours sous les bulles du haut : sur un petit écran, 26 % de la hauteur tombe dessus
+local function placeToast()
+	local bottom = gui.Enabled and top.Position.Y.Offset + top.AbsoluteSize.Y + 12 or 0
+	toastLabel.Position = UDim2.new(0.5, 0, 0, math.max(bottom, toastGui.AbsoluteSize.Y * 0.26))
+end
+top:GetPropertyChangedSignal("AbsoluteSize"):Connect(placeToast)
+gui:GetPropertyChangedSignal("Enabled"):Connect(placeToast)
+toastGui:GetPropertyChangedSignal("AbsoluteSize"):Connect(placeToast)
+placeToast()
+
 local toastToken = 0
 local function showToast()
 	local raw = player:GetAttribute(Attr.Toast)
@@ -239,31 +257,40 @@ end
 -- ------------------------------------------------------------------ affichage
 
 local function fmt(seconds)
-	return ("%.1f s"):format(seconds)
+	return (("%.1f s"):format(seconds):gsub("%.", ",")) -- virgule décimale
 end
 
-local function statsText()
-	local parts = {}
+local function show(label, text)
+	label.Visible = text ~= nil
+	if text and label.Text ~= text then
+		label.Text = text
+	end
+end
+
+local function refreshStats()
+	local chrono, lives, checkpoint
 	local runStart = player:GetAttribute(Attr.RunStart)
 	if type(runStart) == "number" then
 		local finish = player:GetAttribute(Attr.FinishTime)
 		local elapsed = type(finish) == "number" and finish or math.max(0, workspace:GetServerTimeNow() - runStart)
-		local chrono = "Chrono " .. fmt(elapsed)
+		chrono = fmt(elapsed)
 		local best = player:GetAttribute(Attr.BestTime)
 		if type(best) == "number" then
-			chrono ..= " (record " .. fmt(best) .. ")"
+			chrono ..= "  ·  record " .. fmt(best)
 		end
-		table.insert(parts, chrono)
 	end
-	local lives, maxLives = player:GetAttribute(Attr.Lives), player:GetAttribute(Attr.MaxLives)
-	if type(lives) == "number" and type(maxLives) == "number" then
-		table.insert(parts, ("Vies %d/%d"):format(lives, maxLives))
+	local left, maxLives = player:GetAttribute(Attr.Lives), player:GetAttribute(Attr.MaxLives)
+	if type(left) == "number" and type(maxLives) == "number" then
+		lives = ("%d / %d"):format(left, maxLives)
 	end
 	local total = player:GetAttribute(Attr.CheckpointTotal)
 	if type(total) == "number" and total > 0 then
-		table.insert(parts, ("Contrôle %d/%d"):format(player:GetAttribute(Attr.Checkpoint) or 0, total))
+		checkpoint = ("%d / %d"):format(player:GetAttribute(Attr.Checkpoint) or 0, total)
 	end
-	return table.concat(parts, "  ·  ")
+	show(chronoLabel, chrono)
+	show(livesLabel, lives)
+	show(checkpointLabel, checkpoint)
+	statsRow.Visible = (chrono or lives or checkpoint) ~= nil
 end
 
 local function refresh()
@@ -275,12 +302,10 @@ local function refresh()
 	local required = player:GetAttribute(Attr.Required) or 0
 	local collected = player:GetAttribute(Attr.Collected) or 0
 	objectiveLabel.Text = objective
-	counterLabel.Text = required > 0 and ("Objets : %d / %d"):format(collected, required) or ""
+	counterLabel.Text = required > 0 and ("%d / %d"):format(collected, required) or ""
 	counterLabel.Visible = required > 0
 	setCounterProgress(required > 0 and collected / required or 0)
-	local stats = statsText()
-	statsLabel.Text = stats
-	statsLabel.Visible = stats ~= ""
+	refreshStats()
 	local won = player:GetAttribute(Attr.Won) == true
 	if won and not winLabel.Visible then
 		UITheme.play("Win") -- victoire posée par le serveur : résultat confirmé
@@ -308,11 +333,11 @@ end
 local accumulator = 0
 RunService.Heartbeat:Connect(function(dt)
 	accumulator += dt
-	if accumulator < 0.1 or not gui.Enabled or not statsLabel.Visible then
+	if accumulator < 0.1 or not gui.Enabled or not chronoLabel.Visible then
 		return
 	end
 	accumulator = 0
-	statsLabel.Text = statsText()
+	refreshStats()
 end)
 
 refresh()
