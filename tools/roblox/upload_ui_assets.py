@@ -10,6 +10,7 @@ Variables d'environnement (comme tools/roblox/upload_meshes.py) :
 
 Usage :
     python tools/roblox/upload_ui_assets.py icons      # les 28 icônes
+    python tools/roblox/upload_ui_assets.py logos      # les logos en couleur
     python tools/roblox/upload_ui_assets.py sounds     # les sons (attention au quota audio :
                                                        # 10 envois / mois sans vérification d'identité)
     python tools/roblox/upload_ui_assets.py icons sounds
@@ -99,6 +100,12 @@ def jobs(groups):
             if f.endswith(".png"):
                 out.append(("icon", f[:-4], os.path.join(folder, f), "Image", "image/png",
                             "Icône d'interface Roblox AI Studio (blanche, teintée en jeu)."))
+    if "logos" in groups:
+        folder = os.path.join(ROOT, "assets", "logos", "png")
+        for f in sorted(os.listdir(folder)):
+            if f.endswith(".png"):
+                out.append(("logo", f[:-4], os.path.join(folder, f), "Image", "image/png",
+                            "Logo d'interface en couleur."))
     if "sounds" in groups:
         folder = os.path.join(ROOT, "assets", "sfx")
         for f in sorted(os.listdir(folder)):
@@ -136,9 +143,9 @@ def main():
         write_theme(done)
         return 0
     groups = set(args) or {"icons"}
-    unknown = groups - {"icons", "sounds"}
+    unknown = groups - {"icons", "logos", "sounds"}
     if unknown:
-        sys.exit(f"Groupe inconnu : {', '.join(sorted(unknown))} (icons, sounds)")
+        sys.exit(f"Groupe inconnu : {', '.join(sorted(unknown))} (icons, logos, sounds)")
     key, creator, ctype = creds()
     failed = []
     for kind, name, path, asset_type, content_type, description in jobs(groups):

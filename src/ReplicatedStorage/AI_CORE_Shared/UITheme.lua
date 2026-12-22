@@ -107,8 +107,34 @@ UITheme.Icons = {
 	info = "rbxassetid://72479419375920",
 }
 
+-- Logos en couleur (assets/logos/png/<nom>.png, 256 px) : jamais teintés.
+-- Source modifiable : tools/icons/make_logos.py ; envoi : tools/roblox/upload_ui_assets.py logos.
+UITheme.Logos = {
+	devbux = "", -- la monnaie du jeu
+	visites = "",
+	-- boutons et applications
+	boutique = "",
+	studios = "",
+	jeux = "",
+	assistant = "",
+	projets = "",
+	bloxhub = "",
+	stats = "",
+	-- jeu généré
+	objectif = "",
+	objets = "",
+	chrono = "",
+	vies = "",
+	victoire = "",
+	-- articles et lieux
+	outil = "",
+	materiel = "",
+	pub = "",
+	zone = "",
+}
+
 local function iconId(name)
-	local id = name and UITheme.Icons[name]
+	local id = name and (UITheme.Logos[name] or UITheme.Icons[name])
 	if type(id) ~= "string" or id == "" then
 		return nil
 	end

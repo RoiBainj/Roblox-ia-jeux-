@@ -3,7 +3,7 @@ Autorise une expérience (univers) à utiliser les assets envoyés par upload_me
 (API Asset Permissions d'Open Cloud : sujet = Universe, action = Use).
 
 Variables d'environnement : ROBLOX_API_KEY (système `asset-permissions`, opération write).
-Usage : python tools/roblox/grant_universe.py <universeId> [piece ...]   (sans pièce : toutes)
+Usage : python tools/roblox/grant_universe.py <universeId> [--logos | piece ...]   (sans pièce : toutes)
 """
 
 import json
@@ -20,8 +20,13 @@ key = os.environ.get("ROBLOX_API_KEY")
 if not key or len(sys.argv) < 2 or not sys.argv[1].isdigit():
     sys.exit("Usage : ROBLOX_API_KEY=... python grant_universe.py <universeId> [piece ...]")
 universe = sys.argv[1]
-ids = json.load(open(IDS, encoding="utf-8"))
-pieces = sys.argv[2:] or list(ids)
+if sys.argv[2:] == ["--logos"]:  # logos d'interface (assets/uploaded_ui.json)
+    ui = json.load(open(os.path.join(ROOT, "assets", "uploaded_ui.json"), encoding="utf-8"))
+    ids = {k: v for k, v in ui.items() if k.startswith("logo:")}
+    pieces = list(ids)
+else:
+    ids = json.load(open(IDS, encoding="utf-8"))
+    pieces = sys.argv[2:] or list(ids)
 
 body = {
     "subjectType": "Universe",
