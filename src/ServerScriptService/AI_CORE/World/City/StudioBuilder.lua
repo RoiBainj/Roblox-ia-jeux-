@@ -27,6 +27,26 @@ local StudioBuilder = {}
 
 local W, D0, D1, H, FLOOR2 = 32, -10, 34, 28, 14 -- demi-largeur, façade, fond, hauteur, 2e niveau
 
+-- Identité de chaque studio : habillage de façade, teinte des murs et des menuiseries.
+local WHITE, NAVY, ANTHRACITE = P.White, P.Navy, P.Metal
+local LOOKS = {
+	{ facade = "Fins", wall = NAVY, trim = WHITE },
+	{ facade = "Louvers", wall = WHITE, trim = ANTHRACITE },
+	{ facade = "Columns", wall = ANTHRACITE, trim = P.MetalLight },
+	{ facade = "Portal", wall = WHITE, trim = NAVY },
+	{ facade = "Diagrid", wall = NAVY, trim = P.MetalLight },
+	{ facade = "Panels", wall = ANTHRACITE, trim = WHITE },
+	{ facade = "Louvers", wall = NAVY, trim = P.Gold },
+	{ facade = "Fins", wall = WHITE, trim = P.Steel },
+	{ facade = "Portal", wall = ANTHRACITE, trim = WHITE },
+	{ facade = "Columns", wall = WHITE, trim = WHITE },
+	{ facade = "Panels", wall = NAVY, trim = P.MetalLight },
+	{ facade = "Diagrid", wall = P.Stone, trim = WHITE },
+}
+local function look(index)
+	return LOOKS[(index - 1) % #LOOKS + 1]
+end
+
 local function workstation(model, cf, accent, name, index, prompts)
 	local desk =
 		Kit.part(model, name, Vector3.new(7, 3, 3.2), cf * CFrame.new(0, 2.1, 0), P.Dark, Enum.Material.SmoothPlastic)
@@ -138,6 +158,8 @@ local function building(model, cf, accent, index, prompts)
 	local function at(x, y, z)
 		return cf * CFrame.new(x, y, z)
 	end
+	local style = look(index)
+	local glow = Kit.soft(accent)
 	local depth = D1 - D0
 	local midZ = (D0 + D1) / 2
 	-- sol, socle et plafond
@@ -149,22 +171,46 @@ local function building(model, cf, accent, index, prompts)
 		Color3.fromRGB(34, 38, 48),
 		Enum.Material.Marble
 	)
-	Kit.neon(model, "FloorTrim", Vector3.new(W * 2, 0.2, 0.4), at(0, 0.62, D0 + 0.3), accent)
+	Kit.neon(model, "FloorTrim", Vector3.new(W * 2, 0.2, 0.4), at(0, 0.62, D0 + 0.3), glow)
 	-- mur du fond et murs latéraux (métal + bandeaux néon extérieurs)
-	Kit.part(model, "WallBack", Vector3.new(W * 2, H, 1), at(0, H / 2, D1 - 0.5), P.Metal, Enum.Material.Metal)
+	Kit.part(model, "WallBack", Vector3.new(W * 2, H, 1), at(0, H / 2, D1 - 0.5), style.wall, Enum.Material.Metal)
 	for _, s in ipairs({ -1, 1 }) do
 		Kit.part(
 			model,
 			"WallSide",
 			Vector3.new(1, H, depth),
 			at(s * (W - 0.5), H / 2, midZ),
-			P.Metal,
+			style.wall,
 			Enum.Material.Metal
 		)
-		Kit.glass(model, "SideWindow", Vector3.new(1.1, 8, depth - 8), at(s * (W - 0.5), FLOOR2 + 6, midZ))
-		for _, y in ipairs({ 6, FLOOR2 + 0.5 }) do
-			Kit.neon(model, "SideStripe", Vector3.new(0.3, 0.4, depth), at(s * (W + 0.1), y, midZ), accent)
+		-- fenêtres éclairées sur deux niveaux, séparées par des trumeaux
+		for k, y in ipairs({ 7, FLOOR2 + 7 }) do
+			Kit.neon(
+				model,
+				"SideWindow",
+				Vector3.new(1.1, 6, depth - 8),
+				at(s * (W - 0.5), y, midZ),
+				Kit.windowColor(index * 3 + k * 2 + s)
+			)
 		end
+		for z = D0 + 8, D1 - 8, 7 do
+			Kit.deco(
+				model,
+				"SideFin",
+				Vector3.new(1.4, H - 4, 0.6),
+				at(s * (W - 0.5), H / 2, z),
+				style.trim,
+				Enum.Material.Metal
+			)
+		end
+		Kit.deco(
+			model,
+			"SideBand",
+			Vector3.new(0.4, 0.8, depth),
+			at(s * (W + 0.1), FLOOR2, midZ),
+			style.trim,
+			Enum.Material.Metal
+		)
 	end
 	-- façade vitrée avec entrée (porte coulissante ajoutée à l'étape 5) et meneaux
 	local doorHalf, doorH = 5, 11
@@ -180,13 +226,20 @@ local function building(model, cf, accent, index, prompts)
 	end
 	Kit.part(model, "Transom", Vector3.new(W * 2, 0.8, 0.9), at(0, FLOOR2, D0), P.MetalLight, Enum.Material.Metal)
 	Kit.slidingDoor(model, at(0, 0.6, D0), doorHalf, doorH - 0.6, { AIC_DoorKind = "Studio", AIC_BaseIndex = index })
-	Kit.neon(model, "DoorFrame", Vector3.new(doorHalf * 2 + 1, 0.6, 1), at(0, doorH + 0.3, D0), accent)
+	Kit.neon(model, "DoorFrame", Vector3.new(doorHalf * 2 + 1, 0.4, 1), at(0, doorH + 0.2, D0), glow)
 	for _, s in ipairs({ -1, 1 }) do
-		Kit.neon(model, "DoorFrame", Vector3.new(0.6, doorH, 1), at(s * (doorHalf + 0.3), doorH / 2, D0), accent)
+		Kit.deco(
+			model,
+			"DoorFrame",
+			Vector3.new(0.6, doorH, 1),
+			at(s * (doorHalf + 0.3), doorH / 2, D0),
+			style.trim,
+			Enum.Material.Metal
+		)
 	end
 	-- auvent d'entrée
-	Kit.part(model, "Canopy", Vector3.new(20, 0.8, 8), at(0, doorH + 3, D0 - 4), P.MetalLight, Enum.Material.Metal)
-	Kit.neon(model, "CanopyGlow", Vector3.new(20, 0.2, 0.3), at(0, doorH + 2.5, D0 - 8), accent)
+	Kit.part(model, "Canopy", Vector3.new(20, 0.8, 8), at(0, doorH + 3, D0 - 4), style.trim, Enum.Material.Metal)
+	Kit.neon(model, "CanopyGlow", Vector3.new(20, 0.2, 0.3), at(0, doorH + 2.5, D0 - 7.8), P.Warm)
 
 	-- toit + couronne lumineuse + équipements techniques
 	Kit.part(
@@ -197,8 +250,15 @@ local function building(model, cf, accent, index, prompts)
 		Color3.fromRGB(44, 48, 60),
 		Enum.Material.Metal
 	)
-	Kit.neon(model, "RoofCrown", Vector3.new(W * 2 + 2.2, 0.5, 0.5), at(0, H + 1.1, D0 - 1), accent)
-	Kit.neon(model, "RoofCrown", Vector3.new(W * 2 + 2.2, 0.5, 0.5), at(0, H + 1.1, D1 + 1), accent)
+	Kit.neon(model, "RoofCrown", Vector3.new(W * 2 + 2.2, 0.5, 0.5), at(0, H + 1.1, D0 - 1), glow)
+	Kit.deco(
+		model,
+		"RoofCrown",
+		Vector3.new(W * 2 + 2.2, 0.5, 0.5),
+		at(0, H + 1.1, D1 + 1),
+		style.trim,
+		Enum.Material.Metal
+	)
 
 	-- mezzanine (2e niveau, de z = 10 au fond) avec garde-corps vitré
 	local mz0 = 10
@@ -211,7 +271,7 @@ local function building(model, cf, accent, index, prompts)
 		Enum.Material.Marble
 	)
 	Kit.glass(model, "Railing", Vector3.new(W * 2 - 16, 3.5, 0.3), at(6, FLOOR2 + 2.25, mz0 + 0.2))
-	Kit.neon(model, "RailGlow", Vector3.new(W * 2 - 16, 0.2, 0.4), at(6, FLOOR2 + 4.1, mz0 + 0.2), accent)
+	Kit.neon(model, "RailGlow", Vector3.new(W * 2 - 16, 0.2, 0.4), at(6, FLOOR2 + 4.1, mz0 + 0.2), glow)
 	-- escalier (rampe à marches visuelles) le long du mur gauche
 	Kit.wedge(
 		model,
@@ -222,12 +282,13 @@ local function building(model, cf, accent, index, prompts)
 		Enum.Material.DiamondPlate
 	)
 	for k = 0, 9 do
-		Kit.neon(
+		Kit.deco(
 			model,
-			"StepGlow",
+			"StepEdge",
 			Vector3.new(7, 0.1, 0.25),
 			at(-W + 4.5, 1.6 + k * 1.33, mz0 - 18 + k * 1.9) * CFrame.Angles(math.atan2(FLOOR2, 19), 0, 0),
-			accent
+			P.Dark,
+			Enum.Material.Metal
 		)
 	end
 
@@ -307,167 +368,421 @@ local function building(model, cf, accent, index, prompts)
 	)
 end
 
--- Silhouette propre à chaque studio (au-dessus du toit, le rez-de-chaussée reste identique) :
---   Tower : bloc de 3 étages vitrés à l'arrière + héliport lumineux
---   Dome  : tambour et dôme de verre cerclés d'un anneau holographique tournant
---   Twin  : deux tours d'angle reliées par une passerelle vitrée
---   Spire : flèche étagée avec antenne et anneau tournant, équipements techniques
-local function rooftop(model, cf, accent, index, style)
+-- Habillage extérieur de la façade principale (l'entrée, |x| < 11, reste dégagée).
+local function dressFacade(model, cf, accent, index)
+	local style = look(index)
+	local trim = style.trim
+	local function deco(name, size, x, y, z, rot)
+		local c = cf * CFrame.new(x, y, z)
+		return Kit.deco(model, name, size, rot and c * rot or c, trim, Enum.Material.Metal)
+	end
+	for _, s in ipairs({ -1, 1 }) do
+		if style.facade == "Fins" then
+			for k = 0, 4 do
+				deco("FacadeFin", Vector3.new(0.7, H, 2.2), s * (13 + k * 4.6), H / 2, D0 - 1.3)
+			end
+		elseif style.facade == "Louvers" then
+			for k = 0, 6 do
+				deco(
+					"FacadeLouver",
+					Vector3.new(20, 0.5, 1.8),
+					s * 22,
+					9 + k * 2.8,
+					D0 - 1.2,
+					CFrame.Angles(math.rad(20), 0, 0)
+				)
+			end
+			deco("FacadePost", Vector3.new(0.8, H, 1.2), s * 12, H / 2, D0 - 1)
+		elseif style.facade == "Columns" then
+			for k = 0, 2 do
+				Kit.cylinder(
+					model,
+					"FacadeColumn",
+					2,
+					H,
+					cf * CFrame.new(s * (14 + k * 8), H / 2, D0 - 2.6),
+					trim,
+					Enum.Material.Concrete
+				)
+			end
+			deco("FacadeLintel", Vector3.new(21, 2, 3.4), s * 22, H - 1, D0 - 2)
+		elseif style.facade == "Portal" then
+			deco("PortalPylon", Vector3.new(4, H + 1, 4.4), s * 31, (H + 1) / 2, D0 - 1.8)
+			deco("PortalBand", Vector3.new(17, 1, 1.4), s * 20.5, FLOOR2, D0 - 1)
+			for k = 0, 2 do
+				deco("FacadeFin", Vector3.new(0.5, H - 2, 1.4), s * (13 + k * 5), H / 2, D0 - 1)
+			end
+		elseif style.facade == "Diagrid" then
+			for k = 0, 2 do
+				for _, d in ipairs({ -1, 1 }) do
+					deco(
+						"FacadeBrace",
+						Vector3.new(0.7, 15.6, 0.7),
+						s * (15.3 + k * 6.6),
+						H / 2 + d * 7,
+						D0 - 0.9,
+						CFrame.Angles(0, 0, math.rad(s * d * 25))
+					)
+				end
+			end
+		else -- Panels
+			for k = 0, 3 do
+				local h = 9 + (k * 5 + index) % 3 * 4
+				Kit.deco(
+					model,
+					"FacadePanel",
+					Vector3.new(4.2, h, 1),
+					cf * CFrame.new(s * (14 + k * 5), k % 2 == 0 and H - h / 2 or h / 2, D0 - 0.9),
+					k % 2 == 0 and trim or style.wall,
+					Enum.Material.Metal
+				)
+			end
+		end
+	end
+	if style.facade == "Portal" then
+		deco("PortalLintel", Vector3.new(66, 3, 4.4), 0, H - 1, D0 - 1.8)
+	end
+	-- support de logo au-dessus de l'entrée
+	Kit.part(model, "LogoFrame", Vector3.new(9, 9, 0.6), cf * CFrame.new(0, 21, D0 - 1.2), trim, Enum.Material.Metal)
+	local logo = Kit.deco(
+		model,
+		"LogoPanel",
+		Vector3.new(8.2, 8.2, 0.8),
+		cf * CFrame.new(0, 21, D0 - 1.25),
+		P.Dark,
+		Enum.Material.SmoothPlastic
+	)
+	Kit.label(logo, Enum.NormalId.Front, "◆", { color = accent, ppu = 20, padding = 0.12, maxDistance = 500 })
+end
+
+-- Parvis : jardinières, vitrine à trophées et visiteurs.
+local function forecourt(model, cf, accent, index)
 	local function at(x, y, z)
 		return cf * CFrame.new(x, y, z)
 	end
-	local top = H + 1
-	if style == "Tower" then
-		local w, d0, d1, levels = 22, 12, 34, 3
-		local hgt = levels * 10
-		local midZ = (d0 + d1) / 2
-		Kit.part(
-			model,
+	for _, s in ipairs({ -1, 1 }) do
+		Kit.planter(model, at(s * 10.5, 0.2, -36), 4, 9)
+	end
+	Kit.part(model, "RewardPlinth", Vector3.new(4, 2, 4), at(-11, 1.2, -20), P.Stone, Enum.Material.Concrete)
+	Kit.trophy(model, at(-11, 2.2, -20), index % 2 == 0 and P.Gold or P.MetalLight)
+	Kit.glass(model, "RewardCase", Vector3.new(3.4, 3.6, 3.4), at(-11, 4, -20))
+	local plate =
+		Kit.deco(model, "RewardPlate", Vector3.new(3.4, 1, 0.1), at(-11, 1.3, -22.06), P.Dark, Enum.Material.Metal)
+	Kit.label(plate, Enum.NormalId.Front, "RÉCOMPENSES", { color = P.White, maxDistance = 60, padding = 0.1 })
+	Kit.person(
+		model,
+		at(-8.5, 0.35, -28) * CFrame.Angles(0, math.rad(200), 0),
+		index % 2 == 0 and "talk" or "wave",
+		index
+	)
+	if index % 2 == 0 then
+		Kit.person(model, at(-9.6, 0.35, -24.6) * CFrame.Angles(0, math.rad(20), 0), "idle", index + 3)
+	end
+end
+
+-- Couronnement propre à chaque studio (au-dessus du toit ; l'intérieur reste identique).
+-- La sortie de l'ascenseur (x > 27, z > 30) et l'enseigne (z < 0) restent dégagées.
+local ROOFTOPS = {
+	-- 1 : tour à redans et héliport
+	function(m, at, top, glow, c, index)
+		Kit.tower(
+			m,
 			"TowerCore",
-			Vector3.new(w * 2 - 2, hgt, d1 - d0 - 2),
-			at(0, top + hgt / 2, midZ + 1),
-			P.Metal,
+			at(0, top, 21),
+			Vector3.new(44, 21, 22),
+			{ seed = index, color = c.wall, trim = c.trim, fins = 8 }
+		)
+		Kit.tower(
+			m,
+			"TowerCore",
+			at(-6, top + 21.8, 22),
+			Vector3.new(26, 21, 16),
+			{ seed = index + 4, color = c.wall, trim = c.trim }
+		)
+		Kit.cylinder(m, "Helipad", 13, 0.3, at(-6, top + 43.9, 22), P.Dark, Enum.Material.Metal)
+		Kit.cylinder(m, "HelipadRing", 13.6, 0.2, at(-6, top + 43.8, 22), glow, Enum.Material.Neon)
+	end,
+	-- 2 : dôme de verre nervuré
+	function(m, at, top, glow, c)
+		Kit.cylinder(m, "DomeDrum", 30, 6, at(0, top + 3, 18), c.trim, Enum.Material.Metal)
+		Kit.cylinder(m, "DomeWindows", 30.3, 2.6, at(0, top + 3, 18), P.Warm:Lerp(P.Dark, 0.35), Enum.Material.Neon)
+		local dome = Kit.ball(m, "Dome", 28, at(0, top + 6, 18).Position, P.Glass, Enum.Material.Glass)
+		dome.Transparency = 0.4
+		local core =
+			Kit.ball(m, "DomeCore", 9, at(0, top + 11, 18).Position, P.Warm:Lerp(P.Dark, 0.25), Enum.Material.Neon)
+		core.CastShadow = false
+		for k = 0, 3 do
+			local rib = Kit.deco(
+				m,
+				"DomeRib",
+				Vector3.new(0.5, 28.6, 28.6),
+				at(0, top + 6, 18) * CFrame.Angles(0, math.rad(k * 45), 0) * CFrame.Angles(0, 0, 0),
+				c.trim,
+				Enum.Material.Metal
+			)
+			rib.Shape = Enum.PartType.Cylinder
+			rib.Transparency = 0.75
+		end
+		Kit.cylinder(m, "DomeRing", 30.6, 0.4, at(0, top + 6.1, 18), glow, Enum.Material.Neon)
+	end,
+	-- 3 : tours jumelles et passerelle
+	function(m, at, top, glow, c, index)
+		for _, s in ipairs({ -1, 1 }) do
+			Kit.tower(
+				m,
+				"TwinTower",
+				at(s * 17, top, 20),
+				Vector3.new(12, s < 0 and 42 or 35, 14),
+				{ seed = index + s, color = c.wall, trim = c.trim, fins = 4 }
+			)
+		end
+		Kit.glass(m, "SkyBridge", Vector3.new(22, 4, 6), at(0, top + 24, 20))
+		Kit.part(m, "SkyBridgeFloor", Vector3.new(22, 0.6, 6.4), at(0, top + 21.8, 20), c.trim, Enum.Material.Metal)
+		Kit.neon(m, "SkyBridgeGlow", Vector3.new(22, 0.2, 0.3), at(0, top + 26.1, 17), glow)
+	end,
+	-- 4 : flèche étagée
+	function(m, at, top, glow, c, index)
+		local y = top
+		for k, t in ipairs({ { 24, 14 }, { 17, 14 }, { 10, 14 } }) do
+			Kit.tower(
+				m,
+				"SpireTier",
+				at(0, y, 20),
+				Vector3.new(t[1], t[2], t[1]),
+				{ seed = index + k, color = P.Navy, trim = c.wall, fins = 5 - k }
+			)
+			y += t[2] + 0.8
+		end
+		Kit.cylinder(m, "SpireMast", 1.2, 22, at(0, y + 11, 20), P.MetalLight, Enum.Material.Metal)
+		Kit.ball(m, "SpireTip", 1.8, at(0, y + 22.5, 20).Position, glow, Enum.Material.Neon)
+	end,
+	-- 5 : tour torsadée, chaque étage pivote
+	function(m, at, top, glow, c, index)
+		for k = 0, 7 do
+			local cf = at(0, top + k * 6, 19) * CFrame.Angles(0, math.rad(k * 11), 0)
+			local w = 24 - k * 0.8
+			Kit.part(
+				m,
+				"TwistFloor",
+				Vector3.new(w, 1.4, w - 5),
+				cf * CFrame.new(0, 0.7, 0),
+				k % 2 == 0 and c.trim or c.wall,
+				Enum.Material.Metal
+			)
+			Kit.neon(
+				m,
+				"TwistWindows",
+				Vector3.new(w - 1.6, 4.6, w - 6.6),
+				cf * CFrame.new(0, 3.7, 0),
+				Kit.windowColor(index + k)
+			)
+			for _, x in ipairs({ -1, 1 }) do
+				Kit.deco(
+					m,
+					"TwistFin",
+					Vector3.new(0.5, 4.6, w - 5.6),
+					cf * CFrame.new(x * w * 0.24, 3.7, 0),
+					c.wall,
+					Enum.Material.Metal
+				)
+			end
+		end
+		Kit.part(
+			m,
+			"TwistCap",
+			Vector3.new(17, 1, 12),
+			at(0, top + 48.5, 19) * CFrame.Angles(0, math.rad(88), 0),
+			c.trim,
 			Enum.Material.Metal
 		)
-		Kit.glass(model, "TowerFacade", Vector3.new(w * 2, hgt, 0.6), at(0, top + hgt / 2, d0))
-		for x = -w + 2, w - 2, 6 do
-			Kit.part(
-				model,
-				"TowerMullion",
-				Vector3.new(0.4, hgt, 0.8),
-				at(x, top + hgt / 2, d0),
+		Kit.neon(
+			m,
+			"TwistGlow",
+			Vector3.new(17.3, 0.3, 12.3),
+			at(0, top + 48.1, 19) * CFrame.Angles(0, math.rad(88), 0),
+			glow
+		)
+	end,
+	-- 6 : halle voûtée
+	function(m, at, top, glow, c)
+		local along = CFrame.Angles(0, 0, math.rad(90)) -- cylindre couché le long de X
+		local vault = Kit.cylinder(m, "Vault", 26, 46, at(0, top, 18) * along, P.Glass, Enum.Material.Glass)
+		vault.Transparency = 0.45
+		for k = -2, 2 do
+			Kit.cylinder(m, "VaultRib", 27, 1.2, at(k * 11, top, 18) * along, c.trim, Enum.Material.Metal)
+		end
+		Kit.part(
+			m,
+			"VaultGallery",
+			Vector3.new(42, 3, 14),
+			at(0, top + 1.5, 18),
+			P.Warm:Lerp(P.Dark, 0.4),
+			Enum.Material.Neon
+		)
+		Kit.neon(m, "VaultRidge", Vector3.new(46, 0.4, 0.6), at(0, top + 13.5, 18), glow)
+	end,
+	-- 7 : tours asymétriques et jardin suspendu
+	function(m, at, top, glow, c, index)
+		Kit.tower(
+			m,
+			"HighTower",
+			at(-13, top, 21),
+			Vector3.new(16, 49, 16),
+			{ seed = index, color = c.wall, trim = c.trim, fins = 4 }
+		)
+		Kit.tower(
+			m,
+			"LowTower",
+			at(11, top, 20),
+			Vector3.new(24, 21, 18),
+			{ seed = index + 2, color = c.wall, trim = c.trim }
+		)
+		Kit.deco(m, "SkyGarden", Vector3.new(22, 0.6, 16), at(11, top + 22.1, 20), P.Grass, Enum.Material.Grass)
+		for k = 0, 2 do
+			Kit.ball(m, "SkyTree", 5, at(4 + k * 7, top + 25, 18 + k % 2 * 5).Position, P.Hedge, Enum.Material.Grass)
+		end
+		Kit.neon(m, "HighTowerCrown", Vector3.new(16.4, 0.4, 16.4), at(-13, top + 50, 21), glow)
+	end,
+	-- 8 : voiles blanches
+	function(m, at, top, glow, c, index)
+		Kit.tower(
+			m,
+			"SailBase",
+			at(0, top, 20),
+			Vector3.new(40, 14, 18),
+			{ seed = index, color = P.Navy, trim = c.trim, fins = 7 }
+		)
+		for k = 0, 3 do
+			local h = 18 + k * 9
+			Kit.wedge(
+				m,
+				"Sail",
+				Vector3.new(1.4, h, 20),
+				at(-15 + k * 10, top + 14.8 + h / 2, 20),
+				P.White,
+				Enum.Material.SmoothPlastic
+			)
+			Kit.neon(m, "SailLine", Vector3.new(1.6, 0.3, 20), at(-15 + k * 10, top + 15, 20), glow)
+		end
+	end,
+	-- 9 : tour ronde à plateaux
+	function(m, at, top, glow, c, index)
+		for k = 0, 6 do
+			local d = 24 - math.abs(k - 2) * 1.6
+			Kit.cylinder(
+				m,
+				"RoundWindows",
+				d - 2.5,
+				5,
+				at(0, top + k * 6.4 + 3.6, 20),
+				Kit.windowColor(index + k * 2),
+				Enum.Material.Neon
+			)
+			Kit.cylinder(m, "RoundPlate", d, 1.4, at(0, top + k * 6.4 + 0.7, 20), c.trim, Enum.Material.SmoothPlastic)
+			Kit.cylinder(m, "RoundCore", d - 7, 5.2, at(0, top + k * 6.4 + 3.6, 20), c.wall, Enum.Material.Metal)
+		end
+		Kit.cylinder(m, "RoundCap", 16, 1.6, at(0, top + 45.6, 20), c.trim, Enum.Material.SmoothPlastic)
+		Kit.cylinder(m, "RoundGlow", 16.4, 0.4, at(0, top + 45, 20), glow, Enum.Material.Neon)
+		for k = 0, 7 do
+			local a = math.rad(k * 45)
+			Kit.deco(
+				m,
+				"RoundFin",
+				Vector3.new(0.5, 44, 0.8),
+				at(math.sin(a) * 10.2, top + 22, 20 + math.cos(a) * 10.2),
 				P.MetalLight,
 				Enum.Material.Metal
 			)
 		end
-		for k = 1, levels do
-			Kit.neon(
-				model,
-				"TowerBand",
-				Vector3.new(w * 2 + 0.4, 0.4, 0.4),
-				at(0, top + k * 10 - 0.2, d0 - 0.3),
-				accent
-			)
-		end
-		Kit.part(
-			model,
-			"TowerRoof",
-			Vector3.new(w * 2 + 1, 1, d1 - d0 + 1),
-			at(0, top + hgt + 0.5, midZ),
-			Color3.fromRGB(44, 48, 60),
-			Enum.Material.Metal
-		)
-		Kit.cylinder(model, "Helipad", 18, 0.3, at(0, top + hgt + 1.1, midZ).Position, P.Dark, Enum.Material.Metal)
-		local ring = Kit.cylinder(
-			model,
-			"HelipadGlow",
-			18.6,
-			0.2,
-			at(0, top + hgt + 1.05, midZ).Position,
-			accent,
-			Enum.Material.Neon
-		)
-		ring.CanCollide = false
-		Kit.tag(ring, "AIC_Pulse", { AIC_PulsePhase = index * 0.2, AIC_PulseMin = 0, AIC_PulseMax = 0.5 })
-	elseif style == "Dome" then
-		local c = at(0, top, 20)
-		Kit.cylinder(model, "DomeDrum", 24, 6, (c * CFrame.new(0, 3, 0)).Position, P.MetalLight, Enum.Material.Metal)
-		Kit.cylinder(model, "DomeDrumGlow", 24.4, 0.5, (c * CFrame.new(0, 5.8, 0)).Position, accent, Enum.Material.Neon)
-		local dome = Kit.ball(model, "Dome", 22, (c * CFrame.new(0, 10.5, 0)).Position, P.Glass, Enum.Material.Glass)
-		dome.Transparency = 0.35
-		dome.Reflectance = 0.3
-		local core = Kit.neon(
-			model,
-			"DomeCore",
-			Vector3.new(6, 6, 6),
-			c * CFrame.new(0, 10.5, 0),
-			accent,
-			{ Transparency = 0.2 }
-		)
-		core.Shape = Enum.PartType.Ball
-		Kit.tag(core, "AIC_Pulse", { AIC_PulsePhase = index * 0.2 })
-		local halo = Kit.model(model, "DomeHalo")
-		local center = (c * CFrame.new(0, 12, 0)).Position
-		for k = 0, 15 do
-			local a = k * math.pi / 8
-			local pos = center + Vector3.new(15 * math.sin(a), 0, -15 * math.cos(a))
-			Kit.neon(
-				halo,
-				"HaloSegment",
-				Vector3.new(6, 0.5, 0.5),
-				CFrame.lookAt(pos, Vector3.new(center.X, pos.Y, center.Z)),
-				accent
-			)
-		end
-		halo.WorldPivot = CFrame.new(center)
-		halo:PivotTo(CFrame.new(center) * CFrame.Angles(math.rad(12), 0, 0)) -- anneau incliné
-		Kit.tag(halo, "AIC_Spin", { AIC_SpinSpeed = 25 })
-	elseif style == "Twin" then
-		local hgt = 30
-		for _, s in ipairs({ -1, 1 }) do
-			local x = s * 24
-			Kit.part(
-				model,
-				"TwinTower",
-				Vector3.new(10, hgt, 10),
-				at(x, top + hgt / 2, 26),
-				P.Metal,
-				Enum.Material.Metal
-			)
-			Kit.glass(model, "TwinGlass", Vector3.new(10.4, hgt - 4, 10.4), at(x, top + hgt / 2 + 1, 26))
-			Kit.neon(model, "TwinStrip", Vector3.new(0.4, hgt, 0.4), at(x - s * 5.2, top + hgt / 2, 20.8), accent)
-			local cap = Kit.neon(model, "TwinCap", Vector3.new(10.6, 0.8, 10.6), at(x, top + hgt + 0.4, 26), accent)
-			Kit.tag(cap, "AIC_Pulse", { AIC_PulsePhase = s * 0.25 })
-		end
-		Kit.glass(model, "SkyBridge", Vector3.new(38, 4, 5), at(0, top + 22, 26))
-		Kit.part(
-			model,
-			"SkyBridgeFloor",
-			Vector3.new(38, 0.6, 5.4),
-			at(0, top + 19.8, 26),
-			P.MetalLight,
-			Enum.Material.Metal
-		)
-		Kit.neon(model, "SkyBridgeGlow", Vector3.new(38, 0.25, 0.3), at(0, top + 24.2, 23.3), accent)
-	else -- Spire
-		local tiers = { { 18, 8 }, { 12, 8 }, { 7, 10 } }
+	end,
+	-- 10 : terrasses jardin en gradins
+	function(m, at, top, glow, c, index)
 		local y = top
-		for k, t in ipairs(tiers) do
-			Kit.part(
-				model,
-				"SpireTier",
-				Vector3.new(t[1], t[2], t[1]),
-				at(0, y + t[2] / 2, 22),
-				k == 2 and P.Steel or P.Metal,
-				Enum.Material.Metal
+		for k, w in ipairs({ 44, 34, 24, 14 }) do
+			local d = 24 - k * 3
+			Kit.tower(
+				m,
+				"GardenTier",
+				at(0, y, 22),
+				Vector3.new(w, 8, d),
+				{ seed = index + k, color = P.Navy, trim = c.trim, fins = 7 - k }
 			)
-			Kit.neon(model, "SpireBand", Vector3.new(t[1] + 0.3, 0.4, t[1] + 0.3), at(0, y + t[2] - 0.3, 22), accent)
-			y += t[2]
+			y += 8.8
+			Kit.deco(
+				m,
+				"GardenTerrace",
+				Vector3.new(w - 1, 0.5, d - 1),
+				at(0, y + 0.2, 22),
+				P.Grass,
+				Enum.Material.Grass
+			)
+			for _, s in ipairs({ -1, 1 }) do
+				Kit.ball(
+					m,
+					"GardenTree",
+					3.6,
+					at(s * (w / 2 - 2.6), y + 1.8, 22).Position,
+					P.Hedge,
+					Enum.Material.Grass
+				)
+			end
 		end
-		local mast =
-			Kit.cylinder(model, "SpireMast", 1.2, 24, at(0, y + 12, 22).Position, P.MetalLight, Enum.Material.Metal)
-		mast.CanCollide = false
-		local tip = Kit.neon(model, "SpireTip", Vector3.new(2, 2, 2), at(0, y + 25, 22), Color3.fromRGB(255, 60, 60))
-		tip.Shape = Enum.PartType.Ball
-		Kit.tag(tip, "AIC_Pulse", { AIC_PulsePhase = index * 0.3 })
-		local ring = Kit.model(model, "SpireRing")
-		local center = at(0, y + 8, 22).Position
-		for k = 0, 11 do
-			local a = k * math.pi / 6
-			local pos = center + Vector3.new(7 * math.sin(a), 0, -7 * math.cos(a))
-			Kit.neon(
-				ring,
-				"RingSegment",
-				Vector3.new(3.8, 0.4, 0.4),
-				CFrame.lookAt(pos, Vector3.new(center.X, pos.Y, center.Z)),
-				accent
+		Kit.neon(m, "GardenGlow", Vector3.new(44.6, 0.3, 21.6), at(0, top + 0.3, 22), glow)
+	end,
+	-- 11 : arche monumentale
+	function(m, at, top, glow, c, index)
+		for _, s in ipairs({ -1, 1 }) do
+			Kit.tower(
+				m,
+				"ArchLeg",
+				at(s * 17, top, 20),
+				Vector3.new(11, 35, 14),
+				{ seed = index + s * 2, color = c.wall, trim = c.trim, fins = 4 }
 			)
 		end
-		ring.WorldPivot = CFrame.new(center)
-		Kit.tag(ring, "AIC_Spin", { AIC_SpinSpeed = -30 })
-		for _, x in ipairs({ -20, 20 }) do
-			Kit.part(model, "HVAC", Vector3.new(8, 3, 6), at(x, H + 2.5, D1 - 8), P.Steel, Enum.Material.DiamondPlate)
+		Kit.tower(
+			m,
+			"ArchBeam",
+			at(0, top + 35.8, 20),
+			Vector3.new(46, 9, 15),
+			{ seed = index, color = c.wall, trim = c.trim, fins = 9, floor = 9 }
+		)
+		Kit.neon(m, "ArchGlow", Vector3.new(22, 0.3, 0.4), at(0, top + 35.6, 13), glow)
+	end,
+	-- 12 : prismes pivotés
+	function(m, at, top, glow, c, index)
+		local y = top
+		for k, w in ipairs({ 21, 16, 11 }) do
+			Kit.tower(
+				m,
+				"Prism",
+				at(0, y, 20) * CFrame.Angles(0, math.rad(k % 2 * 45), 0),
+				Vector3.new(w, 14, w),
+				{ seed = index + k, color = c.wall, trim = c.trim, fins = 5 - k }
+			)
+			y += 14.8
 		end
+		local gem = Kit.part(
+			m,
+			"PrismGem",
+			Vector3.new(6, 6, 6),
+			at(0, y + 4, 20) * CFrame.Angles(math.rad(45), math.rad(45), 0),
+			P.Gold,
+			Enum.Material.Metal
+		)
+		gem.CanCollide = false
+		Kit.neon(m, "PrismGlow", Vector3.new(11.6, 0.3, 11.6), at(0, y + 0.1, 20), glow)
+	end,
+}
+
+local function rooftop(model, cf, accent, index)
+	local function at(x, y, z)
+		return cf * CFrame.new(x, y, z)
+	end
+	ROOFTOPS[(index - 1) % #ROOFTOPS + 1](Kit.model(model, "Rooftop"), at, H + 1, Kit.soft(accent), look(index), index)
+	-- mobilier de la terrasse, à l'avant
+	for _, s in ipairs({ -1, 1 }) do
+		Kit.planter(model, at(s * 26, H + 1, -5), 8, 2.4)
 	end
 end
 
@@ -496,22 +811,31 @@ function StudioBuilder.build(parent, index, count)
 		P.Concrete,
 		Enum.Material.Concrete
 	)
-	Kit.part(model, "EntryWalk", Vector3.new(14, 0.2, 32), at(0, 0.25, -26), P.Tile, Enum.Material.Marble)
+	Kit.part(model, "EntryWalk", Vector3.new(14, 0.2, 32), at(0, 0.25, -26), P.Tile, Enum.Material.Pavement)
 	for _, s in ipairs({ -1, 1 }) do
-		Kit.neon(
+		Kit.deco(
 			model,
 			"LotEdge",
 			Vector3.new(0.5, 0.15, Layout.LOT_DEPTH),
 			at(s * Layout.LOT_WIDTH / 2, 0.25, 0),
-			accent
+			P.Steel,
+			Enum.Material.Metal
 		)
 	end
-	Kit.neon(model, "LotEdge", Vector3.new(Layout.LOT_WIDTH, 0.15, 0.5), at(0, 0.25, -Layout.LOT_DEPTH / 2), accent)
+	Kit.neon(
+		model,
+		"LotEdge",
+		Vector3.new(Layout.LOT_WIDTH, 0.15, 0.5),
+		at(0, 0.25, -Layout.LOT_DEPTH / 2),
+		Kit.soft(accent)
+	)
 
 	building(model, cf, accent, index, prompts)
 	local style = Layout.studioStyle(index)
 	model:SetAttribute("AIC_StudioStyle", style)
-	rooftop(model, cf, accent, index, style)
+	rooftop(model, cf, accent, index)
+	dressFacade(model, cf, accent, index)
+	forecourt(model, cf, accent, index)
 
 	-- ascenseur extérieur vers la terrasse du toit (arrière droit) + passerelle + garde-corps
 	local EX, EZ = 39, 36
@@ -526,7 +850,14 @@ function StudioBuilder.build(parent, index, count)
 		)
 	end
 	for _, c in ipairs({ { -3.6, -3.6 }, { 3.6, -3.6 }, { -3.6, 3.6 }, { 3.6, 3.6 } }) do
-		Kit.neon(model, "ElevatorFrame", Vector3.new(0.4, shaftH, 0.4), at(EX + c[1], shaftH / 2, EZ + c[2]), accent)
+		Kit.deco(
+			model,
+			"ElevatorFrame",
+			Vector3.new(0.5, shaftH, 0.5),
+			at(EX + c[1], shaftH / 2, EZ + c[2]),
+			P.MetalLight,
+			Enum.Material.Metal
+		)
 	end
 	Kit.part(
 		model,
@@ -623,8 +954,8 @@ function StudioBuilder.build(parent, index, count)
 	)
 	local label =
 		Kit.label(sign, Enum.NormalId.Front, name, { color = accent, ppu = 20, maxDistance = 900, padding = 0.04 })
-	Kit.neon(model, "SignFrame", Vector3.new(40.6, 0.5, 1.2), at(0, H + 8.7, D0 + 1), accent)
-	Kit.neon(model, "SignFrame", Vector3.new(40.6, 0.5, 1.2), at(0, H + 1.3, D0 + 1), accent)
+	Kit.deco(model, "SignFrame", Vector3.new(40.6, 0.5, 1.2), at(0, H + 8.7, D0 + 1), P.MetalLight, Enum.Material.Metal)
+	Kit.neon(model, "SignFrame", Vector3.new(40.6, 0.5, 1.2), at(0, H + 1.3, D0 + 1), Kit.soft(accent))
 	-- totem au bord de la route : nom + propriétaire
 	local pylon = Kit.part(
 		model,
@@ -637,9 +968,9 @@ function StudioBuilder.build(parent, index, count)
 	local pylonLabel =
 		Kit.label(pylon, Enum.NormalId.Front, name, { color = accent, ppu = 20, maxDistance = 500, padding = 0.1 })
 	pylonLabel.TextWrapped = true
-	Kit.neon(model, "PylonEdge", Vector3.new(0.4, 20, 1.6), at(-42.7, 10, -38), accent)
-	Kit.neon(model, "PylonEdge", Vector3.new(0.4, 20, 1.6), at(-37.3, 10, -38), accent)
-	Kit.neon(model, "PylonCap", Vector3.new(5.8, 0.6, 1.8), at(-40, 20.3, -38), accent)
+	Kit.deco(model, "PylonEdge", Vector3.new(0.4, 20, 1.6), at(-42.7, 10, -38), P.MetalLight, Enum.Material.Metal)
+	Kit.deco(model, "PylonEdge", Vector3.new(0.4, 20, 1.6), at(-37.3, 10, -38), P.MetalLight, Enum.Material.Metal)
+	Kit.neon(model, "PylonCap", Vector3.new(5.8, 0.6, 1.8), at(-40, 20.3, -38), Kit.soft(accent))
 
 	-- panneau des statistiques du studio (parvis gauche)
 	Kit.part(model, "StatsPost", Vector3.new(1.2, 6, 1.2), at(-22, 3, -26), P.Metal, Enum.Material.Metal)
@@ -651,7 +982,7 @@ function StudioBuilder.build(parent, index, count)
 	-- scène de présentation des jeux (parvis droit) : estrade, écran géant, dalle « Jouer »
 	Kit.cylinder(model, "Stage", 20, 0.8, at(24, 0.4, -26).Position, Color3.fromRGB(30, 34, 46), Enum.Material.Metal)
 	local stageGlow =
-		Kit.cylinder(model, "StageGlow", 20.6, 0.2, at(24, 0.75, -26).Position, accent, Enum.Material.Neon)
+		Kit.cylinder(model, "StageGlow", 20.6, 0.2, at(24, 0.75, -26).Position, Kit.soft(accent), Enum.Material.Neon)
 	stageGlow.CanCollide = false
 	for _, x in ipairs({ 17, 31 }) do
 		Kit.part(model, "ScreenPost", Vector3.new(0.8, 14, 0.8), at(x, 7.5, -21), P.Metal, Enum.Material.Metal)
@@ -681,13 +1012,13 @@ function StudioBuilder.build(parent, index, count)
 		Enum.Material.Slate
 	)
 	for k = 0, 6 do
-		Kit.neon(
+		Kit.deco(
 			model,
 			"CustomGrid",
 			Vector3.new(12, 0.08, 0.15),
 			at(40, 0.48, -6 + k * 6),
-			accent,
-			{ Transparency = 0.4 }
+			P.Steel,
+			Enum.Material.Metal
 		)
 	end
 	local customSign =
@@ -713,7 +1044,7 @@ function StudioBuilder.build(parent, index, count)
 		10.6,
 		0.2,
 		at(st.X, 0.7, st.Z).Position,
-		Kit.Palette.Cyan,
+		Kit.soft(P.Cyan),
 		Enum.Material.Neon
 	)
 	ring.CanCollide = false
@@ -727,8 +1058,19 @@ function StudioBuilder.build(parent, index, count)
 			Enum.Material.Metal
 		)
 	end
-	local archTop = Kit.neon(model, "TransitArchTop", Vector3.new(11, 1, 1), at(st.X, 12.8, st.Z), Kit.Palette.Cyan)
-	Kit.label(archTop, Enum.NormalId.Front, "TRANSPORT RAPIDE", { color = Color3.new(0, 0, 0) })
+	-- abri de métro au-dessus du quai de transport rapide
+	Kit.part(model, "TransitShelter", Vector3.new(13, 0.6, 11), at(st.X, 12.8, st.Z), P.Navy, Enum.Material.Metal)
+	Kit.neon(model, "TransitShelterLight", Vector3.new(9, 0.15, 0.6), at(st.X, 12.4, st.Z), P.Warm)
+	Kit.glass(model, "TransitShelterGlass", Vector3.new(9, 8, 0.3), at(st.X, 5, st.Z + 5))
+	local archTop = Kit.deco(
+		model,
+		"TransitArchTop",
+		Vector3.new(11, 1.8, 0.4),
+		at(st.X, 14, st.Z - 5),
+		P.Dark,
+		Enum.Material.Metal
+	)
+	Kit.label(archTop, Enum.NormalId.Front, "Ⓜ TRANSPORT RAPIDE", { color = P.White, padding = 0.06 })
 	Kit.prompt(
 		station,
 		"AI CORE Market",
