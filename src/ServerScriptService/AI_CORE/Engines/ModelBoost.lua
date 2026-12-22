@@ -188,16 +188,17 @@ local function isFree(container, position)
 			if tagged and (part.Position - position).Magnitude < 4 then
 				return false
 			end
-			if part.CanCollide then
+			local hazard = CollectionService:HasTag(part, Tags.Hazard)
+			if part.CanCollide or hazard then
 				local p = part.CFrame:PointToObjectSpace(position)
-				local half = part.Size / 2 + Vector3.one
+				local half = part.Size / 2 + Vector3.one * (hazard and 2 or 1)
 				if math.abs(p.X) < half.X and math.abs(p.Y) < half.Y and math.abs(p.Z) < half.Z then
 					return false
 				end
 			end
 		end
 	end
-	return clearOfHazards(container, position)
+	return true
 end
 
 local function surprises(ctx, count)
