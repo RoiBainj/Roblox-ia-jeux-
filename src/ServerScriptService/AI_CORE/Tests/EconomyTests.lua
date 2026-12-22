@@ -12,6 +12,7 @@ local TestEnv = require(script.Parent.TestEnv)
 local Rules = require(ReplicatedStorage:WaitForChild("AI_CORE_Shared"):WaitForChild("BloxHubRules"))
 local PlayerProfile = require(script.Parent.Parent.Economy.PlayerProfile)
 local BloxHubService = require(script.Parent.Parent.Economy.BloxHubService)
+local EconomyNet = require(script.Parent.Parent.Economy.EconomyNet)
 
 local FULL_PAGE = { name = "Mon obby", icon = "rbxassetid://1", description = "Un obby facile." }
 
@@ -344,6 +345,68 @@ return function()
 		env.advance(601)
 		env.hub:RecordRealVisit(1, visitor)
 		eq(env.hub:Snapshot(1).games[1].stats.realVisits, 2, "de nouveau après 10 min")
+	end)
+
+	-- ------------------------------------------------------------ EconomyNet
+
+	local function fakeNet()
+		local calls = {}
+		local hub = {}
+		for _, m in ipairs({ "Publish", "Update", "SetOnPlot" }) do
+			hub[m] = function(_, _, arg)
+				table.insert(calls, { m, arg })
+				return true
+			end
+		end
+		local now = 0
+		local net = EconomyNet.new({
+			bloxhub = hub,
+			clock = function()
+				return now
+			end,
+		})
+		return net, calls
+	end
+
+	T:test("EconomyNet : description de 201 caractères refusée", function()
+		local net, calls = fakeNet()
+		local p = fakePlayer(1)
+		eq(
+			(net:Handle(p, "Publish", { name = "Mon obby", icon = ICON, description = string.rep("é", 201) })),
+			false,
+			"201"
+		)
+		eq((net:Handle(p, "Publish", { name = string.rep("a", 41), icon = ICON })), false, "nom de 41")
+		eq((net:Handle(p, "Publish", { name = "Mon obby", icon = 12 })), false, "icône non texte")
+		eq(#calls, 0, "BloxHubService jamais appelé")
+		ok(
+			net:Handle(p, "Publish", { name = "Mon obby", icon = ICON, description = string.rep("é", 200) }),
+			"200 accepté"
+		)
+		eq(calls[1][2].description, string.rep("é", 200), "description transmise")
+	end)
+
+	T:test("EconomyNet : gameId non string refusé", function()
+		local net, calls = fakeNet()
+		local p = fakePlayer(1)
+		eq((net:Handle(p, "Update", { gameId = 42 })), false, "Update nombre")
+		eq((net:Handle(p, "SetOnPlot", { gameId = string.rep("x", 65) })), false, "SetOnPlot trop long")
+		eq((net:Handle(p, "SetOnPlot", {})), false, "SetOnPlot sans gameId")
+		eq((net:Handle(p, "Vendre", {})), false, "action inconnue")
+		eq(#calls, 0, "BloxHubService jamais appelé")
+		ok(net:Handle(p, "Update", { gameId = "g1" }), "Update valide")
+	end)
+
+	T:test("EconomyNet : seau à jetons", function()
+		local net = fakeNet()
+		local p = fakePlayer(1)
+		for i = 1, 6 do
+			ok(net:Handle(p, "GetState"), "demande " .. i)
+		end
+		local accepted, why, limited = net:Handle(p, "GetState")
+		eq(accepted, false, "7e demande")
+		eq(limited, true, "limitée")
+		ok(tostring(why):find("Trop", 1, true), "raison claire")
 	end)
 
 	return T

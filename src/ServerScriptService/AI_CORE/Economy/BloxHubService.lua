@@ -18,6 +18,8 @@
 		:Snapshot(userId)               -> { devbux, level, totalVisits, games = {...} } (pour le client)
 		:Spend(userId, amount)          -> boolean (refus si solde insuffisant ; jamais négatif)
 		:NoveltyOf(userId, gameId)      -> number (facteur de nouveauté actuel)
+		.changed(userId)                facultatif : appelé quand le solde ou les stats changent
+		                                (EconomyNet renvoie alors l'état au joueur)
 
 	Toutes les décisions sont prises ici, à partir des formules de BloxHubRules. Données rangées par
 	joueur (PlayerProfile), jamais par studio.
@@ -78,6 +80,9 @@ function BloxHubService:_refreshAttributes(userId)
 	if player and profile then
 		player:SetAttribute("AIC_DevBux", profile.devbux)
 		player:SetAttribute("AIC_StudioLevel", Rules.levelFor(profile.totalVisits))
+	end
+	if self.changed then
+		self.changed(userId)
 	end
 end
 
@@ -365,10 +370,13 @@ function BloxHubService:Snapshot(userId)
 	local now = self._clock()
 	local games = {}
 	for _, g in ipairs(profile.games) do
+		local score = math.clamp(tonumber(g.qualityScore) or 0, 0, 1)
 		table.insert(games, {
 			id = g.id,
 			title = g.title,
 			theme = g.theme,
+			qualityScore = score,
+			returnRate = 0.1 + 0.4 * score,
 			page = table.clone(g.page),
 			stats = table.clone(g.stats),
 			onlineNow = Rules.onlineNow(g, now),
@@ -376,11 +384,22 @@ function BloxHubService:Snapshot(userId)
 			onPlot = g.id == profile.onPlotGameId,
 		})
 	end
+	local level = Rules.levelFor(profile.totalVisits)
+	local draft = self._core:GetLastDraft(userId)
+	local role
+	if self._studios then
+		local _, r = self._studios:RoleOf(userId)
+		role = r
+	end
 	return {
 		devbux = profile.devbux,
-		level = Rules.levelFor(profile.totalVisits),
+		level = level,
+		levelAt = Rules.LEVELS[level],
+		nextLevelAt = Rules.LEVELS[level + 1], -- nil au niveau maximal
 		totalVisits = profile.totalVisits,
 		games = games,
+		draft = draft and { title = draft.title, projectId = draft.projectId } or nil,
+		isOwner = role == "owner",
 		saved = not profile.dirty,
 	}
 end

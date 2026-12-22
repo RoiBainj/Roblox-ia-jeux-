@@ -38,6 +38,9 @@
         },
         "AI_CORE_DevOS": {
           "$path": "src/StarterPlayer/StarterPlayerScripts/AI_CORE_DevOS.client.lua"
+        },
+        "AI_CORE_DevOSApps": {
+          "$path": "src/StarterPlayer/StarterPlayerScripts/AI_CORE_DevOSApps.client.lua"
         }
       }
     },

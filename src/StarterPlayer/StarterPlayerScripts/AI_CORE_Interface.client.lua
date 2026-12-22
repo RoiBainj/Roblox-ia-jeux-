@@ -371,6 +371,13 @@ local testButton = button(actions, "Tester", COLORS.steel, {
 	LayoutOrder = 0,
 	Visible = false,
 }, "game")
+-- Publier : ouvre l'app BloxHub sur le formulaire de publication du jeu construit
+local publishButton = button(actions, "Publier", COLORS.steel, {
+	Size = UDim2.fromOffset(UITheme.hasIcon("send") and 96 or 78, 30),
+	TextSize = 13,
+	LayoutOrder = 0,
+	Visible = false,
+}, "send")
 local cancelButton = button(actions, "Annuler", COLORS.steel, {
 	Size = UDim2.fromOffset(UITheme.hasIcon("stop") and 96 or 78, 30),
 	TextSize = 13,
@@ -430,6 +437,7 @@ local function refreshControls()
 		b:SetAttribute("Disabled", active) -- face estompée, pas d'enfoncement, son d'échec au clic
 	end
 	testButton.Visible = hasBuilt and not active
+	publishButton.Visible = hasBuilt and not active
 	cancelButton.Visible = currentRequestId ~= nil and (active or canResume(currentState))
 	cancelButton.Text = canResume(currentState) and "Reprendre" or "Annuler"
 	cancelButton.BackgroundColor3 = canResume(currentState) and COLORS.warn or COLORS.steel
@@ -883,6 +891,13 @@ testButton.Activated:Connect(function()
 		return
 	end
 	sendPC("Test")
+end)
+
+publishButton.Activated:Connect(function()
+	local app = AppRegistry.get("bloxhub")
+	if app and app.show then
+		app.show("publish")
+	end
 end)
 
 newButton.Activated:Connect(function()

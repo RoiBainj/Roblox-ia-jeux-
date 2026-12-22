@@ -16,6 +16,7 @@ local PCService = require(script.World.PC.PCService)
 local PCNet = require(script.World.PC.PCNet)
 local PlayerProfile = require(script.Economy.PlayerProfile)
 local BloxHubService = require(script.Economy.BloxHubService)
+local EconomyNet = require(script.Economy.EconomyNet)
 
 -- Hub : place centrale + une base (studio + terrain) par joueur. Chaque jeu est construit dans
 -- la base de son créateur.
@@ -44,6 +45,7 @@ if hub then
 		core = core,
 		studios = hub.studios,
 	})
+	EconomyNet.new({ bloxhub = bloxhub }):Init()
 	hub.onPlay = function(player, ownerUserId)
 		local joined, err = core:JoinGame(player, ownerUserId)
 		if not joined and err then
