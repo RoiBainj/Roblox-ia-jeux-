@@ -88,64 +88,289 @@ local function bench(parent, cf)
 	return m
 end
 
--- Parc entre deux allées : pelouse, arbres, bancs, bassin lumineux et « fleurs » holographiques.
+-- Station de métro : quai surélevé accessible par rampes, abri, portes palières, rame à l'arrêt.
+-- `cf` : au sol, sur l'axe du parc à METRO_RADIUS - 9, -Z vers le centre-ville.
+local METRO_RADIUS = 214
+local STATION_NAMES = { [1] = "STATION NORD", [4] = "STATION EST", [7] = "STATION SUD", [10] = "STATION OUEST" }
+
+local function train(parent, angle)
+	local m = Kit.model(parent, "MetroTrain")
+	for i = -1, 1 do
+		local pos = Layout.polar(METRO_RADIUS, angle + i * 15 / METRO_RADIUS)
+		local cf = CFrame.lookAt(pos, Vector3.new(0, 0, 0))
+		Kit.part(m, "Body", Vector3.new(14, 3.2, 6.4), cf * CFrame.new(0, 3.8, 0), P.White, Enum.Material.SmoothPlastic)
+		Kit.neon(m, "Windows", Vector3.new(14, 2.8, 6.2), cf * CFrame.new(0, 6.8, 0), Color3.fromRGB(150, 160, 170))
+		Kit.part(m, "Roof", Vector3.new(14, 1.4, 6.4), cf * CFrame.new(0, 8.9, 0), P.White, Enum.Material.SmoothPlastic)
+		Kit.neon(m, "Stripe", Vector3.new(14, 0.3, 6.5), cf * CFrame.new(0, 5.1, 0), P.Cyan)
+		Kit.part(m, "Hanger", Vector3.new(3, 4.6, 1), cf * CFrame.new(0, 11.8, 0), P.Metal, Enum.Material.Metal)
+		for _, x in ipairs({ -4, 4 }) do
+			Kit.deco(
+				m,
+				"TrainDoor",
+				Vector3.new(3.4, 5.4, 6.7),
+				cf * CFrame.new(x, 5.2, 0),
+				P.Steel,
+				Enum.Material.Metal
+			)
+		end
+		if i ~= 0 then
+			-- nez incliné aux deux extrémités (+X local = angles décroissants)
+			Kit.wedge(
+				m,
+				"Nose",
+				Vector3.new(6.4, 7.4, 4),
+				cf * CFrame.new(-i * 9, 5.9, 0) * CFrame.Angles(0, math.rad(i * 90), 0),
+				P.Dark,
+				Enum.Material.Glass
+			)
+		end
+	end
+end
+
+local function station(parent, index, angle)
+	local m = Kit.model(parent, "MetroStation_" .. index)
+	local cf = CFrame.lookAt(Layout.polar(METRO_RADIUS - 9, angle), Vector3.new(0, 0, 0))
+	local name = STATION_NAMES[index]
+	Kit.part(m, "Quay", Vector3.new(34, 2, 9), cf * CFrame.new(0, 1, 0), P.Tile, Enum.Material.Concrete)
+	Kit.wedge(m, "Ramp", Vector3.new(12, 2, 6), cf * CFrame.new(0, 1, -7.5), P.Stone, Enum.Material.Concrete)
+	for _, s in ipairs({ -1, 1 }) do
+		Kit.wedge(
+			m,
+			"Ramp",
+			Vector3.new(8, 2, 6),
+			cf * CFrame.new(s * 20, 1, 0) * CFrame.Angles(0, math.rad(s * -90), 0),
+			P.Stone,
+			Enum.Material.Concrete
+		)
+		Kit.part(
+			m,
+			"ShelterPost",
+			Vector3.new(1, 10, 1),
+			cf * CFrame.new(s * 14, 7, -3.6),
+			P.MetalLight,
+			Enum.Material.Metal
+		)
+		Kit.glass(m, "ShelterGlass", Vector3.new(7, 7, 0.3), cf * CFrame.new(s * 10.4, 5.6, -3.8))
+	end
+	Kit.deco(
+		m,
+		"SafetyLine",
+		Vector3.new(34, 0.08, 0.8),
+		cf * CFrame.new(0, 2.03, 3),
+		P.Gold,
+		Enum.Material.SmoothPlastic
+	)
+	-- portes palières : vitrages entre les ouvertures en face des portes de la rame
+	for _, x in ipairs({ -15.4, -7.5, 0, 7.5, 15.4 }) do
+		Kit.glass(m, "PlatformScreen", Vector3.new(x == 0 and 3 or 3.2, 6, 0.3), cf * CFrame.new(x, 5, 4.2))
+	end
+	Kit.part(m, "Shelter", Vector3.new(38, 0.7, 11), cf * CFrame.new(0, 12.3, -0.6), P.Navy, Enum.Material.Metal)
+	Kit.deco(
+		m,
+		"ShelterEdge",
+		Vector3.new(38.4, 0.3, 11.4),
+		cf * CFrame.new(0, 12.8, -0.6),
+		P.MetalLight,
+		Enum.Material.Metal
+	)
+	local strip = Kit.neon(m, "ShelterLight", Vector3.new(30, 0.15, 0.6), cf * CFrame.new(0, 11.8, 0), P.Warm)
+	Kit.light(strip, P.Warm, 26, 1.1)
+	local sign = Kit.part(
+		m,
+		"StationSign",
+		Vector3.new(18, 2.6, 0.5),
+		cf * CFrame.new(0, 14.3, -5.6),
+		P.Dark,
+		Enum.Material.Metal
+	)
+	Kit.label(sign, Enum.NormalId.Front, "Ⓜ  " .. name, { color = P.White, ppu = 20, padding = 0.08 })
+	Kit.adScreen(
+		m,
+		cf * CFrame.new(-10.4, 5.8, -3.5),
+		5,
+		3.4,
+		"DIRECTIONS",
+		"Market · Tower · Studios 1 à 12",
+		P.Cyan,
+		{ double = true }
+	)
+	Kit.adScreen(
+		m,
+		cf * CFrame.new(10.4, 5.8, -3.5),
+		5,
+		3.4,
+		"ESPACE PUBLICITAIRE",
+		"Votre jeu ici",
+		P.Magenta,
+		{ double = true }
+	)
+	bench(m, cf * CFrame.new(-10.4, 2, -2) * CFrame.Angles(0, math.pi, 0))
+	Kit.person(m, cf * CFrame.new(-9.4, 2, -1.9) * CFrame.Angles(0, math.pi, 0), "sit", index)
+	Kit.person(m, cf * CFrame.new(5, 2, 0) * CFrame.Angles(0, math.rad(160), 0), "phone", index + 1)
+	Kit.person(m, cf * CFrame.new(13, 2, 1) * CFrame.Angles(0, math.rad(200), 0), "idle", index + 2)
+	train(m, angle)
+end
+
+-- Rail suspendu circulaire du métro.
+local function metroLine(root, count)
+	local line = Kit.model(root, "MetroLine")
+	Kit.ring(line, "Rail", METRO_RADIUS, 2, 1.6, 15, 48, P.MetalLight, Enum.Material.Metal)
+	Kit.ring(line, "RailGlow", METRO_RADIUS, 0.4, 0.2, 14.1, 48, Kit.soft(P.Cyan), Enum.Material.Neon)
+	for i = 1, count do
+		for _, d in ipairs({ -8, 8 }) do
+			local pos = Layout.polar(METRO_RADIUS, Layout.parkAngle(i, count) + math.rad(d))
+			Kit.cylinder(line, "RailPost", 1.8, 14.2, pos + Vector3.new(0, 7.1, 0), P.Steel, Enum.Material.Metal)
+			Kit.cylinder(line, "RailPostBase", 3, 1, pos + Vector3.new(0, 0.5, 0), P.Stone, Enum.Material.Concrete)
+		end
+	end
+end
+
+-- Jardin entre deux allées : bassin, promenade, haies, bancs, et selon le parc une terrasse,
+-- une pergola ou une station de métro.
 local function park(parent, index, count)
 	local angle = Layout.parkAngle(index, count)
 	local m = Kit.model(parent, "Park_" .. index)
-	local r = 178
-	local center = Layout.polar(r, angle)
+	local center = Layout.polar(178, angle)
 	local cf = CFrame.lookAt(center, Vector3.new(0, 0, 0))
+	local stationHere = STATION_NAMES[index] ~= nil
 	Kit.cylinder(m, "Lawn", 64, 0.3, center + Vector3.new(0, 0.05, 0), P.Grass, Enum.Material.Grass)
-	Kit.cylinder(m, "PoolRim", 16, 1.2, center + Vector3.new(0, 0.6, 0), P.MetalLight, Enum.Material.Metal)
+	Kit.part(m, "GardenPath", Vector3.new(7, 0.3, 74), cf * CFrame.new(0, 0.1, -3), P.Tile, Enum.Material.Pavement)
+	Kit.cylinder(m, "PoolPath", 28, 0.3, center + Vector3.new(0, 0.13, 0), P.Tile, Enum.Material.Pavement)
+	Kit.cylinder(m, "PoolRim", 16, 1.2, center + Vector3.new(0, 0.6, 0), P.Stone, Enum.Material.Concrete)
 	local water = Kit.cylinder(
 		m,
 		"Pool",
-		14,
+		14.4,
 		0.3,
 		center + Vector3.new(0, 1.1, 0),
-		Color3.fromRGB(40, 140, 220),
+		Color3.fromRGB(48, 110, 160),
 		Enum.Material.Glass
 	)
-	water.Transparency = 0.3
+	water.Transparency = 0.25
 	water.CanCollide = false
 	-- version Blender : fontaine sculptée ; le rebord en bloc reste comme collision invisible
-	if Decor.place(m, "Fountain", CFrame.new(center), 1, Layout.studioColor(index)) then
+	if Decor.place(m, "Fountain", CFrame.new(center), 1, Kit.soft(P.Cyan)) then
 		m.PoolRim.Transparency = 1
 		m.PoolRim.CastShadow = false
 		water:Destroy()
+	else
+		Kit.cylinder(m, "Basin", 5, 0.5, center + Vector3.new(0, 2.4, 0), P.Stone, Enum.Material.Concrete)
+		Kit.cylinder(m, "BasinFoot", 1.6, 2.4, center + Vector3.new(0, 1.2, 0), P.Stone, Enum.Material.Concrete)
 	end
-	-- buissons fleuris et rochers (seulement si les modèles Blender sont disponibles)
 	for k, spot in ipairs({
-		Vector3.new(13, 0, -5),
-		Vector3.new(-13, 0, 5),
-		Vector3.new(-4, 0, -14),
-		Vector3.new(4, 0, 14),
+		Vector3.new(16, 0, -5),
+		Vector3.new(-16, 0, 5),
+		Vector3.new(-8, 0, -18),
+		Vector3.new(8, 0, 17),
 	}) do
 		Decor.place(m, "Bush", cf * CFrame.new(spot) * CFrame.Angles(0, math.rad(k * 97), 0))
 	end
-	for k, spot in ipairs({ Vector3.new(16, 0, 8), Vector3.new(-16, 0, -8) }) do
+	for k, spot in ipairs({ Vector3.new(19, 0, 7), Vector3.new(-19, 0, -7) }) do
 		Decor.place(m, "Rock", cf * CFrame.new(spot) * CFrame.Angles(0, math.rad(k * 140), 0))
 	end
-	local holo =
-		Kit.neon(m, "HoloFlower", Vector3.new(3, 3, 3), center + Vector3.new(0, 5, 0), Layout.studioColor(index))
-	holo.Shape = Enum.PartType.Ball
-	Kit.tag(holo, "AIC_Bob", { AIC_BobHeight = 1.2 })
-	Kit.light(holo, Layout.studioColor(index), 18, 1)
-	for k = 0, 4 do
-		local a = math.rad(k * 72 + 20)
-		tree(m, center + Vector3.new(math.cos(a) * 22, 0, math.sin(a) * 22), 0.9 + (k % 2) * 0.25)
+	-- haies le long de la promenade
+	for _, sx in ipairs({ -1, 1 }) do
+		Kit.part(
+			m,
+			"GardenHedge",
+			Vector3.new(1.6, 2, 11),
+			cf * CFrame.new(sx * 5, 1, -21),
+			P.Hedge,
+			Enum.Material.Grass
+		)
+		Kit.bollard(m, (cf * CFrame.new(sx * 5, 0.2, -28)).Position)
+		Kit.bollard(m, (cf * CFrame.new(sx * 12.6, 0.2, 0)).Position)
 	end
-	bench(m, cf * CFrame.new(-9, 0, -10) * CFrame.Angles(0, math.rad(180), 0))
-	bench(m, cf * CFrame.new(9, 0, 10))
-	-- poubelle à côté de chaque banc (seulement si le modèle Blender est disponible)
-	Decor.place(
+	for k, spot in ipairs({
+		Vector3.new(-22, 0, -11),
+		Vector3.new(22, 0, -11),
+		Vector3.new(-24, 0, 9),
+		Vector3.new(24, 0, 9),
+		Vector3.new(-13, 0, -24),
+	}) do
+		tree(m, (cf * CFrame.new(spot)).Position, 0.9 + (k % 2) * 0.25)
+	end
+	bench(m, cf * CFrame.new(-10, 0.2, -9.5) * CFrame.Angles(0, math.rad(225), 0))
+	bench(m, cf * CFrame.new(10, 0.2, 9.5) * CFrame.Angles(0, math.rad(45), 0))
+	Decor.place(m, "Bin", cf * CFrame.new(-13.5, 0.2, -6) * CFrame.Angles(0, math.rad(225), 0), 1, P.Warm)
+	Kit.person(m, cf * CFrame.new(10, 0.2, 9.4) * CFrame.Angles(0, math.rad(45), 0), "sit", index + 2)
+	Kit.person(
 		m,
-		"Bin",
-		cf * CFrame.new(-5, 0, -10) * CFrame.Angles(0, math.rad(180), 0),
-		1,
-		Layout.studioColor(index)
+		cf * CFrame.new(-11, 0.2, 4) * CFrame.Angles(0, math.rad(-60), 0),
+		index % 2 == 0 and "phone" or "idle",
+		index
 	)
-	Decor.place(m, "Bin", cf * CFrame.new(5, 0, 10), 1, Layout.studioColor(index))
+	if stationHere then
+		station(parent, index, angle)
+	elseif index % 3 == 2 then
+		-- terrasse : tables, parasols
+		Kit.part(
+			m,
+			"Terrace",
+			Vector3.new(30, 0.4, 13),
+			cf * CFrame.new(0, 0.15, 24),
+			P.Stone,
+			Enum.Material.WoodPlanks
+		)
+		for _, x in ipairs({ -10, 0, 10 }) do
+			local t = cf * CFrame.new(x, 0.35, 25)
+			Kit.cylinder(m, "Table", 4, 0.3, t * CFrame.new(0, 2.6, 0), P.White, Enum.Material.SmoothPlastic)
+			Kit.cylinder(m, "ParasolPole", 0.4, 9, t * CFrame.new(0, 4.5, 0), P.MetalLight, Enum.Material.Metal)
+			Kit.cylinder(
+				m,
+				"Parasol",
+				8,
+				0.4,
+				t * CFrame.new(0, 9, 0),
+				x == 0 and P.Navy or P.White,
+				Enum.Material.Fabric
+			)
+			for _, sx in ipairs({ -1, 1 }) do
+				Kit.part(
+					m,
+					"Stool",
+					Vector3.new(1.6, 1.7, 1.6),
+					t * CFrame.new(sx * 3, 0.85, 0),
+					P.Metal,
+					Enum.Material.Metal
+				)
+			end
+		end
+		Kit.person(m, cf * CFrame.new(-7, 0.1, 25) * CFrame.Angles(0, math.rad(90), 0), "sit", index)
+		Kit.person(m, cf * CFrame.new(7, 0.1, 25) * CFrame.Angles(0, math.rad(-90), 0), "sit", index + 3)
+	else
+		-- pergola : portiques blancs au-dessus de la promenade
+		for k = 0, 4 do
+			local z = 16 + k * 3.4
+			for _, sx in ipairs({ -1, 1 }) do
+				Kit.part(
+					m,
+					"PergolaPost",
+					Vector3.new(0.6, 9, 0.6),
+					cf * CFrame.new(sx * 4.6, 4.5, z),
+					P.White,
+					Enum.Material.Metal
+				)
+			end
+			Kit.part(
+				m,
+				"PergolaBeam",
+				Vector3.new(11, 0.6, 0.6),
+				cf * CFrame.new(0, 9.2, z),
+				P.White,
+				Enum.Material.Metal
+			)
+		end
+		Kit.deco(
+			m,
+			"PergolaGreen",
+			Vector3.new(8, 0.6, 13),
+			cf * CFrame.new(0, 9.7, 22.8),
+			P.Hedge,
+			Enum.Material.Grass
+		)
+		Kit.neon(m, "PergolaLight", Vector3.new(0.3, 0.15, 13), cf * CFrame.new(0, 8.8, 22.8), P.Warm)
+	end
 	return m
 end
 
@@ -155,7 +380,7 @@ function PlatformBuilder.build(folder, count)
 	root.Parent = folder
 
 	local R = Layout.ISLAND_RADIUS
-	-- île : dalle de 8 studs, dessus à y = 0 ; liseré néon et « falaise » métallique
+	-- île : dalle de 8 studs, dessus à y = 0 ; bordure en pierre et « falaise » métallique
 	Kit.cylinder(root, "Island", R * 2, 8, Vector3.new(0, -4, 0), Color3.fromRGB(62, 66, 78), Enum.Material.Concrete)
 	Kit.cylinder(
 		root,
@@ -163,32 +388,49 @@ function PlatformBuilder.build(folder, count)
 		(R - 6) * 2,
 		0.2,
 		Vector3.new(0, 0.02, 0),
-		Color3.fromRGB(58, 120, 72),
+		Color3.fromRGB(46, 92, 60),
 		Enum.Material.Grass,
 		{
 			CanCollide = false,
 		}
 	)
-	Kit.ring(root, "Rim", R - 1, 2, 1.2, 0.5, 96, P.Cyan, Enum.Material.Neon)
+	Kit.ring(root, "Rim", R - 1, 2, 1.2, 0.5, 96, P.Stone, Enum.Material.Concrete)
 	Kit.ring(root, "Cliff", R + 2, 4, 6, -3.5, 96, P.Metal, Enum.Material.DiamondPlate)
 	local sea = Kit.part(
 		root,
 		"Sea",
 		Vector3.new(2048, 1, 2048),
 		Vector3.new(0, -7, 0),
-		Color3.fromRGB(20, 70, 120),
+		Color3.fromRGB(14, 34, 66),
 		Enum.Material.Glass
 	)
 	sea.Transparency = 0.15
-	sea.Reflectance = 0.25
+	sea.Reflectance = 0.12
 	sea.CastShadow = false
 
 	-- esplanade du Market
-	Kit.cylinder(root, "Plaza", Layout.PLAZA_RADIUS * 2, 0.3, Vector3.new(0, 0.1, 0), P.Tile, Enum.Material.Marble)
-	Kit.ring(root, "PlazaEdge", Layout.PLAZA_RADIUS, 1.5, 0.3, 0.3, 64, P.Cyan, Enum.Material.Neon)
-	Kit.ring(root, "PlazaInlay", 112, 0.8, 0.3, 0.28, 64, P.Magenta, Enum.Material.Neon)
+	Kit.cylinder(root, "Plaza", Layout.PLAZA_RADIUS * 2, 0.3, Vector3.new(0, 0.1, 0), P.Tile, Enum.Material.Pavement)
+	Kit.ring(root, "PlazaEdge", Layout.PLAZA_RADIUS, 1.5, 0.3, 0.2, 64, P.Stone, Enum.Material.Concrete)
+	-- calepinage : deux cercles et des joints rayonnants
+	for _, r in ipairs({ 103, 124 }) do
+		Kit.ring(root, "PlazaInlay", r, 0.6, 0.04, 0.26, 48, P.Steel, Enum.Material.Metal, { CanCollide = false })
+	end
+	for i = 0, 23 do
+		local a = math.rad(i * 15 + 7.5)
+		Kit.span(
+			root,
+			"PlazaJoint",
+			Layout.polar(95, a, 0.255),
+			Layout.polar(129, a, 0.255),
+			0.4,
+			0.04,
+			P.Stone,
+			Enum.Material.Concrete,
+			{ CanCollide = false }
+		)
+	end
 
-	-- route circulaire : chaussée, ligne centrale en tirets, bordures néon, trottoirs
+	-- route circulaire : chaussée, ligne centrale en tirets, lignes de rive, bordures en pierre, trottoirs
 	local RR, RW, SW = Layout.ROAD_RADIUS, Layout.ROAD_WIDTH, Layout.SIDEWALK_WIDTH
 	Kit.ring(root, "Road", RR, RW, 0.3, 0.1, 64, P.Road, Enum.Material.Asphalt)
 	local dashes = 96
@@ -203,13 +445,17 @@ function PlatformBuilder.build(folder, count)
 			0.6,
 			0.05,
 			P.White,
-			Enum.Material.Neon
+			Enum.Material.SmoothPlastic,
+			{ CanCollide = false }
 		)
+	end
+	for _, r in ipairs({ RR - RW / 2 + 1.6, RR + RW / 2 - 1.6 }) do
+		Kit.ring(root, "EdgeLine", r, 0.4, 0.04, 0.26, 64, P.White, Enum.Material.SmoothPlastic, { CanCollide = false })
 	end
 	Kit.ring(root, "Sidewalk", RR - RW / 2 - SW / 2, SW, 0.5, 0.2, 64, P.Concrete, Enum.Material.Concrete)
 	Kit.ring(root, "Sidewalk", RR + RW / 2 + SW / 2, SW, 0.5, 0.2, 64, P.Concrete, Enum.Material.Concrete)
-	Kit.ring(root, "Curb", RR - RW / 2, 0.6, 0.6, 0.35, 64, P.Cyan, Enum.Material.Neon)
-	Kit.ring(root, "Curb", RR + RW / 2, 0.6, 0.6, 0.35, 64, P.Cyan, Enum.Material.Neon)
+	Kit.ring(root, "Curb", RR - RW / 2, 0.8, 0.6, 0.22, 64, P.Tile, Enum.Material.Concrete)
+	Kit.ring(root, "Curb", RR + RW / 2, 0.8, 0.6, 0.22, 64, P.Tile, Enum.Material.Concrete)
 
 	-- 12 allées radiales : esplanade -> route, puis route -> parvis du studio
 	local inner = Layout.PLAZA_RADIUS - 2
@@ -228,7 +474,7 @@ function PlatformBuilder.build(folder, count)
 			Layout.PATH_WIDTH,
 			0.3,
 			P.Tile,
-			Enum.Material.Marble
+			Enum.Material.Pavement
 		)
 		Kit.span(
 			paths,
@@ -238,7 +484,7 @@ function PlatformBuilder.build(folder, count)
 			Layout.PATH_WIDTH,
 			0.3,
 			P.Tile,
-			Enum.Material.Marble
+			Enum.Material.Pavement
 		)
 		-- passage piéton lumineux sur la route
 		for k = -2, 2 do
@@ -255,7 +501,7 @@ function PlatformBuilder.build(folder, count)
 				}
 			)
 		end
-		-- bordures néon de l'allée (couleur du studio) : la ville se lit depuis le centre
+		-- bordures de l'allée en métal ; la couleur du studio reste sur les flèches au sol
 		local side = Layout.polar(Layout.PATH_WIDTH / 2, a + math.pi / 2)
 		for _, s in ipairs({ -1, 1 }) do
 			Kit.span(
@@ -265,8 +511,8 @@ function PlatformBuilder.build(folder, count)
 				Layout.polar(roadIn, a, 0.35) + side * s,
 				0.5,
 				0.1,
-				color,
-				Enum.Material.Neon
+				P.Steel,
+				Enum.Material.Metal
 			)
 		end
 		-- flèches lumineuses vers le studio (pulsées côté client)
@@ -274,16 +520,16 @@ function PlatformBuilder.build(folder, count)
 			local arrow = Kit.neon(
 				paths,
 				"Arrow",
-				Vector3.new(4, 0.08, 1.2),
+				Vector3.new(3, 0.08, 0.6),
 				CFrame.lookAt(Layout.polar(140 + k * 22, a, 0.34), Layout.polar(400, a, 0.34)),
-				color
+				Kit.soft(color)
 			)
-			Kit.tag(arrow, "AIC_Pulse", { AIC_PulsePhase = k * 0.4 })
+			Kit.tag(arrow, "AIC_Pulse", { AIC_PulsePhase = k * 0.4, AIC_PulseMin = 0.2, AIC_PulseMax = 0.6 })
 		end
 		-- éclairage le long de l'allée
 		for _, r in ipairs({ 150, 200 }) do
 			for _, s in ipairs({ -1, 1 }) do
-				streetLight(paths, Layout.polar(r, a) + side * s * 1.6, Layout.polar(r, a) - side * s * 4, color)
+				streetLight(paths, Layout.polar(r, a) + side * s * 1.6, Layout.polar(r, a) - side * s * 4, P.Warm)
 			end
 		end
 	end
@@ -291,16 +537,72 @@ function PlatformBuilder.build(folder, count)
 	-- éclairage de la route (trottoir extérieur) et parcs entre les allées
 	for i = 0, 23 do
 		local a = math.rad(i * 15 + 7.5)
-		streetLight(root, Layout.polar(RR + RW / 2 + 3, a, 0.45), Vector3.new(0, 0, 0), P.Cyan, true)
+		streetLight(root, Layout.polar(RR + RW / 2 + 3, a, 0.45), Vector3.new(0, 0, 0), P.Warm, true)
 	end
 	for i = 1, count do
 		park(root, i, count)
+	end
+	metroLine(root, count)
+
+	-- mobilier des allées : totem d'information et passants ; grands panneaux face à la route
+	for i = 1, count do
+		local a = Layout.studioAngle(i, count)
+		local side = Layout.polar(1, a + math.pi / 2)
+		local info = Layout.polar(221, a, 4.7) + side * 11
+		Kit.adScreen(
+			root,
+			CFrame.lookAt(info, Vector3.new(0, 4.7, 0)),
+			2.8,
+			7,
+			"STUDIO " .. i,
+			"Espace publicitaire",
+			Layout.studioColor(i),
+			{ double = true, posts = 4.5, maxDistance = 120 }
+		)
+		local walker = Layout.polar(158 + i % 3 * 12, a, 0.3) + side * (i % 2 == 0 and 4 or -4)
+		Kit.person(
+			root,
+			CFrame.lookAt(walker, Layout.polar(i % 2 == 0 and 80 or 260, a, 0.3)),
+			i % 4 == 0 and "phone" or "idle",
+			i
+		)
+		if i % 2 == 0 then
+			local b = Layout.parkAngle(i, count)
+			Kit.adScreen(
+				root,
+				CFrame.lookAt(Layout.polar(268, b, 14), Vector3.new(0, 14, 0)),
+				26,
+				11,
+				"ESPACE PUBLICITAIRE",
+				"Présentez votre prochain jeu",
+				i % 4 == 0 and P.Magenta or P.Cyan,
+				{ posts = 14, ppu = 16, maxDistance = 500 }
+			)
+			Kit.planter(root, CFrame.lookAt(Layout.polar(264, b), Vector3.new(0, 0, 0)), 24, 3)
+		end
+	end
+
+	-- promenade derrière les studios, bosquets entre les zones de jeux
+	Kit.ring(root, "Promenade", 350, 7, 0.3, 0.06, 64, P.Tile, Enum.Material.Pavement)
+	for i = 1, count do
+		local b = Layout.parkAngle(i, count)
+		local side = Layout.polar(1, b + math.pi / 2)
+		for _, s in ipairs({ -1, 1 }) do
+			bench(
+				root,
+				CFrame.lookAt(Layout.polar(345, b, 0.1) + side * s * 7, Layout.polar(400, b, 0.1) + side * s * 7)
+			)
+			Kit.bollard(root, Layout.polar(345, b, 0.1) + side * s * 12)
+		end
+		for k, spot in ipairs({ { 402, 8 }, { 440, -7 }, { 492, 6 }, { 548, -8 } }) do
+			tree(root, Layout.polar(spot[1], b) + side * spot[2], 1 + k % 2 * 0.3)
+		end
 	end
 
 	-- arbres d'ornement entre les zones de jeux (hors des zones, vérifié dans CityLayout)
 	for i = 1, count do
 		local a = Layout.parkAngle(i, count)
-		for _, r in ipairs({ 300, 360 }) do
+		for _, r in ipairs({ 300, 372 }) do
 			tree(root, Layout.polar(r, a), 1.2)
 		end
 	end
@@ -318,7 +620,7 @@ end
 --   - allée reliant l'arrière du studio à l'entrée de la zone.
 function PlatformBuilder.buildPlot(parent, index, count, plotSize)
 	local center = Layout.plotCenter(index, count)
-	local color = Layout.studioColor(index)
+	local color = Kit.soft(Layout.studioColor(index))
 	local h = plotSize / 2
 	local zone = Kit.model(parent, "PlotDecor")
 	local plot = Kit.part(
@@ -348,7 +650,7 @@ function PlatformBuilder.buildPlot(parent, index, count, plotSize)
 			Vector3.new(0.3, 0.04, plotSize - 2),
 			center + Vector3.new(off, 0.2, 0),
 			color,
-			{ Transparency = 0.65 }
+			{ Transparency = 0.8 }
 		)
 		Kit.neon(
 			zone,
@@ -356,7 +658,7 @@ function PlatformBuilder.buildPlot(parent, index, count, plotSize)
 			Vector3.new(plotSize - 2, 0.04, 0.3),
 			center + Vector3.new(0, 0.2, off),
 			color,
-			{ Transparency = 0.65 }
+			{ Transparency = 0.8 }
 		)
 	end
 	-- emblème central
@@ -487,12 +789,12 @@ function PlatformBuilder.buildPlot(parent, index, count, plotSize)
 			Kit.neon(
 				zone,
 				"CornerStrip",
-				Vector3.new(2.5, 12, 0.3),
+				Vector3.new(0.4, 12, 2.5),
 				p + Vector3.new(0, 8, 0),
 				color,
 				{ Transparency = 0.2 }
 			)
-			local cap = Kit.neon(zone, "CornerCap", Vector3.new(3, 1.2, 3), p + Vector3.new(0, 16.6, 0), color)
+			local cap = Kit.neon(zone, "CornerCap", Vector3.new(2.6, 0.5, 2.6), p + Vector3.new(0, 16.3, 0), color)
 			Kit.tag(cap, "AIC_Pulse", { AIC_PulsePhase = (cx + cz) * 0.25 + index * 0.1 })
 		end
 	end
@@ -511,8 +813,8 @@ function PlatformBuilder.buildPlot(parent, index, count, plotSize)
 			gateFloor + perp * s * 5 + Vector3.new(0, 0.2, 0),
 			0.4,
 			0.1,
-			color,
-			Enum.Material.Neon
+			P.Steel,
+			Enum.Material.Metal
 		)
 	end
 	return plot

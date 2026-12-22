@@ -388,23 +388,17 @@ function render.home(body, data)
 		return
 	end
 	local hero = frame(body, { Size = UDim2.new(1, 0, 0, 216), LayoutOrder = 1 })
-	local art = framedPoster(hero, g, { Size = UDim2.fromScale(1, 1) }, 16)
-	local shade = frame(art, {
-		Size = UDim2.fromScale(1, 1),
-		BackgroundTransparency = 0,
-		BackgroundColor3 = C.bg,
-		ZIndex = 45,
-	})
-	make("UIGradient", shade, {
-		Transparency = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 0.05),
-			NumberSequenceKeypoint.new(0.5, 0.3),
-			NumberSequenceKeypoint.new(1, 1),
-		}),
-	})
+	-- texte à gauche sur fond uni, dessin à droite à ses proportions
+	UITheme.styleCard(hero, 16)
+	hero.BackgroundTransparency = 0
+	framedPoster(hero, g, {
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -8, 0, 8),
+		Size = UDim2.new(0.42, 0, 1, -16),
+	}, 12)
 	local info = frame(hero, {
 		Position = UDim2.fromOffset(22, 16),
-		Size = UDim2.new(0.62, -22, 1, -32),
+		Size = UDim2.new(0.58, -44, 1, -32),
 		ZIndex = 70,
 	})
 	label(info, {

@@ -1,7 +1,8 @@
 --!nonstrict
 --[[
-	CityAtmosphere — ambiance de métropole technologique : coucher de soleil doré, brume légère,
-	halo lumineux (Bloom) sur les néons et couleurs légèrement relevées.
+	CityAtmosphere — nuit bleutée de campus technologique : ciel nocturne, brume légère, halo
+	discret sur les lumières. La lumière ambiante reste haute : les jeux des studios sont construits
+	dans la même ville et doivent rester jouables.
 
 	CityAtmosphere.apply(lighting?) : idempotent (réutilise les effets existants par leur nom).
 	Appelé par HubManager:Start (pas par Build : les tests ne modifient pas l'éclairage).
@@ -11,7 +12,7 @@
 
 local CityAtmosphere = {}
 
-CityAtmosphere.CLOCK_TIME = 17.8 -- coucher de soleil : néons visibles, zones de jeux bien éclairées
+CityAtmosphere.CLOCK_TIME = 21.5 -- nuit
 
 local function ensure(parent, className, name)
 	local inst = parent:FindFirstChild(name)
@@ -27,29 +28,29 @@ function CityAtmosphere.apply(lighting)
 	lighting = lighting or game:GetService("Lighting")
 	lighting.ClockTime = CityAtmosphere.CLOCK_TIME
 	lighting.GeographicLatitude = 35
-	lighting.Brightness = 2
-	lighting.Ambient = Color3.fromRGB(70, 62, 80)
-	lighting.OutdoorAmbient = Color3.fromRGB(140, 120, 130)
-	lighting.EnvironmentDiffuseScale = 0.6
-	lighting.EnvironmentSpecularScale = 0.8
+	lighting.Brightness = 2.2
+	lighting.Ambient = Color3.fromRGB(88, 96, 124)
+	lighting.OutdoorAmbient = Color3.fromRGB(112, 124, 160)
+	lighting.EnvironmentDiffuseScale = 0.5
+	lighting.EnvironmentSpecularScale = 0.5
 
 	local atmosphere = ensure(lighting, "Atmosphere", "AIC_Atmosphere")
-	atmosphere.Density = 0.25
+	atmosphere.Density = 0.22
 	atmosphere.Offset = 0.1
-	atmosphere.Color = Color3.fromRGB(255, 175, 150)
-	atmosphere.Decay = Color3.fromRGB(120, 80, 150)
-	atmosphere.Glare = 0.6
-	atmosphere.Haze = 1.2
+	atmosphere.Color = Color3.fromRGB(92, 112, 160)
+	atmosphere.Decay = Color3.fromRGB(36, 44, 84)
+	atmosphere.Glare = 0
+	atmosphere.Haze = 1
 
 	local bloom = ensure(lighting, "BloomEffect", "AIC_Bloom")
-	bloom.Intensity = 0.5
-	bloom.Size = 24
-	bloom.Threshold = 1.4
+	bloom.Intensity = 0.3
+	bloom.Size = 18
+	bloom.Threshold = 1.6
 
 	local grade = ensure(lighting, "ColorCorrectionEffect", "AIC_ColorGrade")
-	grade.Saturation = 0.15
-	grade.Contrast = 0.08
-	grade.TintColor = Color3.fromRGB(255, 245, 238)
+	grade.Saturation = 0.05
+	grade.Contrast = 0.1
+	grade.TintColor = Color3.fromRGB(244, 247, 255)
 	return lighting
 end
 

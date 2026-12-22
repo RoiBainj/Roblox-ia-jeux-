@@ -15,19 +15,43 @@ local CollectionService = game:GetService("CollectionService")
 local Kit = {}
 
 Kit.Palette = {
-	Metal = Color3.fromRGB(58, 62, 74),
-	MetalLight = Color3.fromRGB(150, 156, 170),
-	Steel = Color3.fromRGB(105, 110, 124),
-	Dark = Color3.fromRGB(24, 26, 34),
-	Glass = Color3.fromRGB(150, 210, 255),
-	Concrete = Color3.fromRGB(170, 172, 180),
-	Tile = Color3.fromRGB(205, 208, 216),
-	Road = Color3.fromRGB(38, 40, 48),
-	Grass = Color3.fromRGB(70, 150, 85),
-	White = Color3.fromRGB(240, 242, 248),
-	Cyan = Color3.fromRGB(0, 210, 255),
-	Magenta = Color3.fromRGB(255, 60, 190),
+	Metal = Color3.fromRGB(46, 52, 68),
+	MetalLight = Color3.fromRGB(158, 165, 180),
+	Steel = Color3.fromRGB(92, 100, 118),
+	Dark = Color3.fromRGB(18, 22, 34),
+	Navy = Color3.fromRGB(24, 34, 60),
+	Glass = Color3.fromRGB(130, 178, 220),
+	Concrete = Color3.fromRGB(138, 143, 154),
+	Stone = Color3.fromRGB(104, 110, 124),
+	Tile = Color3.fromRGB(168, 173, 184),
+	Road = Color3.fromRGB(36, 38, 46),
+	Grass = Color3.fromRGB(58, 112, 72),
+	Hedge = Color3.fromRGB(38, 86, 56),
+	White = Color3.fromRGB(226, 230, 238),
+	Warm = Color3.fromRGB(255, 220, 170),
+	Gold = Color3.fromRGB(214, 172, 88),
+	Cyan = Color3.fromRGB(64, 178, 226),
+	Magenta = Color3.fromRGB(122, 108, 206), -- violet discret
 }
+
+-- Couleur d'accent assourdie : les néons soulignent, ils ne dominent pas.
+function Kit.soft(color)
+	return color:Lerp(Kit.Palette.Navy, 0.35)
+end
+
+-- Fenêtres de nuit : bureaux allumés (chaud, froid) ou éteints. Suite fixe : même ville à chaque fois.
+local WINDOW_COLORS = {
+	Color3.fromRGB(168, 134, 88),
+	Color3.fromRGB(34, 44, 68),
+	Color3.fromRGB(104, 132, 160),
+	Color3.fromRGB(186, 150, 100),
+	Color3.fromRGB(26, 34, 54),
+	Color3.fromRGB(120, 98, 70),
+	Color3.fromRGB(42, 56, 84),
+}
+function Kit.windowColor(seed)
+	return WINDOW_COLORS[(seed * 5 + math.floor(seed / 3)) % #WINDOW_COLORS + 1]
+end
 
 local function apply(p, props)
 	if props then
@@ -74,8 +98,8 @@ end
 
 function Kit.glass(parent, name, size, at, props)
 	local p = Kit.part(parent, name, size, at, Kit.Palette.Glass, Enum.Material.Glass, props)
-	p.Transparency = 0.55
-	p.Reflectance = 0.15
+	p.Transparency = 0.6
+	p.Reflectance = 0.08
 	p.CastShadow = false
 	return p
 end
@@ -307,6 +331,236 @@ function Kit.prompt(parent, action, objectText, attrs, opts)
 	end
 	p.Parent = parent
 	return p
+end
+
+-- Volume vitré à étages éclairés. `cf` : centre de la base. opts : { seed, color, trim, fins, floor }
+function Kit.tower(parent, name, cf, size, opts)
+	opts = opts or {}
+	local w, h, d = size.X, size.Y, size.Z
+	local seed = opts.seed or 1
+	local trim = opts.trim or Kit.Palette.MetalLight
+	Kit.part(parent, name, size, cf * CFrame.new(0, h / 2, 0), opts.color or Kit.Palette.Navy, Enum.Material.Metal)
+	local floors = math.max(1, math.floor(h / (opts.floor or 7)))
+	local fh = h / floors
+	for k = 1, floors do
+		for _, s in ipairs({ -1, 1 }) do
+			Kit.neon(
+				parent,
+				"Windows",
+				Vector3.new(w / 2 + 0.1, fh * 0.55, d + 0.2),
+				cf * CFrame.new(s * w / 4, (k - 0.5) * fh, 0),
+				Kit.windowColor(seed * 3 + k * 2 + s)
+			)
+		end
+	end
+	local fins = opts.fins or 5
+	for i = 0, fins - 1 do
+		local x = fins == 1 and 0 or -w / 2 + i * w / (fins - 1)
+		Kit.deco(parent, "Fin", Vector3.new(0.5, h, d + 0.8), cf * CFrame.new(x, h / 2, 0), trim, Enum.Material.Metal)
+	end
+	Kit.part(parent, "Cap", Vector3.new(w + 1, 0.8, d + 1), cf * CFrame.new(0, h + 0.4, 0), trim, Enum.Material.Metal)
+end
+
+-- Écran : fond dégradé, titre et sous-titre sur une face d'une pièce.
+function Kit.screen(part, face, title, sub, color, opts)
+	opts = opts or {}
+	local gui = Instance.new("SurfaceGui")
+	gui.Name = opts.name or "Screen"
+	gui.Face = face
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = opts.ppu or 24
+	gui.LightInfluence = 0
+	gui.Brightness = 1.2
+	gui.MaxDistance = opts.maxDistance or 300
+	gui.Parent = part
+	local bg = Instance.new("Frame")
+	bg.Name = "Content" -- surface libre : le contenu pourra être remplacé plus tard
+	bg.Size = UDim2.fromScale(1, 1)
+	bg.BorderSizePixel = 0
+	bg.BackgroundColor3 = Color3.new(1, 1, 1)
+	bg.Parent = gui
+	local grad = Instance.new("UIGradient")
+	grad.Rotation = 60
+	grad.Color = ColorSequence.new(Color3.fromRGB(14, 20, 38), color:Lerp(Color3.fromRGB(14, 20, 38), 0.55))
+	grad.Parent = bg
+	for i, t in ipairs({ title, sub }) do
+		if t and t ~= "" then
+			local l = Instance.new("TextLabel")
+			l.Name = i == 1 and "Title" or "Sub"
+			l.BackgroundTransparency = 1
+			l.Position = UDim2.fromScale(0.08, i == 1 and 0.16 or 0.58)
+			l.Size = UDim2.fromScale(0.84, i == 1 and 0.38 or 0.28)
+			l.TextScaled = true
+			l.TextWrapped = true
+			l.Font = i == 1 and Enum.Font.GothamBlack or Enum.Font.GothamMedium
+			l.TextColor3 = i == 1 and Color3.fromRGB(240, 244, 252) or Color3.fromRGB(186, 200, 222)
+			l.Text = t
+			l.Parent = bg
+		end
+	end
+	return gui
+end
+
+-- Support publicitaire : cadre métal et écran (une ou deux faces). `cf` : centre, avant = -Z.
+function Kit.adScreen(parent, cf, w, h, title, sub, color, opts)
+	opts = opts or {}
+	local m = Kit.model(parent, "AdScreen")
+	Kit.part(m, "Frame", Vector3.new(w + 0.8, h + 0.8, 0.7), cf, Kit.Palette.MetalLight, Enum.Material.Metal)
+	local s = Kit.part(m, "Display", Vector3.new(w, h, 0.9), cf, Kit.Palette.Dark, Enum.Material.SmoothPlastic)
+	Kit.screen(s, Enum.NormalId.Front, title, sub, color, opts)
+	if opts.double then
+		Kit.screen(s, Enum.NormalId.Back, title, sub, color, opts)
+	end
+	if opts.posts then -- hauteur du sol sous le centre
+		for _, x in ipairs(w > 6 and { -w * 0.35, w * 0.35 } or { 0 }) do
+			local len = opts.posts - h / 2
+			Kit.part(
+				m,
+				"Post",
+				Vector3.new(0.8, len, 0.6),
+				cf * CFrame.new(x, -h / 2 - len / 2, 0),
+				Kit.Palette.Metal,
+				Enum.Material.Metal
+			)
+		end
+	end
+	return m
+end
+
+-- Jardinière : bac et haie taillée.
+function Kit.planter(parent, cf, w, d, h)
+	h = h or 1.8
+	Kit.part(
+		parent,
+		"Planter",
+		Vector3.new(w, 1.2, d),
+		cf * CFrame.new(0, 0.6, 0),
+		Kit.Palette.Stone,
+		Enum.Material.Concrete
+	)
+	Kit.deco(
+		parent,
+		"Hedge",
+		Vector3.new(w - 0.6, h, d - 0.6),
+		cf * CFrame.new(0, 1.2 + h / 2, 0),
+		Kit.Palette.Hedge,
+		Enum.Material.Grass
+	)
+end
+
+function Kit.bollard(parent, pos, color)
+	Kit.cylinder(parent, "Bollard", 0.8, 2.6, pos + Vector3.new(0, 1.3, 0), Kit.Palette.Metal, Enum.Material.Metal)
+	Kit.cylinder(
+		parent,
+		"BollardGlow",
+		0.84,
+		0.3,
+		pos + Vector3.new(0, 2.3, 0),
+		color or Kit.Palette.Warm,
+		Enum.Material.Neon,
+		{
+			CanCollide = false,
+			CanQuery = false,
+			CastShadow = false,
+		}
+	)
+end
+
+-- Trophée décoratif : socle, tige, coupe (hauteur 2,6).
+function Kit.trophy(parent, cf, color)
+	color = color or Kit.Palette.Gold
+	Kit.deco(
+		parent,
+		"TrophyBase",
+		Vector3.new(1.3, 0.5, 1.3),
+		cf * CFrame.new(0, 0.25, 0),
+		Kit.Palette.Dark,
+		Enum.Material.Marble
+	)
+	local stem = Kit.cylinder(parent, "TrophyStem", 0.4, 1, cf * CFrame.new(0, 1, 0), color, Enum.Material.Metal)
+	local cup = Kit.ball(parent, "TrophyCup", 1.5, (cf * CFrame.new(0, 1.9, 0)).Position, color, Enum.Material.Metal)
+	for _, p in ipairs({ stem, cup }) do
+		p.CanCollide = false
+		p.CanTouch = false
+	end
+end
+
+-- Personnage décoratif immobile. `cf` : pieds au sol, regard = -Z. pose : idle, talk, wave, phone, sit
+local SHIRTS = {
+	Color3.fromRGB(52, 84, 140),
+	Color3.fromRGB(196, 202, 214),
+	Color3.fromRGB(88, 74, 140),
+	Color3.fromRGB(44, 48, 60),
+	Color3.fromRGB(56, 120, 130),
+	Color3.fromRGB(176, 140, 80),
+}
+local SKINS = {
+	Color3.fromRGB(238, 200, 170),
+	Color3.fromRGB(140, 96, 70),
+	Color3.fromRGB(204, 158, 122),
+	Color3.fromRGB(94, 64, 50),
+}
+local HAIRS = {
+	Color3.fromRGB(40, 30, 28),
+	Color3.fromRGB(110, 74, 44),
+	Color3.fromRGB(24, 24, 30),
+	Color3.fromRGB(190, 160, 110),
+}
+function Kit.person(parent, cf, pose, seed)
+	seed = seed or 1
+	local m = Kit.model(parent, "Citizen")
+	local shirt = SHIRTS[seed % #SHIRTS + 1]
+	local skin = SKINS[(seed * 3) % #SKINS + 1]
+	local sit = pose == "sit"
+	local lift = sit and 0.1 or 0
+	local function limb(name, size, at, color)
+		return Kit.deco(m, name, size, cf * at, color, Enum.Material.SmoothPlastic)
+	end
+	limb("Torso", Vector3.new(2, 2, 1), CFrame.new(0, 3 + lift, 0), shirt)
+	local head = limb(
+		"Head",
+		Vector3.new(1.2, 1.2, 1.2),
+		CFrame.new(0, 4.6 + lift, 0) * CFrame.Angles(0, math.rad(seed * 37 % 50 - 25), 0),
+		skin
+	)
+	local mesh = Instance.new("SpecialMesh")
+	mesh.MeshType = Enum.MeshType.Head
+	mesh.Scale = Vector3.new(1.25, 1.25, 1.25)
+	mesh.Parent = head
+	local face = Instance.new("Decal")
+	face.Texture = "rbxasset://textures/face.png"
+	face.Parent = head
+	limb("Hair", Vector3.new(1.35, 0.5, 1.35), CFrame.new(0, 5.2 + lift, 0.08), HAIRS[(seed * 5) % #HAIRS + 1])
+	local left, right = 0, 0 -- levée des bras vers l'avant, en degrés
+	if pose == "talk" then
+		left, right = 35, 60
+	elseif pose == "wave" then
+		right = 165
+	elseif pose == "phone" then
+		right = 100
+	elseif sit then
+		left, right = 45, 45
+	else
+		left, right = 6, -8
+	end
+	for _, arm in ipairs({ { "Left Arm", -1.5, left }, { "Right Arm", 1.5, right } }) do
+		limb(
+			arm[1],
+			Vector3.new(0.95, 2, 0.95),
+			CFrame.new(arm[2], 3.8 + lift, 0) * CFrame.Angles(math.rad(arm[3]), 0, 0) * CFrame.new(0, -0.8, 0),
+			skin
+		)
+	end
+	for _, x in ipairs({ -0.5, 0.5 }) do
+		limb(
+			"Leg",
+			Vector3.new(0.95, 2, 0.95),
+			sit and CFrame.new(x, 2.5, -1.2) * CFrame.Angles(math.rad(90), 0, 0)
+				or CFrame.new(x, 1, x * (seed % 3) * 0.3),
+			Kit.Palette.Dark
+		)
+	end
+	return m
 end
 
 return Kit
