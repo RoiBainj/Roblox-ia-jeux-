@@ -18,4 +18,5 @@
 - `UITheme` : palette bleu nuit (à la place du charbon chaud), corail pour l'action principale, or pour les DevBux, une couleur par application (`UITheme.Tints`) ; boutons en relief, ombres `UIShadow`, apparitions en ressort, compteurs animés, confettis (respecte « Réduire les animations »).
 - DevOS : fond d'écran au crépuscule, dock flottant, solde animé, menu Démarrer, fenêtres arrondies. Boutique : décors illustrés, prix en rouge si trop cher. Stats, BloxHub, Assistant (points de saisie, barre d'étapes), HUD de jeu et panneaux de la ville repris sur ce thème.
 - Vérifié (test44) : 146 tests réussis, 0 échec ; stylua, selene 0/0. Play sur ordinateur et iPhone 13 simulé pendant le travail.
-- **Non vérifié** : icônes et sons réels (ne se chargent pas en place locale), onglet Publicité, « Mes projets », fenêtres vendeur et invitation, vrai écran tactile. **Non publié.**
+- **Non vérifié** : icônes et sons réels (ne se chargent pas en place locale), onglet Publicité, « Mes projets », fenêtres vendeur et invitation, vrai écran tactile.
+- **Publié le 2026-12-22 : version 9** de la place `100553233811972` (`Published`, commit 9a5dcad). Pas encore contrôlé en jeu dans la place publiée.
