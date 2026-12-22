@@ -118,7 +118,7 @@ return function()
 			end
 			local unbuildable = false
 			for _, s in ipairs(plan.steps) do
-				if s.mechanicId == "Zombies" then
+				if s.mechanicId == "Vehicles" then
 					h.eq(s.buildable, false)
 					unbuildable = true
 				end
@@ -280,17 +280,11 @@ return function()
 				h.ok(env.deps.GameBuilder:HasBuilder(id))
 			end
 			for _, id in ipairs({
-				"Zombies",
 				"Vehicles",
-				"Economy",
-				"Combat",
 				"Pets",
 				"Farming",
-				"Shops",
 				"Missions",
-				"Survival",
 				"Construction",
-				"Enemies",
 			}) do
 				h.eq(reg:Get(id).status, "Planned", id)
 			end

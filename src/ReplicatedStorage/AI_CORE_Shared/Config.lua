@@ -34,7 +34,6 @@ local Config = {
 	MaxConversations = 20, -- par joueur ; les plus anciennes sont supprimées
 	MaxConversationTurns = 60, -- messages affichés conservés par conversation
 	MaxBriefMessages = 30, -- messages du joueur utilisés pour reconstruire la demande
-	MaxClarifyRounds = 2, -- nombre maximal de tours de questions avant de générer quand même
 
 	-- Hub : place centrale + une base (studio + terrain de jeu) par joueur
 	HubEnabled = true,

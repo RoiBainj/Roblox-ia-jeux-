@@ -221,7 +221,6 @@ function RemoteManager:Handle(player, action, payload)
 			title = reply.title,
 			added = reply.added,
 			action = reply.action,
-			questions = reply.questions,
 			error = reply.error,
 		})
 		if reply.requestId then

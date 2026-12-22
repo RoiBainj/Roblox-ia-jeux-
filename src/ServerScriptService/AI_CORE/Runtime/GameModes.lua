@@ -7,10 +7,9 @@
 	GameModes.attach(container, api) -> mode
 		api = { toast(player, text), addScore(player, n), kill(player), hurt(player, damage),
 		        check(player) (victoire sans arrivée ?), players() -> { player },
-		        release(player, index) (un objet ramassé revient), setSpeed(player, facteur),
-		        dangers = pièces mortelles }
+		        release(player, index) (un objet ramassé revient), setSpeed(player, facteur) }
 	mode.objectives      textes courts pour l'objectif affiché
-	mode.ignoreItems     true : les objets ne sont pas exigés (simulateur)
+	mode.state(player)   état du joueur dans ce genre (tests)
 	mode.missing(player) ce qui manque pour gagner, ou nil
 	mode.start / spawned / died / collected / removed / step / stop
 ]]
@@ -38,20 +37,21 @@ local function now()
 end
 
 function GameModes.attach(container, api)
-	local mode = { objectives = {}, ignoreItems = false }
+	local mode = { objectives = {}, api = api }
 	local states = {} -- [player] = état propre aux genres
 
 	local origin = container:GetAttribute("AIC_Origin") or Vector3.zero
+	local ground = container:FindFirstChild("Ground")
+	local mapSize = ground and ground.Size.X or 0
 	local surviveSeconds = container:GetAttribute("AIC_SurviveSeconds")
 	local lavaSpeed = container:GetAttribute("AIC_LavaSpeed")
 	local lavaRise = container:GetAttribute("AIC_LavaRise") or 0
 	local damage = container:GetAttribute("AIC_Damage") or 0
 	local economy = container:GetAttribute("AIC_Economy") == true
 	local coinsReturn = container:GetAttribute("AIC_CoinsReturn") == true
-	mode.ignoreItems = coinsReturn
-	mode.coinsReturn = coinsReturn
 
-	local movers, pads, monument = {}, {}, nil
+	local movers, pads = {}, {}
+	local monument: any = nil
 	for _, part in ipairs(container:GetDescendants()) do
 		if part:IsA("BasePart") then
 			if part:GetAttribute("AIC_Mover") then
@@ -181,6 +181,10 @@ function GameModes.attach(container, api)
 		return hits, kills
 	end
 
+	function mode.state(player)
+		return states[player]
+	end
+
 	-- -------------------------------------------------------------- argent
 
 	local function publishMoney(player, s)
@@ -255,7 +259,15 @@ function GameModes.attach(container, api)
 		s.lavaAt = now() + (fromY and 3 or LAVA_DELAY) - behind
 		player:SetAttribute(
 			Attr.Lava,
-			("%.2f;%.2f;%.2f;%.2f;%.1f;%.1f"):format(s.lavaAt, lavaSpeed, lavaBase, lavaRise, origin.X, origin.Z)
+			("%.2f;%.2f;%.2f;%.2f;%.1f;%.1f;%.1f"):format(
+				s.lavaAt,
+				lavaSpeed,
+				lavaBase,
+				lavaRise,
+				origin.X,
+				origin.Z,
+				mapSize
+			)
 		)
 	end
 
@@ -278,6 +290,10 @@ function GameModes.attach(container, api)
 		api.setSpeed(player, 1)
 		publishMoney(player, s)
 		startLava(player, s)
+		local character = typeof(player) == "Instance" and player.Character
+		if character then
+			giveSword(player, character)
+		end
 		-- les vagues repartent si personne d'autre n'est en train de se battre
 		if enemies then
 			local busy = false

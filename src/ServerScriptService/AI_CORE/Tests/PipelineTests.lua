@@ -63,7 +63,7 @@ return function()
 			local c = containerOf(env, req.id)
 			h.ok(c, "le jeu doit exister dans le DataModel")
 			h.eq(countTagged(c, "AIC_Goal"), 1, "une seule arrivée")
-			h.eq(countTagged(c, "AIC_Collectible"), 10)
+			h.eq(countTagged(c, "AIC_Collectible"), 8, "objets du genre « parcours »")
 			h.ok(c:FindFirstChildOfClass("SpawnLocation"))
 			h.eq(c:GetAttribute("AIC_RuntimeStarted"), true)
 			h.ok(req.result.qualityPassed)
@@ -76,24 +76,28 @@ return function()
 		end)
 	end)
 
-	h:test("11b. Survie/zombies : version simplifiée honnête (NeedsReview)", function()
-		TestEnv.with(nil, function(env)
-			local req = env.core:Generate(env.player(), SURVIVAL, "CompleteGame")
-			h.eq(req.state, "NeedsReview")
-			h.ok(#req.result.reviewReasons > 0)
-			local notBuilt = {}
-			for _, s in ipairs(req.result.notBuilt) do
-				table.insert(notBuilt, s.id)
-			end
-			for _, id in ipairs({ "Zombies", "Vehicles", "Economy", "Missions", "Construction", "Survival" }) do
-				h.contains(notBuilt, id, "non construites")
-				h.no(table.find(req.result.built, id), id .. " ne doit PAS être déclarée construite")
-			end
-			h.contains(req.result.built, "Exploration")
-			h.contains(req.result.built, "Progression")
-			h.ok(containerOf(env, req.id), "la version simplifiée est construite")
-		end)
-	end)
+	h:test(
+		"11b. Demande trop large : ce qui est programmé est construit, le reste est annoncé (NeedsReview)",
+		function()
+			TestEnv.with(nil, function(env)
+				local req = env.core:Generate(env.player(), SURVIVAL, "CompleteGame")
+				h.eq(req.state, "NeedsReview")
+				h.ok(#req.result.reviewReasons > 0)
+				local notBuilt = {}
+				for _, s in ipairs(req.result.notBuilt) do
+					table.insert(notBuilt, s.id)
+				end
+				for _, id in ipairs({ "Vehicles", "Missions", "Construction" }) do
+					h.contains(notBuilt, id, "non construites")
+					h.no(table.find(req.result.built, id), id .. " ne doit PAS être déclarée construite")
+				end
+				for _, id in ipairs({ "Exploration", "Progression", "Survival", "Zombies", "Economy" }) do
+					h.contains(req.result.built, id)
+				end
+				h.ok(containerOf(env, req.id), "la version simplifiée est construite")
+			end)
+		end
+	)
 
 	h:test(
 		"11c. Fonctionnalité inconnue : proposition expérimentale, jamais présentée comme opérationnelle",

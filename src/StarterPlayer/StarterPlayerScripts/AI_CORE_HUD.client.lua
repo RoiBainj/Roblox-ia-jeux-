@@ -353,6 +353,10 @@ local function refresh()
 		end
 		table.insert(parts, ("⭐ %d / %d"):format(found, bonusTotal))
 	end
+	local status = player:GetAttribute(Attr.Status) -- vagues, temps à tenir, argent (GameModes)
+	if type(status) == "string" then
+		table.insert(parts, 1, status)
+	end
 	counterLabel.Text = table.concat(parts, "     ")
 	counterLabel.Visible = #parts > 0
 	setCounterProgress(required > 0 and collected / required or 0)

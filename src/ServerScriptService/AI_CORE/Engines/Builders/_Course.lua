@@ -192,22 +192,31 @@ local function serpentine(ctx, params)
 
 	-- plateformes bonus : vers l'extérieur du serpentin, là où il y a de la place
 	state.bonusSpots = {}
-	for k = 1, 3 do
-		local i = math.clamp(math.floor(count * (k - 0.5) / 3) + 1, 1, count)
+	local function clearSpot(i, side)
 		local base = state.platforms[i]
-		for _, side in ipairs({ -1, 1 }) do
-			local spot = base + Vector3.new(0, 0, side * (spots[i].size / 2 + 3 + 2.5))
-			local clear = math.abs(spot.Z) < half - 3 and (spot - goalTop).Magnitude > 11
-			for j, other in ipairs(state.platforms) do
-				if
-					j ~= i
-					and math.abs(other.X - spot.X) < spots[j].size / 2 + 3
-					and math.abs(other.Z - spot.Z) < spots[j].size / 2 + 3
-				then
-					clear = false
-				end
+		local spot = base + Vector3.new(0, 0, side * (spots[i].size / 2 + 3 + 2.5))
+		if math.abs(spot.Z) > half - 3 or (spot - goalTop).Magnitude < 11 then
+			return nil
+		end
+		for _, other in ipairs(state.bonusSpots) do
+			if (other - spot).Magnitude < 7 then
+				return nil
 			end
-			if clear then
+		end
+		for j, other in ipairs(state.platforms) do
+			local room = spots[j].size / 2 + 3
+			if j ~= i and math.abs(other.X - spot.X) < room and math.abs(other.Z - spot.Z) < room then
+				return nil
+			end
+		end
+		return spot
+	end
+	for k = 1, 3 do
+		local middle = math.clamp(math.floor(count * (k - 0.5) / 3) + 1, 1, count)
+		for step_ = 0, 2 * count do -- la plateforme voulue, puis ses voisines de proche en proche
+			local i = middle + (step_ % 2 == 0 and 1 or -1) * math.ceil(step_ / 2)
+			local spot = i >= 1 and i <= count and (clearSpot(i, -1) or clearSpot(i, 1))
+			if spot then
 				bonusPlatform(ctx, #state.bonusSpots + 1, spot)
 				break
 			end

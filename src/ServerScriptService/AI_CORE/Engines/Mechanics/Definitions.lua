@@ -188,6 +188,8 @@ return {
 		mustKill = p(0, 1, 1), -- 1 : il faut tous les éliminer pour gagner
 	}, {
 		"ennemi",
+		"vague*",
+		"wave*",
 		"enemy",
 		"enemies",
 		"monstre",

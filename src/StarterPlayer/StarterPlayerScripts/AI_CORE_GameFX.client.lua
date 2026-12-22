@@ -192,7 +192,8 @@ local function addGoalBeacon(goal)
 end
 
 local function addHazardEmbers(hazard)
-	if not FX_ON or decor[hazard] or not hazard:IsA("BasePart") then
+	-- obstacles mobiles : les braises resteraient sur place
+	if not FX_ON or decor[hazard] or not hazard:IsA("BasePart") or hazard:GetAttribute("AIC_Mover") then
 		return
 	end
 	local area = hazard.Size.X * hazard.Size.Z
@@ -325,19 +326,54 @@ local function ensureBeam()
 	return beam
 end
 
+-- la pièce fait-elle partie du jeu en cours (et non de celui d'une base voisine) ?
+local function mine(part)
+	local id = player:GetAttribute(Attr.Game)
+	return type(id) ~= "string" or part:FindFirstAncestor(id) ~= nil
+end
+
+-- simulateur : la dalle la moins chère encore à acheter si on peut la payer, sinon une pièce
+local function shopTarget(money)
+	local owned = {}
+	for n in (player:GetAttribute(Attr.Owned) or ""):gmatch("%d+") do
+		owned[tonumber(n)] = true
+	end
+	local best = nil
+	for _, pad in ipairs(CollectionService:GetTagged("AIC_Pad")) do
+		local price = pad:GetAttribute("AIC_Price")
+		if mine(pad) and not owned[pad:GetAttribute("AIC_Index")] and price <= money then
+			if not best or price < best:GetAttribute("AIC_Price") then
+				best = pad
+			end
+		end
+	end
+	if best then
+		return best
+	end
+	local taken = takenSet()
+	return nearest(Tags.Collectible, function(part)
+		return mine(part) and not taken[part:GetAttribute("AIC_Index")]
+	end)
+end
+
 local function currentTarget()
 	local required = player:GetAttribute(Attr.Required) or 0
 	local collected = player:GetAttribute(Attr.Collected) or 0
 	if collected < required then
 		local taken = takenSet()
 		local item = nearest(Tags.Collectible, function(part)
-			return not taken[part:GetAttribute("AIC_Index")] and part.Transparency < 1
+			return mine(part) and not taken[part:GetAttribute("AIC_Index")] and part.Transparency < 1
 		end)
 		if item then
 			return item
 		end
 	end
-	return nearest(Tags.Goal)
+	local goal = nearest(Tags.Goal, mine)
+	local money = player:GetAttribute(Attr.Money)
+	if not goal and type(money) == "number" then
+		return shopTarget(money)
+	end
+	return goal
 end
 
 local guideTimer = 0

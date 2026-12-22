@@ -492,8 +492,14 @@ function PromptEngine:Analyze(prompt, mechanicCatalog)
 		end
 	end
 	local familyWinner = {} -- [préfixe] = { id, position }
+	-- « tour avec lave qui monte », « le sol est de la lave » : des règles du jeu, pas un décor volcan
+	local themeText = padded
+	for _, phrase in ipairs({ " lave qui monte ", " sol est de la lave ", " floor is lava ", " rising lava " }) do
+		themeText = themeText:gsub(phrase, " ")
+	end
 	for _, rule in ipairs(self._constraints) do
-		if #matchedKeywords(padded, rule.keywords) > 0 then
+		local text = rule.id:sub(1, 6) == "Theme:" and themeText or padded
+		if #matchedKeywords(text, rule.keywords) > 0 then
 			local family = nil
 			for _, prefix in ipairs(EXCLUSIVE_FAMILIES) do
 				if rule.id:sub(1, #prefix) == prefix then
@@ -501,7 +507,7 @@ function PromptEngine:Analyze(prompt, mechanicCatalog)
 				end
 			end
 			if family then
-				local pos = lastPosition(padded, rule.keywords)
+				local pos = lastPosition(text, rule.keywords)
 				local current = familyWinner[family]
 				if not current or pos > current.position then
 					familyWinner[family] = { id = rule.id, position = pos }

@@ -337,6 +337,7 @@ function AdventureRuntime.Start(container)
 		states[player] = s
 		resetRun(player, s)
 		player:SetAttribute(Attr.Required, required)
+		player:SetAttribute(Attr.Game, container.Name)
 		player:SetAttribute(Attr.Objective, objective)
 		player:SetAttribute(Attr.CheckpointTotal, #checkpoints)
 		player:SetAttribute(Attr.BonusTotal, #bonuses)

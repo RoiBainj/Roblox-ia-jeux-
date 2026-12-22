@@ -128,7 +128,9 @@ return function()
 			h.eq(req.result.theme, "Lava")
 			h.eq(c:FindFirstChild("Ground").Material, Enum.Material.Basalt, "matériau du sol")
 			for _, hz in ipairs(tagged(c, Constants.Tags.Hazard)) do
-				h.eq(hz.Material, Enum.Material.Neon, "danger lisible")
+				if hz.Name ~= "DeadlyFloor" then -- le sol mortel a sa propre matière, moins éblouissante
+					h.eq(hz.Material, Enum.Material.Neon, "danger lisible")
+				end
 			end
 		end)
 	end)
@@ -295,7 +297,7 @@ return function()
 			for _, id in ipairs({ "Checkpoints", "Timer", "Lives", "Parkour" }) do
 				h.eq(status[id], "Implemented", id)
 			end
-			h.eq(status.Zombies, "Planned", "Zombies non programmé")
+			h.eq(status.Vehicles, "Planned", "véhicules non programmés")
 			h.eq(#catalog.themes, 6, "décors")
 		end)
 	end)
@@ -329,9 +331,6 @@ return function()
 			end)
 			local p = env.player(3005)
 			local reply = env.core:Chat(p, FULL, nil, Modes.CompleteGame)
-			if reply.action == "ask" then
-				reply = env.core:Chat(p, "go", reply.conversationId, Modes.CompleteGame)
-			end
 			h.ok(reply.requestId, "génération lancée")
 			env.core:StartRequest(reply.requestId, p)
 			h.eq(#received, 1, "un résumé reçu")

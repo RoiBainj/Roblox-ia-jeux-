@@ -121,7 +121,8 @@ local Constants = {
 		Powers = "AIC_Powers", -- pouvoirs actifs ("Speed=1234.5;Shield=0") : fin, 0 = sans durée
 		PowersTaken = "AIC_PowersTaken", -- pouvoirs déjà pris, en attente de retour ("2")
 		Status = "AIC_Status", -- suivi du genre (« Vague 2 / 3   ⚔️ 4 / 14 »), écrit par GameModes
-		Lava = "AIC_Lava", -- lave qui monte : "début;vitesse;base;montée;x;z"
+		Lava = "AIC_Lava", -- lave qui monte : "début;vitesse;base;montée;x;z;taille"
+		Game = "AIC_Game", -- nom du conteneur du jeu en cours
 		Money = "AIC_Money",
 		Owned = "AIC_Owned", -- améliorations achetées dans ce jeu ("1,3")
 		Toast = "AIC_Toast", -- court message affiché par le HUD ("texte|horodatage")

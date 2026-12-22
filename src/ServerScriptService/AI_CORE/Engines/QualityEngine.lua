@@ -305,11 +305,11 @@ local function defaultChecks()
 				end
 				local goal = taggedIn(container, Tags.Goal)[1]
 				local queue, seen = { maze.start + origin }, {}
-				for index = 1, maze.size * maze.size do
+				seen[math.round(queue[1].X) .. "," .. math.round(queue[1].Z)] = true
+				local index = 0
+				while queue[index + 1] do
+					index += 1
 					local at = queue[index]
-					if not at then
-						break
-					end
 					if goal and Vector2.new(at.X - goal.Position.X, at.Z - goal.Position.Z).Magnitude < 2 then
 						return true
 					end
