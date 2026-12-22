@@ -561,7 +561,7 @@ local function getSound(category)
 end
 
 -- Joue un son de la palette. Un seul son par catégorie à la fois (le précédent est coupé).
-function UITheme.play(category)
+function UITheme.play(category, pitch)
 	local now = os.clock()
 	if lastPlayed[category] and now - lastPlayed[category] < (MIN_GAP[category] or 0.03) then
 		return
@@ -571,6 +571,7 @@ function UITheme.play(category)
 	if s then
 		s:Stop()
 		s.TimePosition = 0
+		s.PlaybackSpeed = pitch or 1
 		s:Play()
 	end
 end

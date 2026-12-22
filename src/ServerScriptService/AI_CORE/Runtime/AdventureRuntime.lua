@@ -37,6 +37,7 @@
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("AI_CORE_Shared")
 local Constants = require(Shared:WaitForChild("Constants"))
@@ -47,6 +48,8 @@ local AdventureRuntime = {}
 
 local active = {} -- liste des contrôleurs démarrés (le plus récent en dernier)
 local currentOf = {} -- [player] = contrôleur du jeu auquel il joue (un seul à la fois)
+
+local MAGNET_RADIUS = 5 -- studs : un objet frôlé est ramassé
 
 local function now()
 	return workspace:GetServerTimeNow()
@@ -153,14 +156,17 @@ function AdventureRuntime.Start(container)
 	end
 
 	-- remet la partie du joueur à zéro (sans toucher au meilleur temps)
-	local function resetRun(player, s)
-		s.collected = 0
-		s.taken = {}
+	-- keepItems (plus de vies) : objets et chrono conservés, sinon mourir exprès améliorerait le temps
+	local function resetRun(player, s, keepItems)
+		if not keepItems then
+			s.collected = 0
+			s.taken = {}
+			s.startedAt = now()
+		end
 		s.won = false
 		s.checkpoint = 0
 		s.lives = maxLives
-		s.startedAt = now()
-		player:SetAttribute(Attr.Collected, 0)
+		player:SetAttribute(Attr.Collected, s.collected)
 		player:SetAttribute(Attr.Won, false)
 		player:SetAttribute(Attr.Checkpoint, 0)
 		player:SetAttribute(Attr.Lives, maxLives)
@@ -182,8 +188,8 @@ function AdventureRuntime.Start(container)
 		if maxLives then
 			s.lives -= 1
 			if s.lives <= 0 then
-				resetRun(player, s)
-				toast(player, "Plus de vies : la partie recommence depuis le départ.")
+				resetRun(player, s, true)
+				toast(player, "Plus de vies : retour au départ, tu gardes tes objets.")
 				return
 			end
 			player:SetAttribute(Attr.Lives, s.lives)
@@ -305,6 +311,17 @@ function AdventureRuntime.Start(container)
 		return true
 	end
 
+	-- ramasse les objets proches de `position` ; renvoie leur nombre
+	function controller.magnet(player, position)
+		local count = 0
+		for _, part in ipairs(collectibles) do
+			if (part.Position - position).Magnitude <= MAGNET_RADIUS and controller.collect(player, part) then
+				count += 1
+			end
+		end
+		return count
+	end
+
 	function controller.reachCheckpoint(player, part)
 		local s = states[player]
 		local order = part:GetAttribute("AIC_Order") or 0
@@ -389,6 +406,27 @@ function AdventureRuntime.Start(container)
 			end)
 		)
 	end
+
+	local magnetClock = 0
+	table.insert(
+		connections,
+		RunService.Heartbeat:Connect(function(dt)
+			magnetClock += dt
+			if magnetClock < 0.1 then
+				return
+			end
+			magnetClock = 0
+			for player in pairs(states) do
+				if isRealPlayer(player) and player.Character then
+					local humanoid = player.Character:FindFirstChildOfClass("Humanoid")
+					local root = humanoid and humanoid.RootPart
+					if root and humanoid.Health > 0 then
+						controller.magnet(player, root.Position)
+					end
+				end
+			end
+		end)
+	)
 
 	for _, part in ipairs(hazards) do
 		table.insert(

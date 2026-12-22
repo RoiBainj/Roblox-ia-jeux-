@@ -24,6 +24,7 @@ local Shared = ReplicatedStorage:WaitForChild("AI_CORE_Shared")
 local Constants = require(Shared:WaitForChild("Constants"))
 local Config = require(Shared:WaitForChild("Config"))
 local UITheme = require(Shared:WaitForChild("UITheme"))
+local GameFeel = require(Shared:WaitForChild("GameFeel"))
 
 local Attr = Constants.PlayerAttr
 local Tags = Constants.Tags
@@ -419,6 +420,29 @@ local function screenFlash(color)
 	TweenService:Create(flash, TweenInfo.new(0.45, Enum.EasingStyle.Quad), { BackgroundTransparency = 1 }):Play()
 end
 
+-- la copie de l'objet ramassé file vers le joueur
+local function flyToPlayer(part)
+	local root = rootPart()
+	local visual = visuals[part]
+	if not FX_ON or not root or not visual then
+		return
+	end
+	local ghost = visual:Clone()
+	ghost.Name = "AIC_Fly"
+	ghost.Transparency = 0
+	ghost.Parent = workspace.CurrentCamera
+	local tween = TweenService:Create(
+		ghost,
+		TweenInfo.new(0.22, Enum.EasingStyle.Back, Enum.EasingDirection.In),
+		{ Position = root.Position, Size = ghost.Size * 0.2, Transparency = 0.4 }
+	)
+	tween.Completed:Once(function()
+		ghost:Destroy()
+	end)
+	tween:Play()
+end
+
+local streak, lastPickup = 0, -math.huge
 local lastTaken = takenSet()
 player:GetAttributeChangedSignal(Attr.Taken):Connect(function()
 	local now = takenSet()
@@ -429,10 +453,14 @@ player:GetAttributeChangedSignal(Attr.Taken):Connect(function()
 				return p:GetAttribute("AIC_Index") == index
 			end)
 			if part then
+				flyToPlayer(part)
 				burst(part.Position, part.Color, 18, 12)
 				ring(part.Position - Vector3.new(0, part.Size.Y / 2, 0), part.Color, 3.5, 0.35)
 			end
-			UITheme.play("Collect")
+			local t = os.clock()
+			streak = if t - lastPickup <= GameFeel.ComboWindowSeconds then streak + 1 else 1
+			lastPickup = t
+			UITheme.play("Collect", GameFeel.comboPitch(streak))
 		end
 	end
 	lastTaken = now

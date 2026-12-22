@@ -26,3 +26,11 @@
 - `default.project.json` : `Players.CharacterAutoLoads = false`. `init.server.lua` : `openSpawns()` fait apparaître les joueurs présents et réactive l'apparition automatique une fois la ville prête.
 - Vérifié en Play (test45, un joueur) : une seule apparition, sur le `HubSpawn`, sans mort ; réapparition au lobby après une mort.
 - **Publié le 2026-12-22 : version 10** de la place `100553233811972` (`Published`, commit a53135b). Pas encore contrôlé en jeu dans la place publiée.
+
+## 0.5.12 — 2026-12-22 — confort et sensations dans les jeux générés
+- Réapparition en 1,5 s (`Players.RespawnTime`).
+- Saut : marge de 0,12 s après le bord, appui mémorisé 0,15 s avant l'atterrissage (`GameFeel`, `AI_CORE_JumpAssist`), pendant un jeu généré seulement.
+- Plus de vies : retour au départ avec les objets conservés ; le chrono continue. « Rejouer » remet tout à zéro.
+- Aimant : objets ramassés à 5 studs (serveur) ; la copie visible vole vers le joueur ; son plus aigu en série (max 1,6).
+- Vérifié (test46) : 153 tests réussis, 0 échec ; selene 0/0 ; en Play : aimant, réapparition (1,84 s mesurées), objets conservés, saut normal (un seul), marge au bord.
+- **Non vérifié** : appui juste avant l'atterrissage en Play, sons (ne se chargent pas en place locale), tactile. **Non publié.**
