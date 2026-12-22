@@ -34,3 +34,4 @@
 - Aimant : objets ramassés à 5 studs (serveur) ; la copie visible vole vers le joueur ; son plus aigu en série (max 1,6).
 - Vérifié (test46) : 153 tests réussis, 0 échec ; selene 0/0 ; en Play : aimant, réapparition (1,84 s mesurées), objets conservés, saut normal (un seul), marge au bord.
 - **Non vérifié** : appui juste avant l'atterrissage en Play, sons (ne se chargent pas en place locale), tactile. **Non publié.**
+- **Publié le 2026-12-22 : version 11** de la place `100553233811972` (`Published`, commit a88def8). Expérience toujours privée. Pas encore contrôlé en jeu dans la place publiée.
