@@ -14,6 +14,7 @@
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("AI_CORE_Shared")
 local Constants = require(Shared:WaitForChild("Constants"))
 local Code = Constants.ErrorCode
+local Recipes = require(script.Parent.Recipes)
 
 local PlanningEngine = {}
 PlanningEngine.__index = PlanningEngine
@@ -34,25 +35,55 @@ local DIFFICULTY = {
 		Progression = { requiredPercent = 50 },
 		Checkpoints = { count = 5 },
 		Lives = { lives = 5 },
+		Enemies = { power = 1 },
+		RisingLava = { speed = 5 },
+		Race = { obstacleCount = 8 },
+		Survival = { seconds = 45 },
 	},
 	["Difficulty:Hard"] = {
 		Parkour = { maxGap = 6, hazardCount = 8 },
 		Progression = { requiredPercent = 100 },
 		Checkpoints = { count = 1 },
 		Lives = { lives = 2 },
+		Enemies = { power = 3 },
+		RisingLava = { speed = 12 },
+		Race = { obstacleCount = 22 },
+		Survival = { seconds = 120 },
 	},
-	["Length:Short"] = { Exploration = { mapSize = 96 }, Parkour = { platformCount = 5 }, Collectibles = { count = 5 } },
+	["Length:Short"] = {
+		Exploration = { mapSize = 96 },
+		Parkour = { platformCount = 8 },
+		Collectibles = { count = 5 },
+		Enemies = { waves = 1 },
+		Maze = { size = 6 },
+		Race = { lanes = 2 },
+		Survival = { seconds = 40 },
+	},
+	["Length:Long"] = {
+		Exploration = { mapSize = 150 },
+		Parkour = { platformCount = 30 },
+		Checkpoints = { count = 7 },
+		Collectibles = { count = 20 },
+		Enemies = { count = 24, waves = 5 },
+		Zombies = { count = 24 },
+		Maze = { size = 11 },
+		Race = { lanes = 5 },
+		Survival = { seconds = 150 },
+	},
+	["Twist:Boss"] = { Enemies = { boss = 1 } },
 }
 local QUANTITY_TARGETS = {
 	platforms = { "Parkour", "platformCount" },
 	collectibles = { "Collectibles", "count" },
 	hazards = { "Parkour", "hazardCount" },
+	enemies = { "Enemies", "count" },
+	waves = { "Enemies", "waves" },
 	checkpoints = { "Checkpoints", "count" },
 	lives = { "Lives", "lives" },
 	seconds = { "Timer", "parSeconds" },
 }
 
-function PlanningEngine:_paramOverrides(analysis, order, notes)
+function PlanningEngine:_paramOverrides(analysis, order, notes, recipe)
 	local inPlan = {}
 	for _, id in ipairs(order) do
 		inPlan[id] = true
@@ -76,7 +107,17 @@ function PlanningEngine:_paramOverrides(analysis, order, notes)
 		end
 		out[mechId] = out[mechId] or {}
 		out[mechId][param] = clamped
-		table.insert(notes, ("Réglage %s.%s = %d (%s)."):format(mechId, param, clamped, why))
+		if why then
+			table.insert(notes, ("Réglage %s.%s = %d (%s)."):format(mechId, param, clamped, why))
+		end
+	end
+	for mechId, params in pairs(recipe and recipe.params or {}) do
+		for param, value in pairs(params) do
+			set(mechId, param, value)
+		end
+	end
+	if recipe then
+		self:_balance(analysis, inPlan, set)
 	end
 	for _, c in ipairs(analysis.constraints or {}) do
 		local rules = DIFFICULTY[c]
@@ -90,9 +131,87 @@ function PlanningEngine:_paramOverrides(analysis, order, notes)
 	end
 	for key, value in pairs(analysis.quantities or {}) do
 		local target = QUANTITY_TARGETS[key]
+		if key == "seconds" and inPlan.Survival then
+			target = { "Survival", "seconds" }
+		end
 		if target then
 			set(target[1], target[2], value, "quantité demandée")
 		end
+		if key == "enemies" then
+			set("Zombies", "count", value, "quantité demandée")
+		end
+	end
+	return out
+end
+
+-- Ajustements quand des idées se combinent : le jeu doit rester gagnable et cohérent.
+function PlanningEngine:_balance(analysis, inPlan, set)
+	if inPlan.Enemies and inPlan.Parkour then
+		set("Parkour", "deadly", 0) -- les ennemis rôdent au sol : il doit être praticable
+	end
+	if inPlan.RisingLava then
+		set("Enemies", "mustKill", 0) -- la lave recouvre les ennemis
+	end
+	if inPlan.Survival then
+		set("Enemies", "mustKill", 0)
+		set("Enemies", "boss", 0)
+	end
+	if inPlan.Maze and table.find(analysis.constraints or {}, "Twist:Boss") then
+		set("Combat", "armed", 1)
+	end
+	if table.find(analysis.goals or {}, "ReachGoal") then
+		set("Progression", "goalZone", 1)
+	end
+	-- sans arrivée, il faut un autre moyen de gagner
+	if not (inPlan.Enemies or inPlan.Survival or inPlan.Shops) then
+		set("Progression", "goalZone", 1)
+	end
+end
+
+-- Recette + demandes du joueur - retraits. Renvoie la liste des mécaniques voulues.
+function PlanningEngine:_fromRecipe(recipe, requested, analysis, notes)
+	local excluded = {}
+	for _, c in ipairs(analysis.constraints or {}) do
+		local id = c:match("^Exclude:(%w+)$")
+		if id then
+			excluded[id] = true
+		end
+	end
+	local function blocked(id)
+		if excluded[id] then
+			return true
+		end
+		local def = self._registry:Get(id)
+		for _, dep in ipairs(def and def.dependencies or {}) do
+			if blocked(dep) then
+				return true
+			end
+		end
+		return false
+	end
+	local out = {}
+	local function add(id)
+		if table.find(out, id) or not self._registry:Has(id) or blocked(id) then
+			return
+		end
+		if recipe.closed and (id == "Parkour" or id == "Checkpoints") then
+			table.insert(notes, ("%s ne va pas avec ce genre de jeu (%s)."):format(id, recipe.label))
+			return
+		end
+		table.insert(out, id)
+	end
+	for _, id in ipairs(recipe.mechanics) do
+		add(id)
+	end
+	for _, id in ipairs(requested) do
+		add(id)
+	end
+	local quantities = analysis.quantities or {}
+	if quantities.seconds and not table.find(out, "Survival") then
+		add("Timer")
+	end
+	if quantities.collectibles then
+		add("Collectibles")
 	end
 	return out
 end
@@ -114,6 +233,14 @@ function PlanningEngine:CreatePlan(analysis, mode)
 		else
 			table.insert(notes, "Mécanique ignorée (absente du registre) : " .. m.id)
 		end
+	end
+
+	-- Genre de mini-jeu : cité, sinon choisi d'après l'idée (jamais de question)
+	local recipe = nil
+	if isComplete and (analysis.recipe or analysis.seedText) then
+		recipe = Recipes.Get(analysis.recipe) or Recipes.Fallback(analysis.seedText)
+		requested = self:_fromRecipe(recipe, requested, analysis, notes)
+		table.insert(notes, ("Genre : %s — %s."):format(recipe.label, recipe.pitch))
 	end
 
 	-- Base minimale jouable
@@ -209,7 +336,7 @@ function PlanningEngine:CreatePlan(analysis, mode)
 	})
 
 	-- Réglages demandés dans la conversation : difficulté, durée, quantités explicites.
-	local overrides = self:_paramOverrides(analysis, order, notes)
+	local overrides = self:_paramOverrides(analysis, order, notes, recipe)
 
 	-- Décor : première contrainte "Theme:X" (validée par GameBuilder, qui ignore un thème inconnu)
 	local theme = nil
@@ -222,10 +349,19 @@ function PlanningEngine:CreatePlan(analysis, mode)
 		end
 	end
 
+	if recipe and not theme then
+		theme = Recipes.Theme(recipe, analysis.seedText)
+	end
+
 	local score = #order + 2 * #(analysis.unknownFeatures or {}) + unbuildable
 	return {
 		mode = mode,
-		title = analysis.genre and ("Jeu " .. analysis.genre) or "Jeu généré",
+		title = recipe and Recipes.Title(recipe, theme, analysis.seedText)
+			or analysis.genre and ("Jeu " .. analysis.genre)
+			or "Jeu généré",
+		recipe = recipe and recipe.id,
+		pitch = recipe and recipe.pitch,
+		scenery = recipe ~= nil,
 		mechanics = order,
 		steps = steps,
 		complexity = analysis.complexity,

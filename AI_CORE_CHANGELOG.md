@@ -72,3 +72,11 @@
 - 8 868 pièces (5 901 avant), 75 lumières (79 avant).
 - **Non vérifié** : place publiée avec les décors Blender, fluidité sur un vrai téléphone.
 - **Publié le 2026-12-22 : version 16** de la place `100553233811972` (`Published`, commit 3013537, `RobloxAIStudio_test53.rbxl`). Expérience toujours privée. Pas encore contrôlé en jeu dans la place publiée.
+
+## 0.5.17 — 2026-12-22 — bonus, pouvoirs et progression
+- Chaque jeu généré avec un parcours (3 plateformes ou plus) reçoit 3 trampolines, 3 étoiles bonus en hauteur et 1 à 4 pouvoirs (vitesse, aimant, bouclier), posés par `Engines/Extras`. Les jeux déjà sauvegardés en profitent à leur reconstruction.
+- `AdventureRuntime` : score avec combo (jusqu'à x5), pouvoirs, bouclier avec répit de 2,5 s ; `onWin(player, run)` à la victoire.
+- Côté joueur : ruée au niveau 2 (F, R1, bouton tactile ; `AI_CORE_Abilities`), double saut au niveau 4 (`AI_CORE_JumpAssist`), points qui s'envolent, écran de fin à 3 étoiles (`AI_CORE_Progress`).
+- Progression sauvegardée dans le profil (`progress`) : 30 niveaux, récompenses en DevBux, 7 traînées, 3 quêtes par jour, cadeau du jour. XP réduite quand on refait le même jeu le même jour. Application « Progrès » en ville et au PC. Règles : `ProgressRules` ; serveur : `ProgressService`, `ProgressNet`.
+- Vérifié : 191 tests, 0 échec (dont 17 de `ProgressTests`) ; stylua, selene 0/0. Play : trampolines, pouvoirs, bouclier, ruée (clavier et appui tactile simulé), double saut, écran de fin, Rejouer, quêtes, cadeau et traînée ; mise en page sur iPhone 17 Pro simulé.
+- **Non vérifié** : sauvegarde réelle (DataStore absent en local), manette, tablette après le déplacement du bouton « Ruée », sons, vrai téléphone, triche sur les déplacements (saut et ruée sont calculés côté joueur). **Non publié.**

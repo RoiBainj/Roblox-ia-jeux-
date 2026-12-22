@@ -45,6 +45,7 @@ local function badge(part, text)
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "Badge"
 	gui.Size = UDim2.fromScale(2.6, 2.6)
+	gui.StudsOffset = Vector3.new(0, 2.2, 0) -- au-dessus de la boule
 	gui.LightInfluence = 0
 	gui.MaxDistance = 120
 	local label = Instance.new("TextLabel")
@@ -100,6 +101,7 @@ function Extras.Apply(ctx)
 			Color3.fromRGB(255, 214, 70),
 			Tags.Bonus
 		)
+		star.Shape = Enum.PartType.Ball
 		ghost(star)
 		star:SetAttribute("AIC_Index", k)
 		badge(star, "⭐")
