@@ -456,7 +456,7 @@ local function dressFacade(model, cf, accent, index)
 end
 
 -- Parvis : jardinières, vitrine à trophées et visiteurs.
-local function forecourt(model, cf, accent, index)
+local function forecourt(model, cf, index)
 	local function at(x, y, z)
 		return cf * CFrame.new(x, y, z)
 	end
@@ -835,7 +835,7 @@ function StudioBuilder.build(parent, index, count)
 	model:SetAttribute("AIC_StudioStyle", style)
 	rooftop(model, cf, accent, index)
 	dressFacade(model, cf, accent, index)
-	forecourt(model, cf, accent, index)
+	forecourt(model, cf, index)
 
 	-- ascenseur extérieur vers la terrasse du toit (arrière droit) + passerelle + garde-corps
 	local EX, EZ = 39, 36

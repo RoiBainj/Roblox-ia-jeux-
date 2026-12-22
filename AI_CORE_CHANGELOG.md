@@ -55,3 +55,9 @@
 - Vérifié : 156 tests réussis, 0 échec ; stylua, selene 0/0 ; vrais clics sur ordinateur (ville, Assistant, dock) ; mise en page sur iPhone 7 simulé. Ensuite, seule la largeur de 4 boutons a changé (+8 px, contrôlée en direct).
 - **Non vérifié** : images et sons dans la place publiée, vrai téléphone, pose « fête » en fin de génération (la sauvegarde manque en local, donc « à revoir »).
 - **Publié le 2026-12-22 : version 14** de la place `100553233811972` (`Published`, commit a692c12, `RobloxAIStudio_test49.rbxl`). Expérience toujours privée. Pas encore contrôlé en jeu dans la place publiée.
+
+## 0.5.15 — 2026-12-22 — store « Jeux » : jouer aux jeux de tout le monde
+- Bouton « Jeux » en ville et application au PC : à la une, rangées (dont nouveautés et mieux notés), recherche, filtres par décor, fiche d'un jeu (jouer, pouces, avis, signaler), page d'un créateur, abonnements. Affiches dessinées par décor (`StorePosters`).
+- Serveur (`Store/`) : catalogue partagé entre serveurs (`AIC_Store_v1`), jeux rejoués dans 8 zones à part même si le créateur est absent. Voter ou écrire un avis demande d'avoir joué ; jamais sur son propre jeu ; avis filtrés.
+- Vérifié en Studio : 174 tests réussis (dont 18 du store) ; Play avec 8 jeux de démonstration : jouer, quitter, fiche rouverte, pouce, abonnement, avis ; accueil et fiche sur iPhone simulé en paysage.
+- **Non vérifié** : DataStore réel, deux joueurs ou deux serveurs réels, recherche au clavier, pages créateur et « Suivis » à l'écran, vrai téléphone, icônes des jeux (ne se chargent pas en place locale). **Non publié.**
