@@ -70,4 +70,5 @@
 - Corrigé : le garde-corps en verre du toit masquait le bas des enseignes des studios ; fentes d'herbe entre les dalles de la route.
 - Vérifié en Studio : 174 tests, 0 échec ; invites, portes, ascenseurs, sièges et bases identiques à avant (371 éléments : mêmes noms, attributs et positions). En Play : 2 escaliers montés et descendus, entrée à pied dans les 12 studios, transport, ascenseur, 4 boutons, création et lancement d'un jeu.
 - 8 868 pièces (5 901 avant), 75 lumières (79 avant).
-- **Non publié. Non vérifié** : place publiée avec les décors Blender, fluidité sur un vrai téléphone.
+- **Non vérifié** : place publiée avec les décors Blender, fluidité sur un vrai téléphone.
+- **Publié le 2026-12-22 : version 16** de la place `100553233811972` (`Published`, commit 3013537, `RobloxAIStudio_test53.rbxl`). Expérience toujours privée. Pas encore contrôlé en jeu dans la place publiée.
