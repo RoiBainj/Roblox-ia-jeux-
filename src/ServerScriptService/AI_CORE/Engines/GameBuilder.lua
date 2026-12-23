@@ -230,6 +230,7 @@ function GameBuilder:Build(structure)
 	container.Name = structure.requestId
 	container:SetAttribute("AIC_RequestId", structure.requestId)
 	container:SetAttribute("AIC_UserId", structure.userId)
+	container:SetAttribute("AIC_Title", structure.title)
 	container:SetAttribute("AIC_GameKey", tostring(structure.seed)) -- le même à chaque reconstruction
 	container.Parent = self:_root()
 

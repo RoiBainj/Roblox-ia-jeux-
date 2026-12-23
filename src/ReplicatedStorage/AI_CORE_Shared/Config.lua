@@ -51,6 +51,7 @@ local Config = {
 	StoreRefreshSeconds = 60, -- envoi et relecture du catalogue commun
 
 	-- Jeux générés : guidage et retours (côté client, local au joueur)
+	BriefSeconds = 3, -- carte du but à l'entrée d'un jeu : ni danger ni chrono pendant ce temps
 	GuideBeamEnabled = true, -- trait lumineux vers le prochain objectif ; false pour le test d'onboarding à l'aveugle
 	GameFXEnabled = true, -- objets qui flottent, éclats au ramassage, flash de point de contrôle, sons de jeu
 

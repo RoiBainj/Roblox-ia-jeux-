@@ -23,6 +23,10 @@
 	                  (ancien mode, un seul jeu), tous les joueurs le rejoignent.
 	  - Réapparition : après une mort, le joueur revient sur son point de contrôle, sinon sur le
 	                  départ du jeu (le point d'apparition Roblox est la place centrale du hub).
+	  - Carte du but : à l'entrée (enter), le joueur est tenu au départ Config.BriefSeconds, sans danger,
+	                  sans chrono et sans rien ramasser, puis sa partie commence (Ready la ferme avant).
+	  - Modifier     : SetEditing(createur, true) le tient au départ sans limite de temps, même si son
+	                  jeu est reconstruit, jusqu'à SetEditing(createur, false) ou son départ du jeu.
 	  - Bonus       : 3 étoiles en hauteur ; Pouvoirs : vitesse, aimant, bouclier (Engines/Extras).
 	                  Un pouvoir pris revient pour ce joueur après POWER_RETURN secondes.
 	  - Score       : chaque objet vaut 10 × le multiplicateur (ramassages rapprochés).
@@ -37,6 +41,8 @@
 		AdventureRuntime.JoinPlayer(container, player) -> (true) | (false, message)
 		AdventureRuntime.LeavePlayer(player) -> boolean
 		AdventureRuntime.PlayersIn(container) -> { player }
+		AdventureRuntime.Ready(player) -> boolean                 ferme la carte du but
+		AdventureRuntime.SetEditing(player, on) -> (true) | (false, message)
 		AdventureRuntime.GetController(container) -> controller?   (tests : appels directs des règles,
 			avec un « joueur » simulé qui n'a besoin que de SetAttribute/GetAttribute)
 ]]
@@ -47,6 +53,7 @@ local RunService = game:GetService("RunService")
 local StarterPlayer = game:GetService("StarterPlayer")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("AI_CORE_Shared")
+local Config = require(Shared:WaitForChild("Config"))
 local Constants = require(Shared:WaitForChild("Constants"))
 local GameFeel = require(Shared:WaitForChild("GameFeel"))
 local Rules = require(Shared:WaitForChild("ProgressRules"))
@@ -58,6 +65,8 @@ local AdventureRuntime = {}
 
 local active = {} -- liste des contrôleurs démarrés (le plus récent en dernier)
 local currentOf = {} -- [player] = contrôleur du jeu auquel il joue (un seul à la fois)
+-- [player] = true : modifie son jeu ; hors du contrôleur, car une modification reconstruit le jeu
+local editing = setmetatable({}, { __mode = "k" })
 
 local MAGNET_RADIUS = 5 -- studs : un objet frôlé est ramassé
 local MAGNET_BOOST_RADIUS = 16 -- avec le pouvoir Aimant
@@ -263,13 +272,81 @@ function AdventureRuntime.Start(container)
 		clearPowers(player, s)
 	end
 
+	-- ------------------------------------------------ joueur tenu au départ (carte du but, Modifier)
+
+	local function rootOf(player)
+		local character = isRealPlayer(player) and player.Character
+		return character and character:FindFirstChild("HumanoidRootPart")
+	end
+
+	-- immobile, et ni chrono ni lave à l'écran ; à refaire pour chaque nouveau personnage
+	local function freeze(player)
+		local root = rootOf(player)
+		if root then
+			root.Anchored = true
+		end
+		player:SetAttribute(Attr.RunStart, nil)
+		player:SetAttribute(Attr.Lava, nil)
+	end
+
+	local function unfreeze(player, s)
+		if s.heldUntil then
+			s.heldUntil = nil
+			local root = rootOf(player)
+			if root then
+				root.Anchored = false
+			end
+		end
+	end
+
+	local function hold(player, s)
+		local edits = editing[player] == true
+		s.heldUntil = edits and math.huge or now() + Config.BriefSeconds
+		player:SetAttribute(Attr.Editing, edits or nil)
+		player:SetAttribute(Attr.Brief, not edits and s.heldUntil or nil)
+		freeze(player)
+	end
+
+	-- entrée d'un joueur : au départ, le temps de lire le but (sans limite s'il modifie son jeu)
+	function controller.enter(player)
+		if container:GetAttribute("AIC_UserId") ~= player.UserId then
+			editing[player] = nil
+		end
+		local s = controller.initPlayer(player)
+		teleport(player, spawn)
+		hold(player, s)
+		return s
+	end
+
+	-- le créateur passe en mode Modifier au milieu d'une partie
+	function controller.edit(player)
+		local s = states[player]
+		resetRun(player, s)
+		teleport(player, spawn)
+		hold(player, s)
+	end
+
+	-- la partie commence vraiment
+	function controller.release(player)
+		local s = states[player]
+		if not s or not s.heldUntil then
+			return false
+		end
+		unfreeze(player, s)
+		player:SetAttribute(Attr.Brief, nil)
+		player:SetAttribute(Attr.Editing, nil)
+		resetRun(player, s)
+		teleport(player, spawn)
+		return true
+	end
+
 	function controller.stateOf(player)
 		return states[player]
 	end
 
 	function controller.died(player)
 		local s = states[player]
-		if not s or s.won then
+		if not s or s.won or s.heldUntil then
 			return
 		end
 		s.deaths += 1
@@ -322,6 +399,9 @@ function AdventureRuntime.Start(container)
 				if mode then
 					mode.spawned(player, character, target and target.Position)
 				end
+				if s.heldUntil then
+					freeze(player)
+				end
 			end
 		end)
 	end
@@ -345,6 +425,7 @@ function AdventureRuntime.Start(container)
 		player:SetAttribute(Attr.ParSeconds, timerEnabled and parSeconds or nil)
 		player:SetAttribute(Attr.BestTime, nil)
 		player:SetAttribute(Attr.Theme, theme)
+		player:SetAttribute(Attr.Title, container:GetAttribute("AIC_Title"))
 		if isRealPlayer(player) then
 			table.insert(
 				s.connections,
@@ -370,6 +451,7 @@ function AdventureRuntime.Start(container)
 		if s.diedConnection then
 			s.diedConnection:Disconnect()
 		end
+		unfreeze(player, s)
 		endSpeed(s)
 		applyBaseSpeed(player, 1)
 		if mode then
@@ -398,16 +480,14 @@ function AdventureRuntime.Start(container)
 	end
 
 	function controller.join(player)
-		controller.initPlayer(player)
-		teleport(player, spawn)
-		toast(player, "Bienvenue dans le jeu ! " .. objective)
+		controller.enter(player)
 		return true
 	end
 
 	function controller.collect(player, part)
 		local s = states[player]
 		local index = part:GetAttribute("AIC_Index")
-		if not s or index == nil or s.taken[index] then
+		if not s or s.heldUntil or index == nil or s.taken[index] then
 			return false
 		end
 		s.taken[index] = true
@@ -450,7 +530,7 @@ function AdventureRuntime.Start(container)
 	function controller.takeBonus(player, part)
 		local s = states[player]
 		local index = part:GetAttribute("AIC_Index")
-		if not s or s.won or index == nil or s.bonus[index] then
+		if not s or s.won or s.heldUntil or index == nil or s.bonus[index] then
 			return false
 		end
 		s.bonus[index] = true
@@ -466,7 +546,7 @@ function AdventureRuntime.Start(container)
 		local s = states[player]
 		local index, kind = part:GetAttribute("AIC_Index"), part:GetAttribute("AIC_Kind")
 		local power = Rules.POWERS[kind]
-		if not s or s.won or not power or index == nil or s.powersTaken[index] then
+		if not s or s.won or s.heldUntil or not power or index == nil or s.powersTaken[index] then
 			return false
 		end
 		s.powersTaken[index] = now() + POWER_RETURN
@@ -486,6 +566,9 @@ function AdventureRuntime.Start(container)
 			return
 		end
 		local t, changed = now(), false
+		if s.heldUntil and t >= s.heldUntil then
+			controller.release(player) -- carte lue : la partie commence
+		end
 		for kind, untilTime in pairs(s.powers) do
 			if untilTime > 0 and t >= untilTime then
 				s.powers[kind] = nil
@@ -516,7 +599,7 @@ function AdventureRuntime.Start(container)
 		if not s then
 			return true
 		end
-		if now() < s.safeUntil then
+		if s.heldUntil or now() < s.safeUntil then
 			return false
 		end
 		if s.powers.Shield then
@@ -532,7 +615,7 @@ function AdventureRuntime.Start(container)
 	function controller.reachCheckpoint(player, part)
 		local s = states[player]
 		local order = part:GetAttribute("AIC_Order") or 0
-		if not s or s.won or order <= s.checkpoint then
+		if not s or s.won or s.heldUntil or order <= s.checkpoint then
 			return false
 		end
 		if part:GetAttribute("AIC_Gate") and order > s.checkpoint + 1 then
@@ -561,7 +644,7 @@ function AdventureRuntime.Start(container)
 	-- jeu sans arrivée : gagné dès que tous les objectifs sont remplis
 	function controller.check(player)
 		local s = states[player]
-		if #goals > 0 or not s or s.won or missing(player, s) then
+		if #goals > 0 or not s or s.won or s.heldUntil or missing(player, s) then
 			return false
 		end
 		if required == 0 and (not mode or #mode.objectives == 0) then
@@ -572,7 +655,7 @@ function AdventureRuntime.Start(container)
 
 	function controller.reachGoal(player)
 		local s = states[player]
-		if not s or s.won then
+		if not s or s.won or s.heldUntil then
 			return false
 		end
 		local reason = missing(player, s)
@@ -716,8 +799,7 @@ function AdventureRuntime.Start(container)
 	if ownerId then
 		local owner = Players:GetPlayerByUserId(ownerId)
 		if owner then
-			controller.initPlayer(owner)
-			teleport(owner, spawn)
+			controller.enter(owner)
 		end
 	else
 		for _, player in ipairs(Players:GetPlayers()) do
@@ -726,7 +808,13 @@ function AdventureRuntime.Start(container)
 		end
 		table.insert(connections, Players.PlayerAdded:Connect(controller.initPlayer))
 	end
-	table.insert(connections, Players.PlayerRemoving:Connect(controller.removePlayer))
+	table.insert(
+		connections,
+		Players.PlayerRemoving:Connect(function(player)
+			editing[player] = nil
+			controller.removePlayer(player)
+		end)
+	)
 
 	for _, part in ipairs(collectibles) do
 		table.insert(
@@ -753,7 +841,7 @@ function AdventureRuntime.Start(container)
 			local actors = {}
 			for player, s in pairs(states) do
 				local humanoid, root = characterOf(player)
-				if root and not s.won then
+				if root and not s.won and not s.heldUntil then
 					table.insert(actors, { player = player, position = root.Position, humanoid = humanoid })
 				end
 			end
@@ -885,10 +973,33 @@ end
 
 function AdventureRuntime.LeavePlayer(player)
 	local controller = currentOf[player]
+	editing[player] = nil
 	if not controller then
 		return false
 	end
 	return controller.removePlayer(player)
+end
+
+-- « J'ai lu » : la carte du but se ferme tout de suite.
+function AdventureRuntime.Ready(player)
+	local controller = currentOf[player]
+	return controller ~= nil and not editing[player] and controller.release(player)
+end
+
+-- « Modifier » / « Tester » : pour le créateur, dans son propre jeu.
+function AdventureRuntime.SetEditing(player, on)
+	local controller = currentOf[player]
+	if not controller or controller.container:GetAttribute("AIC_UserId") ~= player.UserId then
+		return false, "Va d'abord dans ton jeu."
+	end
+	if on and not editing[player] then
+		editing[player] = true
+		controller.edit(player)
+	elseif not on and editing[player] then
+		editing[player] = nil
+		controller.release(player)
+	end
+	return true
 end
 
 function AdventureRuntime.PlayersIn(container)
