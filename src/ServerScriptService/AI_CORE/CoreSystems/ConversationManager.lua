@@ -17,9 +17,15 @@
 
 	API :
 		ConversationManager.new({ errors, config, promptEngine, registry, save?, clock?, idGenerator?, random? })
-		:Message(userId, text, conversationId?) -> (reply) | (nil, ErrorRecord)
+		:Message(userId, text, conversationId?, onlyIfChanged?) -> (reply) | (nil, ErrorRecord)
 			reply = { conversationId, title, action = "ask" | "build", prompt?, added = { turn... },
 			          detected = { ... } }
+			onlyIfChanged (robot de « Modifier ») : la phrase est retenue seulement si elle change le jeu.
+			reply.changes = { "Décor : Jungle → Glace", ... }, reply.lockedTheme? = décor à débloquer ;
+			sinon action = "ask" et reply.unchanged = true, avec understood (déjà le cas) ou refused (texte)
+		:Undo(userId, conversationId)          oublie la dernière retouche (sa construction a échoué)
+		:Adopt(userId, { projectId, title, prompt, theme }) -> conversationId   reprend un jeu construit
+		.themeUnlocked(userId, themeId) -> boolean   posé par le Core ; sans lui, tout est permis
 		:RecordResult(userId, conversationId, requestResult)   ajoute le résumé du jeu construit
 		:AddAssistant(userId, conversationId, text)
 		:GetProjectId(userId, conversationId) / :SetProjectId(userId, conversationId, projectId)
@@ -249,14 +255,21 @@ end
 
 -- ------------------------------------------------------------------------------ analyse / questions
 
+-- La première phrase donne au jeu son nom et son décor : les retouches les plus anciennes partent avant elle.
+function ConversationManager:_remember(conv, text)
+	table.insert(conv.brief, text)
+	while #conv.brief > self._config.MaxBriefMessages do
+		table.remove(conv.brief, 2)
+	end
+end
+
 function ConversationManager:_effectivePrompt(conv)
 	local parts = {}
 	for _, m in ipairs(conv.brief) do
 		table.insert(parts, (m:gsub("[%.%s]+$", "")))
 	end
-	-- garde les messages les plus récents si la demande dépasse la limite
 	while #parts > 1 and #table.concat(parts, ". ") > self._config.MaxPromptLength do
-		table.remove(parts, 1)
+		table.remove(parts, #parts > 2 and 2 or 1)
 	end
 	local prompt = table.concat(parts, ". ")
 	return prompt:sub(-self._config.MaxPromptLength)
@@ -529,8 +542,8 @@ function ConversationManager:_planText(d)
 	return table.concat(lines, "\n")
 end
 
--- Ce qui change entre deux versions du jeu (avant → après).
-function ConversationManager:_diffText(before, after)
+-- Ce qui change entre deux versions du jeu (avant → après) -> { phrases }, { mécaniques refusées }
+function ConversationManager:_diff(before, after)
 	local changes = {}
 	local had = {}
 	for _, id in ipairs(before.mechanics or {}) do
@@ -538,7 +551,7 @@ function ConversationManager:_diffText(before, after)
 	end
 	for _, id in ipairs(after.mechanics) do
 		if not had[id] then
-			table.insert(changes, "• Ajout : " .. self:_mechanicName(id))
+			table.insert(changes, "Ajout : " .. self:_mechanicName(id))
 		end
 	end
 	local has, removed = {}, {}
@@ -556,40 +569,34 @@ function ConversationManager:_diffText(before, after)
 		end
 	end
 	for id in pairs(removed) do
-		table.insert(changes, "• Retrait : " .. self:_mechanicName(id))
+		table.insert(changes, "Retrait : " .. self:_mechanicName(id))
 	end
 	-- anciennes conversations : genre de mini-jeu non mémorisé
 	if before.recipe and after.recipe ~= before.recipe then
 		table.insert(
 			changes,
-			("• Type de jeu : %s → %s"):format(Recipes.Get(before.recipe).label, Recipes.Get(after.recipe).label)
+			("Type de jeu : %s → %s"):format(Recipes.Get(before.recipe).label, Recipes.Get(after.recipe).label)
 		)
 	end
 	if after.boss and not before.boss then
-		table.insert(changes, "• Ajout : un boss")
+		table.insert(changes, "Ajout : un boss")
 	end
 	if after.length ~= before.length and after.length then
-		table.insert(changes, ("• Durée : %s → %s"):format(before.length or "normale", after.length))
+		table.insert(changes, ("Durée : %s → %s"):format(before.length or "normale", after.length))
 	end
 	if after.theme ~= before.theme and after.theme then
 		table.insert(
 			changes,
-			("• Décor : %s → %s"):format(
-				before.theme and themeName(before.theme) or "aucun",
-				themeName(after.theme)
-			)
+			("Décor : %s → %s"):format(before.theme and themeName(before.theme) or "aucun", themeName(after.theme))
 		)
 	end
 	if after.difficulty ~= before.difficulty and after.difficulty then
-		table.insert(changes, ("• Difficulté : %s → %s"):format(before.difficulty or "normale", after.difficulty))
+		table.insert(changes, ("Difficulté : %s → %s"):format(before.difficulty or "normale", after.difficulty))
 	end
 	for _, k in ipairs(QUANTITY_ORDER) do
 		local a, b = (before.quantities or {})[k], after.quantities[k]
 		if b and a ~= b then
-			table.insert(
-				changes,
-				("• %s : %s → %d"):format(QUANTITY_LABEL[k], a and tostring(a) or "par défaut", b)
-			)
+			table.insert(changes, ("%s : %s → %d"):format(QUANTITY_LABEL[k], a and tostring(a) or "par défaut", b))
 		end
 	end
 	local refused = {}
@@ -597,6 +604,14 @@ function ConversationManager:_diffText(before, after)
 		if not table.find(before.refused or {}, id) then
 			table.insert(refused, id)
 		end
+	end
+	return changes, refused
+end
+
+function ConversationManager:_diffText(before, after)
+	local changes, refused = self:_diff(before, after)
+	for i, change in ipairs(changes) do
+		changes[i] = "• " .. change
 	end
 	if #refused > 0 then
 		local text = self:_refusedText({ refused = refused })
@@ -636,7 +651,7 @@ end
 
 -- ------------------------------------------------------------------------------ API
 
-function ConversationManager:Message(userId, text, conversationId)
+function ConversationManager:Message(userId, text, conversationId, onlyIfChanged)
 	if type(userId) ~= "number" or userId <= 0 then
 		return nil, self:_err(Code.InvalidPlayer, "Joueur invalide.")
 	end
@@ -669,6 +684,9 @@ function ConversationManager:Message(userId, text, conversationId)
 		self:_bucket(userId)[id] = conv
 		self:_evict(userId)
 	end
+	if onlyIfChanged then
+		return self:_retouch(conv, text)
+	end
 
 	local added = {}
 	table.insert(added, self:_addTurn(conv, "user", text))
@@ -692,10 +710,7 @@ function ConversationManager:Message(userId, text, conversationId)
 	end
 
 	if not go then
-		table.insert(conv.brief, text)
-		while #conv.brief > self._config.MaxBriefMessages do
-			table.remove(conv.brief, 1)
-		end
+		self:_remember(conv, text)
 	end
 
 	local invented = nil
@@ -740,6 +755,98 @@ function ConversationManager:Message(userId, text, conversationId)
 	conv.lastDetected = detected
 	table.insert(added, self:_addTurn(conv, "assistant", message))
 	return reply
+end
+
+function ConversationManager:_analyze(conv)
+	local prompt = self:_effectivePrompt(conv)
+	local analysis = self._prompt:Analyze(prompt, self._registry:GetKeywordCatalog())
+	return analysis and self:_detect(analysis), prompt
+end
+
+local function decor(themeId)
+	return "décor " .. (Recipes.ThemeWord(themeId) or "")
+end
+
+function ConversationManager:_retouch(conv, text)
+	local before = { brief = table.clone(conv.brief), lastDetected = conv.lastDetected or {} }
+	local reply = { conversationId = conv.id, title = conv.title, action = "ask", added = {} }
+	self:_remember(conv, text)
+	local detected, prompt = self:_analyze(conv)
+	-- décor à débloquer : le jeu garde le sien
+	local wanted, current = detected and detected.theme, before.lastDetected.theme
+	if wanted and wanted ~= current and self.themeUnlocked and not self.themeUnlocked(conv.userId, wanted) then
+		reply.lockedTheme = wanted
+		if current then
+			self:_remember(conv, decor(current))
+			detected, prompt = self:_analyze(conv)
+		end
+	end
+	local changes, refused = {}, {}
+	if detected then
+		changes, refused = self:_diff(before.lastDetected, detected)
+	end
+	reply.changes = changes
+	reply.refused = #refused > 0 and self:_refusedText({ refused = refused }) or nil
+	if #changes == 0 then
+		conv.brief = before.brief
+		local alone = self._prompt:Analyze(text, self._registry:GetKeywordCatalog())
+		reply.unchanged = true
+		reply.understood = alone ~= nil
+			and (#alone.mechanics + #alone.constraints > 0 or alone.recipe ~= nil or next(alone.quantities) ~= nil)
+		return reply
+	end
+	table.insert(reply.added, self:_addTurn(conv, "user", text))
+	table.insert(reply.added, self:_addTurn(conv, "assistant", table.concat(changes, "\n")))
+	conv.undo = before
+	conv.lastDetected = detected
+	reply.action = "build"
+	reply.prompt = prompt
+	return reply
+end
+
+function ConversationManager:Undo(userId, conversationId)
+	local conv = self:_bucket(userId)[conversationId]
+	if conv and conv.undo then
+		conv.brief, conv.lastDetected, conv.undo = conv.undo.brief, conv.undo.lastDetected, nil
+	end
+end
+
+-- Le jeu construit fait foi (sa demande enregistrée, son vrai décor), pas une ancienne discussion :
+-- elle peut avoir été effacée, ou être en avance sur un jeu dont la construction a échoué.
+function ConversationManager:Adopt(userId, project)
+	local conv
+	for _, c in pairs(self:_bucket(userId)) do
+		if
+			c.projectId == project.projectId
+			and (c.adopted == project.prompt or self:_effectivePrompt(c) == project.prompt)
+		then
+			conv = c
+			break
+		end
+	end
+	if not conv then
+		local now = self._clock()
+		conv = {
+			id = self._newId(),
+			userId = userId,
+			title = tostring(project.title):sub(1, 40),
+			turns = {},
+			brief = { project.prompt },
+			projectId = project.projectId,
+			createdAt = now,
+			updatedAt = now,
+		}
+		self:_bucket(userId)[conv.id] = conv
+		self:_evict(userId)
+	end
+	conv.builds = math.max(1, conv.builds or 0)
+	conv.adopted = project.prompt
+	conv.lastDetected = self:_analyze(conv) or {}
+	if conv.lastDetected.theme and project.theme and conv.lastDetected.theme ~= project.theme then
+		self:_remember(conv, decor(project.theme)) -- demandé mais pas débloqué quand le jeu a été construit
+	end
+	conv.lastDetected.theme = project.theme or conv.lastDetected.theme
+	return conv.id
 end
 
 function ConversationManager:AddAssistant(userId, conversationId, text)

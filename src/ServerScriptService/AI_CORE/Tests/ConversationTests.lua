@@ -256,5 +256,20 @@ return function()
 		end)
 	end)
 
+	h:test("C14. Beaucoup de retouches : la première phrase reste (même nom, même genre)", function()
+		TestEnv.with(nil, function(env)
+			local conversations = env.deps.ConversationManager
+			local first = conversations:Message(2050, "Une tour dans la jungle", nil)
+			local reply
+			for i = 1, 45 do
+				local text = i % 2 == 0 and "plus facile" or ("plus difficile, avec beaucoup d'obstacles numéro " .. i)
+				reply = conversations:Message(2050, text, first.conversationId)
+			end
+			h.eq(reply.prompt:sub(1, 23), "Une tour dans la jungle")
+			h.ok(#reply.prompt <= env.config.MaxPromptLength)
+			h.ok(reply.prompt:find("numéro 45", 1, true), "la dernière demande aussi")
+		end)
+	end)
+
 	return h
 end

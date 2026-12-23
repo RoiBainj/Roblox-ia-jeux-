@@ -636,6 +636,10 @@ function Recipes.Title(recipe, theme, seedText)
 	return suffix and (name .. " — " .. suffix) or name
 end
 
+function Recipes.ThemeWord(themeId)
+	return THEME_WORD[themeId]
+end
+
 -- Phrase qui redonne toujours ce genre, même à la suite d'une autre (le dernier genre cité gagne).
 -- random fait varier le nom du jeu d'une fois sur l'autre ; theme impose le décor.
 function Recipes.PromptFor(id, random, theme)

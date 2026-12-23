@@ -14,6 +14,7 @@
 		:Continue(player, leave?)           -> (ok, raison?, code?)   son jeu du terrain, sinon le plus récent
 		:Open(player, projectId, leave?)    -> (ok, raison?, code?)
 		:Projects(userId)                   -> { { projectId, name, updatedAt, finished } }   récent d'abord
+		:Modify(player, { order = "harder" | "easier" | "add" | "theme" } | { text })  -> (ok, phrase)   le robot
 		:State(userId)                      -> { ready, busy, hasGame, latest? } | nil (joueur parti)
 		.push(userId, kind, data)           posé par CreationNet : "Building" { origin }, "Built" { ok, text? }
 ]]
@@ -21,7 +22,9 @@
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("AI_CORE_Shared")
 local Constants = require(Shared:WaitForChild("Constants"))
 local Ideas = require(Shared:WaitForChild("CreateIdeas"))
+local Catalog = require(Shared:WaitForChild("CityCatalog"))
 local Recipes = require(script.Parent.Parent.Engines.Recipes)
+local ThemeGate = require(script.Parent.Parent.Economy.ThemeGate)
 
 local MAX_IDEA = 200 -- caractères
 local SURPRISE = "surprise"
@@ -36,7 +39,16 @@ local TEXT = {
 	unreadable = "Tes jeux n'ont pas pu être lus. Réessaie dans un instant, ou crée un nouveau jeu.",
 	notFound = "Ce projet est introuvable.",
 	notLoaded = "Ce jeu n'a pas pu être chargé. Réessaie dans un instant.",
+	nothingOpen = "Ouvre d'abord un de tes jeux.",
+	missed = "Je n'ai pas compris. Essaie « plus dur », « décor glace » ou « ajoute des ennemis ».",
+	same = "Ton jeu est déjà comme ça.",
+	kept = "Je n'ai pas réussi. Ton jeu n'a pas changé.",
+	noPieces = "Ce type de jeu n'a pas de pièces.",
+	maxPieces = "Ton jeu a déjà le maximum de pièces.",
+	locked = "Le décor %s est à débloquer dans la Boutique : j'ai mis %s.",
+	lockedKept = "Le décor %s est à débloquer dans la Boutique.",
 }
+local MORE_PIECES = 5
 
 local THEME_OF = {}
 for _, list in ipairs({ Ideas.MAIN, Ideas.MORE }) do
@@ -258,10 +270,10 @@ function CreationService:_onPlot(player, leave, failText, build)
 	return true, nil, nil, s, draft
 end
 
-function CreationService:_built(userId)
-	self.push(userId, "Built", { ok = true })
+function CreationService:_built(userId, text)
+	self.push(userId, "Built", { ok = true, text = text })
 	self:_pushState(userId)
-	return true
+	return true, text
 end
 
 function CreationService:Create(player, wish)
@@ -269,17 +281,24 @@ function CreationService:Create(player, wish)
 	if not prompt then
 		return false, reason
 	end
+	local result
 	local ok, why, code, s, draft = self:_onPlot(player, wish.leave == true, TEXT.failed, function()
-		return self:_generate(player, prompt)
+		local requestId
+		requestId, result = self:_generate(player, prompt)
+		return requestId
 	end)
 	if not ok then
 		return false, why, code
 	end
 	self:_touch(s, draft)
-	return self:_built(player.UserId)
+	local locked = result.lockedTheme
+	return self:_built(
+		player.UserId,
+		locked and TEXT.locked:format(ThemeGate.get(locked).name, ThemeGate.get(draft.theme).name) or nil
+	)
 end
 
--- Nouvelle conversation, donc nouveau projet. -> requestId construit, ou nil
+-- Nouvelle conversation, donc nouveau projet. -> (requestId, résultat) construit, ou nil
 function CreationService:_generate(player, prompt)
 	local mode = Constants.Modes.CompleteGame
 	local reply = self._core:Chat(player, prompt, nil, mode)
@@ -287,17 +306,21 @@ function CreationService:_generate(player, prompt)
 		-- « merci », « aide » : une phrase, pas une idée. Un jeu quand même.
 		reply = self._core:Chat(player, SURPRISE, reply.conversationId, mode)
 	end
-	local requestId = reply and reply.requestId
+	return self:_run(player, reply and reply.requestId)
+end
+
+-- Lance une demande acceptée. -> (requestId, résultat) si le jeu est sur le terrain, sinon nil
+function CreationService:_run(player, requestId)
 	if not requestId then
 		return nil
 	end
-	local ran, err = pcall(self._core.StartRequest, self._core, requestId, player)
+	local ran, request = pcall(self._core.StartRequest, self._core, requestId, player)
 	local draft = self._core:GetLastDraft(player.UserId)
 	if ran and draft and draft.requestId == requestId then
-		return requestId
+		return requestId, request.result
 	end
 	if not ran then
-		warn("[AI_CORE] Génération interrompue : " .. tostring(err))
+		warn("[AI_CORE] Génération interrompue : " .. tostring(request))
 	end
 	self._core:CancelRequest(requestId, player) -- sans effet si elle est déjà terminée
 	self._core:CleanupGame(requestId)
@@ -342,6 +365,118 @@ function CreationService:Continue(player, leave)
 		return false, s.unreadable and TEXT.unreadable or TEXT.noGame
 	end
 	return self:Open(player, onPlot or latest.projectId, leave)
+end
+
+-- ------------------------------------------------------------------------------ robot de « Modifier »
+
+-- Ordre ou phrase -> { text (à l'assistant), done(draft) (réponse), already? } | (nil, raison)
+function CreationService:_order(userId, draft, wish)
+	if wish.text ~= nil then
+		local text, reason = self:_prompt({ text = wish.text })
+		return text and { text = text }, reason
+	end
+	local recipe = Recipes.Get(draft.recipe)
+	-- le dernier genre cité gagne : le redire garde celui du jeu, quelle que soit la suite
+	local genre = recipe and Recipes.PromptFor(recipe.id) .. ", " or ""
+	if wish.order == "harder" or wish.order == "easier" then
+		local hard = wish.order == "harder"
+		return {
+			text = genre .. (hard and "plus difficile" or "plus facile"),
+			already = hard and "Ton jeu est déjà au plus dur." or "Ton jeu est déjà au plus facile.",
+			done = function()
+				return hard and "C'est fait : ton jeu est plus dur." or "C'est fait : ton jeu est plus facile."
+			end,
+		}
+	elseif wish.order == "add" then
+		if recipe and Recipes.Refuses(recipe, "Collectibles") then
+			return nil, TEXT.noPieces
+		end
+		local max = self._core:MaxPieces()
+		if draft.pieces >= max then
+			return nil, TEXT.maxPieces
+		end
+		return {
+			text = ("%s%d pièces à ramasser"):format(genre, math.min(draft.pieces + MORE_PIECES, max)),
+			done = function(new)
+				return ("C'est fait : %d pièces à ramasser."):format(new.pieces)
+			end,
+		}
+	elseif wish.order == "theme" then
+		local profile, unlocked = self._bloxhub:GetProfile(userId), {}
+		for _, theme in ipairs(Catalog.Themes) do
+			if ThemeGate.isUnlocked(theme.id, profile) then
+				table.insert(unlocked, theme.id)
+			end
+		end
+		local at = table.find(unlocked, draft.theme) or 0
+		return {
+			text = genre .. "décor " .. Recipes.ThemeWord(unlocked[at % #unlocked + 1]),
+			done = function(new)
+				return ("C'est fait : nouveau décor, %s."):format(ThemeGate.get(new.theme).name)
+			end,
+		}
+	end
+	return nil, TEXT.missed
+end
+
+function CreationService:Modify(player, wish)
+	local userId = player.UserId
+	local s = self:_session(player)
+	local draft = self._core:GetLastDraft(userId)
+	local index = self._hub:GetBaseIndex(userId)
+	if s.busy then
+		return false, TEXT.busy
+	elseif not (draft and index) then
+		return false, TEXT.nothingOpen
+	end
+	local order, reason = self:_order(userId, draft, type(wish) == "table" and wish or {})
+	if not order then
+		return false, reason
+	end
+	s.busy = true
+	local ran, ok, text = pcall(self._modify, self, player, draft, order)
+	s.busy = false
+	if not ran then
+		warn("[AI_CORE] Robot : " .. tostring(ok))
+		ok, text = false, TEXT.kept
+	end
+	if self._sessions[userId] ~= s or self._hub:GetBaseIndex(userId) ~= index then
+		self._core:ClearPlot(userId) -- parti, ou studio quitté, pendant la construction
+		return false, TEXT.gone
+	end
+	if ok then
+		self:_touch(s, self._core:GetLastDraft(userId))
+	end
+	self:_pushState(userId)
+	return ok, text
+end
+
+function CreationService:_modify(player, draft, order)
+	local reply = self._core:Retouch(player, order.text)
+	if not reply then
+		return false, TEXT.kept
+	end
+	local locked = reply.lockedTheme and TEXT.lockedKept:format(ThemeGate.get(reply.lockedTheme).name)
+	if reply.unchanged then
+		return false, locked or reply.refused or order.already or (reply.understood and TEXT.same or TEXT.missed)
+	end
+	if not self:_run(player, reply.requestId) then
+		self._core:UndoRetouch(player, reply.conversationId)
+		return false, self:_restore(player.UserId, draft)
+	end
+	if order.done then
+		return true, order.done(self._core:GetLastDraft(player.UserId))
+	end
+	return true, "C'est fait. " .. table.concat(reply.changes, " ; ") .. "." .. (locked and (" " .. locked) or "")
+end
+
+-- La nouvelle version n'a pas tenu : l'ancienne revient si elle avait déjà quitté le terrain.
+function CreationService:_restore(userId, draft)
+	if self._core:HasGame(userId) then
+		return TEXT.kept
+	end
+	local name = self._bloxhub:PublishedName(userId, draft.projectId)
+	return self._core:BuildProjectOnPlot(userId, draft.projectId, name) and TEXT.kept or TEXT.notLoaded
 end
 
 return CreationService

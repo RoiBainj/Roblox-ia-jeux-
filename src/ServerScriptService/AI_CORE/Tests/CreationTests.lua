@@ -4,6 +4,7 @@
 local TestHarness = require(script.Parent.TestHarness)
 local TestEnv = require(script.Parent.TestEnv)
 local AdventureRuntime = require(script.Parent.Parent.Runtime.AdventureRuntime)
+local ThemeGate = require(script.Parent.Parent.Economy.ThemeGate)
 local CreationNet = require(script.Parent.Parent.Creation.CreationNet)
 local CreationService = require(script.Parent.Parent.Creation.CreationService)
 local HubManager = require(script.Parent.Parent.World.HubManager)
@@ -71,6 +72,10 @@ local function withCreation(fn, service)
 			end,
 		})
 		env.stood, env.pushed, env.started, env.published = 0, {}, 0, {}
+		env.profiles = {}
+		env.core:SetProfileSource(function(userId)
+			return env.profiles[userId]
+		end)
 		env.creation = CreationService.new({
 			core = env.core,
 			studios = env.studios,
@@ -83,6 +88,9 @@ local function withCreation(fn, service)
 				end,
 			},
 			bloxhub = {
+				GetProfile = function(_, userId)
+					return env.profiles[userId]
+				end,
 				PublishedName = function(_, _, projectId)
 					return env.published[projectId]
 				end,
@@ -106,6 +114,7 @@ local function withCreation(fn, service)
 			local p = fakePlayer(id)
 			p.DisplayName = "Joueur" .. id
 			online[id] = p
+			env.profiles[id] = { purchases = {} }
 			env.creation:OnJoin(p)
 			return p
 		end
@@ -493,6 +502,213 @@ return function()
 		end)
 	end)
 
+	-- ------------------------------------------------------------ le robot de « Modifier »
+
+	local MISSED = "Je n'ai pas compris. Essaie « plus dur », « décor glace » ou « ajoute des ennemis »."
+
+	h:test("Robot : quatre ordres sur les six grandes images, une phrase en réponse", function()
+		withCreation(function(env, creation)
+			local p = env.join(1)
+			local function draft()
+				return env.core:GetLastDraft(1)
+			end
+			local function tagged()
+				local root, n = env.parent:FindFirstChild(env.config.GeneratedContainerName), 0
+				for _, part in ipairs(CollectionService:GetTagged(Constants.Tags.Collectible)) do
+					n += part:IsDescendantOf(root) and 1 or 0
+				end
+				return n
+			end
+			local max = env.deps.MechanicRegistry:Get("Collectibles").params.count.max
+			for _, idea in ipairs(Ideas.MAIN) do
+				h.ok(creation:Create(p, { id = idea.id }), idea.id)
+				local project = draft().projectId
+				h.ok(env.core:MarkFinished(1, draft().requestId))
+				local function order(name, expected)
+					local good, text = creation:Modify(p, { order = name })
+					h.eq(good, true, idea.id .. " " .. name .. " (" .. tostring(text) .. ")")
+					h.eq(text, expected, idea.id)
+					h.eq(draft().recipe, idea.id, "le genre ne change jamais")
+					h.eq(draft().projectId, project, "même projet")
+				end
+				order("harder", "C'est fait : ton jeu est plus dur.")
+				h.eq(draft().finished, false, "à finir de nouveau")
+				local version = draft().version
+				local good, text = creation:Modify(p, { order = "harder" })
+				h.eq(good, false)
+				h.eq(text, "Ton jeu est déjà au plus dur.")
+				h.eq(draft().version, version, "rien reconstruit")
+				order("easier", "C'est fait : ton jeu est plus facile.")
+				h.eq(select(2, creation:Modify(p, { order = "easier" })), "Ton jeu est déjà au plus facile.")
+				local expected = math.min(draft().pieces + 5, max)
+				order("add", ("C'est fait : %d pièces à ramasser."):format(expected))
+				h.eq(draft().pieces, expected, idea.id .. " : pièces annoncées")
+				h.eq(tagged(), expected, idea.id .. " : pièces posées")
+				local seen = { [draft().theme] = true }
+				for _ = 1, 2 do
+					h.ok(creation:Modify(p, { order = "theme" }))
+					h.no(seen[draft().theme], "décor nouveau")
+					h.ok(ThemeGate.isUnlocked(draft().theme, env.profiles[1]), "décor débloqué")
+					h.eq(draft().recipe, idea.id)
+					seen[draft().theme] = true
+				end
+			end
+		end)
+	end)
+
+	h:test("Robot : les autres genres gardent leur genre, ou disent qu'ils n'ont pas de pièces", function()
+		withCreation(function(env, creation)
+			local p = env.join(1)
+			for _, idea in ipairs(Ideas.MORE) do
+				h.ok(creation:Create(p, { id = idea.id }), idea.id)
+				h.ok(creation:Modify(p, { order = "harder" }), idea.id)
+				local good, text = creation:Modify(p, { order = "add" })
+				h.ok(
+					good and text:find("^C'est fait : %d+ pièces") or text == "Ce type de jeu n'a pas de pièces.",
+					text
+				)
+				h.eq(env.core:GetLastDraft(1).recipe, idea.id)
+			end
+		end)
+	end)
+
+	h:test("Robot : pièces au maximum, le dire sans reconstruire", function()
+		withCreation(function(env, creation)
+			local p = env.join(1)
+			h.ok(creation:Create(p, { text = "un parcours avec 500 pièces" }))
+			local before = env.core:GetLastDraft(1)
+			local good, text = creation:Modify(p, { order = "add" })
+			h.eq(good, false)
+			h.eq(text, "Ton jeu a déjà le maximum de pièces.")
+			h.eq(env.core:GetLastDraft(1).requestId, before.requestId)
+		end)
+	end)
+
+	h:test("Robot : une phrase libre change le jeu, ou le robot dit ce qu'il n'a pas compris", function()
+		withCreation(function(env, creation)
+			local p = env.join(1)
+			h.eq((creation:Modify(p, { order = "harder" })), false, "pas de jeu")
+			h.ok(creation:Create(p, { id = "obby" }))
+			local first = env.core:GetLastDraft(1)
+			for _, text in ipairs({ "bla bla", "merci", "aide", "go", "surprise" }) do
+				local good, why = creation:Modify(p, { text = text })
+				h.eq(good, false, text)
+				h.eq(why, MISSED, text)
+			end
+			for _, wish in ipairs({ {}, { order = "explose" }, { order = 3 }, { text = "" }, { text = ("a"):rep(201) } }) do
+				h.eq((creation:Modify(p, wish)), false)
+			end
+			h.eq(env.core:GetLastDraft(1).requestId, first.requestId, "rien reconstruit")
+			local good, text = creation:Modify(p, { text = "décor glace" })
+			h.ok(good, text)
+			h.ok(text:find("^C'est fait%. ") and text:find("Glace", 1, true), text)
+			h.eq(env.core:GetLastDraft(1).theme, "Ice")
+			h.eq(select(2, creation:Modify(p, { text = "décor glace" })), "Ton jeu est déjà comme ça.")
+			good, text = creation:Modify(p, { text = "ajoute des ennemis" })
+			h.ok(good, text)
+			h.eq(env.core:GetLastDraft(1).recipe, "obby")
+			h.eq(env.core:GetLastDraft(1).theme, "Ice", "le reste ne bouge pas")
+		end)
+	end)
+
+	h:test("Robot : un décor à débloquer est nommé, le jeu garde le sien", function()
+		withCreation(function(env, creation)
+			local p = env.join(1)
+			h.ok(creation:Create(p, { id = "race" }))
+			local LOCKED = "Le décor Volcan est à débloquer dans la Boutique."
+			local first = env.core:GetLastDraft(1)
+			local good, text = creation:Modify(p, { text = "décor volcan" })
+			h.eq(good, false)
+			h.eq(text, LOCKED)
+			h.eq(env.core:GetLastDraft(1).requestId, first.requestId, "rien reconstruit")
+			good, text = creation:Modify(p, { text = "décor volcan et ajoute des ennemis" })
+			h.ok(good, text)
+			h.ok(text:find("^C'est fait%. ") and text:find(LOCKED, 1, true), text)
+			h.eq(env.core:GetLastDraft(1).theme, first.theme)
+			h.eq(select(2, creation:Modify(p, { order = "harder" })), "C'est fait : ton jeu est plus dur.")
+			h.eq(env.core:GetLastDraft(1).theme, first.theme)
+			env.profiles[1].purchases.Lava = true
+			good, text = creation:Modify(p, { text = "décor volcan" })
+			h.ok(good, text)
+			h.eq(env.core:GetLastDraft(1).theme, "Lava", "débloqué depuis")
+		end)
+	end)
+
+	h:test("Créer avec un décor à débloquer : le jeu se fait, la phrase dit lequel est posé", function()
+		withCreation(function(env, creation)
+			local p = env.join(1)
+			h.ok(creation:Create(p, { text = "un parcours dans un volcan" }))
+			h.eq(env.last("Built").text, "Le décor Volcan est à débloquer dans la Boutique : j'ai mis Jungle.")
+			h.eq(env.core:GetLastDraft(1).theme, "Jungle")
+			h.eq(select(2, creation:Modify(p, { order = "harder" })), "C'est fait : ton jeu est plus dur.")
+			h.eq(select(2, creation:Modify(p, { order = "harder" })), "Ton jeu est déjà au plus dur.")
+		end)
+	end)
+
+	h:test("Robot : des pièces même dans un jeu demandé sans pièces", function()
+		withCreation(function(env, creation)
+			local p = env.join(1)
+			h.ok(creation:Create(p, { text = "un parcours sans pièces" }))
+			h.eq(env.core:GetLastDraft(1).pieces, 0)
+			h.eq(select(2, creation:Modify(p, { order = "add" })), "C'est fait : 5 pièces à ramasser.")
+			h.eq(env.core:GetLastDraft(1).pieces, 5)
+		end)
+	end)
+
+	h:test("Robot : une panne rend le jeu d'avant, et l'ordre peut être redonné", function()
+		withCreation(function(env, creation)
+			local p = env.join(1)
+			h.ok(creation:Create(p, { id = "tower" }))
+			local before = env.core:GetLastDraft(1)
+			local builder, calls = env.deps.GameBuilder, 0
+			builder.Build = function(self, structure)
+				calls += 1
+				if calls == 1 then
+					self:Cleanup(before.requestId)
+					return nil, env.errors:Create("BUILD_FAILED", "panne", "test")
+				end
+				builder.Build = nil
+				return self:Build(structure)
+			end
+			local good, text = creation:Modify(p, { order = "harder" })
+			h.eq(good, false)
+			h.eq(text, "Je n'ai pas réussi. Ton jeu n'a pas changé.")
+			h.eq(env.games(p), 1, "l'ancien jeu est revenu")
+			h.eq(env.core:GetLastDraft(1).build, before.build)
+			h.ok(creation:Modify(p, { order = "harder" }), "pas « déjà au plus dur »")
+		end)
+	end)
+
+	h:test("Robot : un jeu rouvert garde son projet et son nom, même sans sa discussion", function()
+		for _, forget in ipairs({ false, true }) do
+			local service = TestEnv.fakeDataStoreService()
+			local before
+			withCreation(function(env, creation)
+				local p = env.join(1)
+				h.ok(creation:Create(p, { id = "tower" }))
+				h.ok(creation:Modify(p, { order = "harder" }))
+				before = env.core:GetLastDraft(1)
+				env.leave(p)
+			end, service)
+			for key in pairs(forget and table.clone(service._data) or {}) do
+				if key:sub(1, 1) == "C" then
+					service._data[key] = nil
+				end
+			end
+			withCreation(function(env, creation)
+				local p = env.join(1)
+				h.ok(creation:Continue(p))
+				h.eq(select(2, creation:Modify(p, { order = "harder" })), "Ton jeu est déjà au plus dur.")
+				h.ok(creation:Modify(p, { order = "easier" }))
+				local draft = env.core:GetLastDraft(1)
+				h.eq(draft.projectId, before.projectId)
+				h.eq(draft.version, before.version + 1)
+				h.eq(draft.title, before.title)
+				h.eq(draft.recipe, "tower")
+			end, service)
+		end
+	end)
+
 	h:test("Réseau : demandes invalides ou trop nombreuses refusées", function()
 		withCreation(function(env, creation)
 			local p = env.join(1)
@@ -523,6 +739,9 @@ return function()
 			h.eq(env.started, 0)
 			allowed = true
 			h.ok(net:Handle(p, "Create", { id = "tower" }))
+			local good, text = net:Handle(p, "Modify", { order = "harder" })
+			h.eq(good, true)
+			h.eq(text, "C'est fait : ton jeu est plus dur.")
 			now += 100
 			for i = 1, 6 do
 				h.ok(net:Handle(p, "GetState"), "demande " .. i)

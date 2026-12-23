@@ -10,6 +10,7 @@
 		"Open"     { projectId, leave? }
 		"Ready"                                  « j'ai lu » : ferme la carte du but
 		"Edit"     { on }                        Modifier / Tester son jeu
+		"Modify"   { order? | text? }            le robot ; sa phrase revient dans "Result"
 	Serveur -> client : FireClient(kind, data)
 		"State", "Projects", "Building" { origin }, "Built" { ok, text? }
 		"Result" { action, ok, text?, code? }
@@ -46,6 +47,9 @@ local HANDLERS = {
 	Open = function(self, player, p)
 		return self._creation:Open(player, p.projectId, p.leave == true)
 	end,
+	Modify = function(self, player, p)
+		return self._creation:Modify(player, p)
+	end,
 	Ready = function(self, player)
 		self._runtime.Ready(player)
 		return true
@@ -58,7 +62,7 @@ local HANDLERS = {
 	end,
 }
 -- celles qui construisent : soumises à la liste blanche tant qu'elle est active
-local BUILDS = { Create = true, Continue = true, Open = true }
+local BUILDS = { Create = true, Continue = true, Open = true, Modify = true }
 -- sans réponse à attendre côté client
 local SILENT = { GetState = true, Projects = true, Ready = true }
 

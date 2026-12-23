@@ -204,6 +204,12 @@ function Core:Initialize()
 			self:ClearPlot(userId)
 		end
 	end
+	local conversations = self._deps.ConversationManager
+	if conversations then
+		conversations.themeUnlocked = function(userId, themeId)
+			return not self._profileSource or ThemeGate.isUnlocked(themeId, self._profileSource(userId))
+		end
+	end
 	self._initialized = true
 	return true
 end
@@ -495,6 +501,19 @@ function Core:GetLastDraft(userId)
 	return d and table.clone(d) or nil
 end
 
+local function piecesOf(structure)
+	for _, m in ipairs(structure.mechanics) do
+		if m.id == "Collectibles" then
+			return m.params.count
+		end
+	end
+	return 0
+end
+
+function Core:MaxPieces()
+	return self:_mod("MechanicRegistry"):Get("Collectibles").params.count.max
+end
+
 function Core:_setDraft(userId, draft)
 	self._lastDraft[userId] = draft
 	self._drafts[userId] = self._drafts[userId] or {}
@@ -606,6 +625,10 @@ function Core:BuildInZone(zoneUserId, structure, origin, title)
 	return structure.requestId
 end
 
+function Core:HasGame(ownerUserId)
+	return self:_mod("GameBuilder"):GameOf(ownerUserId) ~= nil
+end
+
 function Core:GamePlayers(ownerUserId)
 	return self:_mod("GameBuilder"):PlayersOf(ownerUserId)
 end
@@ -651,6 +674,8 @@ function Core:BuildProjectOnPlot(userId, projectId, title)
 			recipe = plan.recipe,
 			pitch = plan.pitch,
 			theme = structure.theme,
+			prompt = data.prompt,
+			pieces = piecesOf(structure),
 			-- absents des jeux enregistrés avant la création simple
 			qualityScore = data.qualityScore or (data.qualityPassed and 1 or 0.5),
 			builtCount = data.builtCount or #result.built,
@@ -739,7 +764,8 @@ end
 -- Conversation : un message du joueur. Selon le cas, l'assistant répond seulement (action "ask") ou une
 -- demande de génération est créée (action "build", reply.requestId) ; l'appelant la démarre
 -- avec StartRequest(reply.requestId, player).
-function Core:Chat(player, text, conversationId, mode)
+-- onlyIfChanged : voir ConversationManager:Message.
+function Core:Chat(player, text, conversationId, mode, onlyIfChanged)
 	if not self._initialized then
 		return self:_fail(Code.NotInitialized, "Le AI CORE n'est pas initialisé.")
 	end
@@ -751,9 +777,12 @@ function Core:Chat(player, text, conversationId, mode)
 	if not conversations then
 		return self:_fail(Code.ModuleMissing, "ConversationManager absent.")
 	end
-	local reply, err = conversations:Message(userId, text, conversationId)
+	local reply, err = conversations:Message(userId, text, conversationId, onlyIfChanged)
 	if not reply then
 		return nil, err
+	end
+	if reply.unchanged then
+		return reply -- rien à construire ni à enregistrer
 	end
 	if reply.action == "build" then
 		local created, cerr = self:CreateRequest(player, reply.prompt, mode)
@@ -781,6 +810,22 @@ function Core:Chat(player, text, conversationId, mode)
 		pcall(conversations.Persist, conversations, userId, reply.conversationId)
 	end)
 	return reply
+end
+
+-- Robot de « Modifier » : une phrase sur le jeu du terrain. -> reply comme Chat | (nil, erreur)
+function Core:Retouch(player, text)
+	local draft = self._lastDraft[player.UserId]
+	local conversations = self:_mod("ConversationManager")
+	if not draft or not conversations then
+		return self:_fail(Code.RequestNotFound, "Aucun jeu à modifier.")
+	end
+	local conversationId = conversations:Adopt(player.UserId, draft)
+	return self:Chat(player, text, conversationId, Constants.Modes.CompleteGame, true)
+end
+
+-- La construction demandée par Retouch a échoué : la phrase est oubliée.
+function Core:UndoRetouch(player, conversationId)
+	self:_mod("ConversationManager"):Undo(player.UserId, conversationId)
 end
 
 function Core:GetChats(player)
@@ -1162,6 +1207,8 @@ function Core:_installHandlers()
 				recipe = d.plan.recipe,
 				pitch = d.plan.pitch,
 				theme = d.structure and d.structure.theme,
+				prompt = request.prompt,
+				pieces = piecesOf(d.structure),
 				qualityScore = d.report.score,
 				builtCount = #built,
 				build = tostring(d.structure.seed),
