@@ -93,7 +93,8 @@
 - Course : toutes les portes sont obligatoires, dans l'ordre. Deuxième étoile de l'écran de fin possible dans tous les genres (chrono en course, victoire en arène).
 - Les jeux déjà sauvegardés gardent leur ancien terrain (réglages absents = ancien comportement).
 - Vérifié : 233 tests, 0 échec ; stylua, selene 0/0. Play (test60 à test66) : zombies, tour avec lave, labyrinthe, simulateur, course, surprise ; un clic sur une idée puis « Jouer », vagues et boss jusqu'à la victoire, lave mortelle, achat, retour au PC.
-- **Non vérifié** : téléphone et manette, plusieurs joueurs dans le même jeu, sauvegarde réelle (DataStore absent en local), équilibrage par de vrais joueurs. **Non publié.**
+- **Non vérifié** : téléphone et manette, plusieurs joueurs dans le même jeu, sauvegarde réelle (DataStore absent en local), équilibrage par de vrais joueurs.
+- **Publié le 2026-12-22 : version 18** de la place `100553233811972` (`Published`, `RobloxAIStudio_test66.rbxl` ; 233 tests réussis sur ce fichier). Contient aussi les stands (0.5.19) et le fond animé en cours, avant ses retouches du commit 712acc4. Expérience toujours privée. Pas encore contrôlé en jeu dans la place publiée.
 
 ## 0.5.19 — 2026-12-22 — stands utilisables
 - Chaque stand et chaque vendeur de la ville a une invite « Ouvrir » : Modèles IA, Matériel, Décors, Business Center (chiffres et pub) ; Game Market, Publish Center et Mission Center ouvrent l'application correspondante. Fenêtre : `AI_CORE_Stands.client.lua` ; pièces communes avec la Boutique du PC : `ShopUI`, `ThemeScenes`.
@@ -102,3 +103,11 @@
 - Vérifié en Play (un joueur) : les 7 menus, achat d'un modèle et de matériel, jeu créé avec Zénith, affichage sur iPhone 6 Plus simulé.
 - **Non vérifié** : place publiée, sauvegarde réelle (DataStore indisponible en local), vrai écran tactile.
 - Les nouveaux genres de mini-jeux sont enrichis aussi ; en « facile », pas d'ennemis en plus ni de labyrinthe agrandi. Fusionné dans `pc-devos` : 232 tests, 0 échec.
+
+## 0.5.20 — 2026-12-22 — icônes 3D et fonds animés des fenêtres
+- 16 logos en version 3D et 14 images d'effets (`assets/logos/png3d`, `assets/fx`, `tools/icons/make_fx.py`), envoyés par Open Cloud et autorisés pour l'univers 10792684789.
+- `Backdrop` : un fond animé par fenêtre de la ville (Boutique, Jeux, Mes jeux, Progrès, Studios), gerbe de pièces après un achat, un cadeau ou une quête. Il s'efface pendant la marche, s'allège sur téléphone ou si le jeu rame, et reste fixe avec « Réduire les animations ».
+- Ouverture des fenêtres en ressort, lignes en cascade, boutons du HUD animés. Le conseil du haut se cache quand une fenêtre est ouverte.
+- Vérifié : 233 tests, 0 échec ; stylua, selene 0/0. Play sur une copie avec les images intégrées : les 5 fenêtres, achat, cadeau, marche, fermeture, iPhone 13 simulé, animations réduites (forcées dans la copie).
+- **Non vérifié** : chargement des images envoyées dans la place publiée, vrai téléphone, fenêtres du PC en jeu.
+- **Publié le 2026-12-22 : version 19** de la place `100553233811972` (`Published`, `rojo build` du commit 7229955 ; 233 tests réussis sur ce fichier). Expérience toujours privée. Pas encore contrôlé en jeu dans la place publiée.
