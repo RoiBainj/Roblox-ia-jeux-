@@ -33,6 +33,7 @@ local TextService = game:GetService("TextService")
 
 local Rules = require(ReplicatedStorage:WaitForChild("AI_CORE_Shared"):WaitForChild("BloxHubRules"))
 local Catalog = require(ReplicatedStorage:WaitForChild("AI_CORE_Shared"):WaitForChild("CityCatalog"))
+local AIPets = require(ReplicatedStorage:WaitForChild("AI_CORE_Shared"):WaitForChild("AIPets"))
 
 local REAL_VISIT_COOLDOWN = 600 -- une vraie visite par visiteur et par jeu toutes les 10 min
 local UPDATE_RECHARGE = 0.5 -- « Mettre à jour » recharge la nouveauté de 0,5 (au plus son maximum)
@@ -102,6 +103,7 @@ function BloxHubService:_refreshAttributes(userId)
 		player:SetAttribute("AIC_DevBux", profile.devbux)
 		player:SetAttribute("AIC_TotalVisits", profile.totalVisits)
 		player:SetAttribute("AIC_StudioLevel", Rules.levelFor(profile.totalVisits))
+		player:SetAttribute(AIPets.ATTRIBUTE, Catalog.modelOf(profile).id) -- compagnon affiché par les clients
 	end
 	if self.changed then
 		self.changed(userId)

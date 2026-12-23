@@ -146,6 +146,12 @@ UITheme.Logos = {
 	reseau = "rbxassetid://127939152008839",
 	puce = "rbxassetid://123729130813510",
 	cerveau = "rbxassetid://117345177126129",
+	-- modèles IA (assets/icones_ia/modeles.webp, tools/icons/cut_models.py)
+	ia_pixie = "rbxassetid://124946332040644",
+	ia_nova = "rbxassetid://101727221610792",
+	ia_atlas = "rbxassetid://127888965891317",
+	ia_orion = "rbxassetid://128960894901982",
+	ia_zenith = "rbxassetid://114255019661933",
 	baguette = "rbxassetid://88372675995772",
 	liste = "rbxassetid://93212959285881",
 	insecte = "rbxassetid://114521534580149",

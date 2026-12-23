@@ -26,6 +26,7 @@ function RunAll.run()
 		"EconomyTests",
 		"ShopTests",
 		"StandTests",
+		"PetTests",
 		"GameFeelTests",
 		"StoreTests",
 		"ProgressTests",

@@ -26,6 +26,7 @@ local UITheme = require(Shared:WaitForChild("UITheme"))
 local Backdrop = require(Shared:WaitForChild("Backdrop"))
 local Rules = require(Shared:WaitForChild("BloxHubRules"))
 local ShopUI = require(Shared:WaitForChild("ShopUI"))
+local AIPets = require(Shared:WaitForChild("AIPets"))
 local DevOS = Shared:WaitForChild("DevOS")
 local AppRegistry = require(DevOS:WaitForChild("AppRegistry"))
 local WindowManager = require(DevOS:WaitForChild("WindowManager"))
@@ -683,7 +684,7 @@ function boutique.render()
 			status = ShopUI.statusOf(state, it),
 			lockText = ("Niveau %d requis"):format(it.level),
 			tint = UITheme.Tints[it.kind],
-			icon = it.kind == "model" and "cerveau" or "materiel",
+			icon = AIPets.icon(it.id) or "materiel",
 		}, buy(it))
 	end
 

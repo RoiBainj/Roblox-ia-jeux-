@@ -14,6 +14,7 @@ local Config = require(game:GetService("ReplicatedStorage"):WaitForChild("AI_COR
 local StoreRules =
 	require(game:GetService("ReplicatedStorage"):WaitForChild("AI_CORE_Shared"):WaitForChild("StoreRules"))
 local HubManager = require(script.World.HubManager)
+local PetModels = require(script.World.PetModels)
 local PCService = require(script.World.PC.PCService)
 local PCNet = require(script.World.PC.PCNet)
 local PlayerProfile = require(script.Economy.PlayerProfile)
@@ -60,6 +61,7 @@ end
 -- tomberaient dans le vide en boucle). Il est placé sous le sol généré (dessus à y = -0.5).
 local Workspace = game:GetService("Workspace")
 if hub then
+	task.spawn(PetModels.load) -- compagnons IA, sans retarder la ville
 	hub:Start()
 	-- BloxHub : profils joueurs (DevBux, jeux publiés), simulation des visites, vraies visites
 	local Players = game:GetService("Players")

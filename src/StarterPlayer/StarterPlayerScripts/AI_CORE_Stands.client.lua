@@ -23,6 +23,7 @@ local Shared = ReplicatedStorage:WaitForChild("AI_CORE_Shared")
 local UITheme = require(Shared:WaitForChild("UITheme"))
 local Catalog = require(Shared:WaitForChild("CityCatalog"))
 local ShopUI = require(Shared:WaitForChild("ShopUI"))
+local AIPets = require(Shared:WaitForChild("AIPets"))
 local WindowManager = require(Shared:WaitForChild("DevOS"):WaitForChild("WindowManager"))
 
 local player = Players.LocalPlayer
@@ -205,7 +206,10 @@ local function itemCard(order, it, look, lines)
 	card.LayoutOrder = order
 	card.Parent = body
 	UITheme.styleCard(card, 14)
-	local tile = UITheme.tile(card, { color = look.color, size = 44, icon = look.icon, letter = it.name:sub(1, 1) })
+	local tile = UITheme.tile(
+		card,
+		{ color = look.color, size = 44, icon = AIPets.icon(it.id) or look.icon, letter = it.name:sub(1, 1) }
+	)
 	tile.Position = UDim2.fromOffset(12, 12)
 	label(card, {
 		Position = UDim2.fromOffset(66, 10),

@@ -46,6 +46,9 @@
         "AI_CORE_Stands": {
           "$path": "src/StarterPlayer/StarterPlayerScripts/AI_CORE_Stands.client.lua"
         },
+        "AI_CORE_Pets": {
+          "$path": "src/StarterPlayer/StarterPlayerScripts/AI_CORE_Pets.client.lua"
+        },
         "AI_CORE_CityHUD": {
           "$path": "src/StarterPlayer/StarterPlayerScripts/AI_CORE_CityHUD.client.lua"
         },
