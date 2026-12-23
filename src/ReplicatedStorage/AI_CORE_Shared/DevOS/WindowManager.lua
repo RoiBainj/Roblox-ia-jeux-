@@ -5,7 +5,8 @@
 		WindowManager.new(desktop: Frame, options?) -> wm
 			options.registry   registre d'apps (défaut : AppRegistry partagé)
 			options.getScale   () -> number : échelle UIScale du bureau (glisser une fenêtre)
-		options.compact    () -> boolean : petit écran (téléphone) → fenêtres ouvertes agrandies
+			options.compact    () -> boolean : petit écran (téléphone) → fenêtres ouvertes agrandies
+			options.big        true en ville : grand en-tête, gros logo qui déborde, seul bouton « X »
 		wm:open(appId) -> Frame?   crée la fenêtre, ou la rend visible et la ramène devant
 		wm:minimize(appId)         la cache (elle reste ouverte dans la barre des tâches)
 		wm:close(appId)            appelle app.unmount(content) puis détruit la fenêtre
@@ -16,7 +17,8 @@
 		wm.changed : BindableEvent (barre des tâches)
 
 	Taille : app.size (UDim2) si l'app en donne une, sinon 62 % × 76 % du bureau.
-	Chaque fenêtre : Frame portant l'attribut AIC_AppId, barre de titre (glisser, ─ □ ✕) et
+	Couleur de l'en-tête : app.color, sinon UITheme.Tints[app.id].
+	Chaque fenêtre : Frame portant l'attribut AIC_AppId, barre de titre (glisser, ─ □ X) et
 	un Frame « Content » donné à app.mount.
 	WindowManager.main : le gestionnaire du bureau du joueur (défini par AI_CORE_DevOS).
 	WindowManager.city(appId) : ouvre une application en ville (défini par AI_CORE_CityHUD).
@@ -29,7 +31,9 @@ local AppRegistry = require(script.Parent.AppRegistry)
 local UITheme = require(Shared.UITheme)
 
 local C = UITheme.Colors
-local TITLE_H = 36
+local TITLE_H, BIG_TITLE_H = 44, 66
+-- place gardée autour d'une grande fenêtre : contour, tranche et logo qui dépasse
+local MARGIN = { left = 18, top = 24, right = 6, bottom = 12 }
 
 local WindowManager = {}
 WindowManager.__index = WindowManager
@@ -47,6 +51,7 @@ function WindowManager.new(desktop, options)
 		_compact = options.compact or function()
 			return false
 		end,
+		_big = options.big == true,
 		_windows = {}, -- appId -> { frame, content, maximized, saved }
 		_z = 1,
 		_cascade = 0,
@@ -58,46 +63,6 @@ local function isPress(input)
 	return input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch
 end
 
-local function titleButton(parent, name, text, order, hoverColor)
-	local b = Instance.new("TextButton")
-	b.Name = name
-	b.AutoButtonColor = false
-	b.BackgroundTransparency = 1
-	b.BorderSizePixel = 0
-	b.Size = UDim2.fromOffset(44, TITLE_H)
-	b.LayoutOrder = order
-	b.ZIndex = 2
-	b.Font = UITheme.BodyFont
-	b.TextSize = 16
-	b.TextColor3 = C.muted
-	b.Text = text
-	b.Parent = parent
-	-- pastille de survol plus petite que la zone cliquable, avec le signe recopié par-dessus
-	local pill = Instance.new("TextLabel")
-	pill.Name = "Pill"
-	pill.AnchorPoint = Vector2.new(0.5, 0.5)
-	pill.Position = UDim2.fromScale(0.5, 0.5)
-	pill.Size = UDim2.new(1, -8, 1, -10)
-	pill.BackgroundColor3 = hoverColor
-	pill.BackgroundTransparency = 1
-	pill.Font = b.Font
-	pill.TextSize = b.TextSize
-	pill.TextColor3 = C.text
-	pill.TextTransparency = 1
-	pill.Text = text
-	pill.Parent = b
-	UITheme.corner(pill, 8)
-	b.MouseEnter:Connect(function()
-		UITheme.tween(pill, 0.1, { BackgroundTransparency = 0, TextTransparency = 0 })
-		b.TextColor3 = C.text
-	end)
-	b.MouseLeave:Connect(function()
-		UITheme.tween(pill, 0.15, { BackgroundTransparency = 1, TextTransparency = 1 })
-		b.TextColor3 = C.muted
-	end)
-	return b
-end
-
 function WindowManager:_front(appId)
 	local w = self._windows[appId]
 	self._z += 1
@@ -105,91 +70,77 @@ function WindowManager:_front(appId)
 end
 
 function WindowManager:_build(app)
+	local big = self._big
+	local height = big and BIG_TITLE_H or TITLE_H
+	local radius = big and 22 or 16
 	local frame = Instance.new("Frame")
 	frame.Name = "Window_" .. app.id
 	frame:SetAttribute("AIC_AppId", app.id)
 	frame.AnchorPoint = Vector2.new(0.5, 0.5)
-	local k = self._cascade % 5
-	self._cascade += 1
-	frame.Position = UDim2.new(0.5, (k - 2) * 26, 0.47, (k - 2) * 22)
+	frame.Position = UDim2.new(0.5, 6, 0.5, 8)
+	if not big then
+		local k = self._cascade % 5 -- au PC, plusieurs fenêtres ouvertes : décalées
+		self._cascade += 1
+		frame.Position = UDim2.new(0.5, (k - 2) * 26, 0.47, (k - 2) * 22)
+	end
 	frame.Size = app.size or UDim2.fromScale(0.62, 0.76)
-	frame.ClipsDescendants = true
-	UITheme.stylePanel(frame, 12)
+	UITheme.stylePanel(frame, radius)
 	local limit = Instance.new("UISizeConstraint")
 	limit.MinSize = Vector2.new(300, 200)
 	limit.Parent = frame
 
-	local bar = Instance.new("Frame")
-	bar.Name = "TitleBar"
-	bar.BackgroundColor3 = C.bg
-	bar.BorderSizePixel = 0
-	bar.Size = UDim2.new(1, 0, 0, TITLE_H)
-	bar.Parent = frame
-	-- coins hauts arrondis comme la fenêtre ; le bas de la barre reste droit
-	UITheme.corner(bar, 12)
-	local square = Instance.new("Frame")
-	square.BackgroundColor3 = C.bg
-	square.BorderSizePixel = 0
-	square.AnchorPoint = Vector2.new(0, 1)
-	square.Position = UDim2.fromScale(0, 1)
-	square.Size = UDim2.fromScale(1, 0.5)
-	square.Parent = bar
-	local tile = UITheme.tile(bar, {
-		color = UITheme.Tints[app.id],
-		size = 26,
+	local header = UITheme.windowHeader(frame, {
+		title = app.title,
+		color = app.color or UITheme.Tints[app.id] or C.steel,
 		icon = app.icon,
-		letter = app.title:sub(1, 1),
+		height = height,
+		radius = radius,
+		big = big,
+		reserve = big and 80 or 160,
 	})
-	tile.Position = UDim2.fromOffset(10, (TITLE_H - 26) / 2)
-	tile.ZIndex = 2
-	local title = Instance.new("TextLabel")
-	title.Name = "Title"
-	title.BackgroundTransparency = 1
-	title.Position = UDim2.fromOffset(44, 0)
-	title.ZIndex = 2
-	title.Size = UDim2.new(1, -180, 1, 0)
-	title.Font = UITheme.Font
-	title.TextSize = 16
-	title.TextColor3 = C.text
-	title.TextXAlignment = Enum.TextXAlignment.Left
-	title.TextTruncate = Enum.TextTruncate.AtEnd
-	title.Text = app.title
-	title.Parent = bar
-
-	local buttons = Instance.new("Frame")
-	buttons.Name = "Buttons"
-	buttons.BackgroundTransparency = 1
-	buttons.AnchorPoint = Vector2.new(1, 0)
-	buttons.Position = UDim2.fromScale(1, 0)
-	buttons.Size = UDim2.new(0, 132, 1, 0)
-	buttons.ZIndex = 2
-	buttons.Parent = bar
-	local layout = Instance.new("UIListLayout")
-	layout.FillDirection = Enum.FillDirection.Horizontal
-	layout.HorizontalAlignment = Enum.HorizontalAlignment.Right
-	layout.SortOrder = Enum.SortOrder.LayoutOrder
-	layout.Parent = buttons
-	local minimize = titleButton(buttons, "Minimize", "─", 1, C.steel)
-	local maximize = titleButton(buttons, "Maximize", "□", 2, C.steel)
-	local close = titleButton(buttons, "Close", "×", 3, C.danger)
+	local bar = header.bar
+	local side = big and 46 or 30
+	local close = UITheme.closeButton(bar, side, {
+		Position = UDim2.new(1, big and -14 or -9, 0.5, 0),
+		ZIndex = 3,
+	})
+	local minimize, maximize
+	if not big then
+		local function small(name, text, slot, color)
+			local b = UITheme.depthButton(bar, text, color, {
+				Name = name,
+				AnchorPoint = Vector2.new(1, 0.5),
+				Position = UDim2.new(1, -9 - slot * (side + 12), 0.5, 0),
+				Size = UDim2.fromOffset(side + 4, side),
+				TextSize = 15,
+				ZIndex = 3,
+			}, { sound = false, radius = 8 })
+			return b
+		end
+		minimize = small("Minimize", "─", 2, C.steel)
+		maximize = small("Maximize", "□", 1, C.steel)
+	end
 
 	local content = Instance.new("Frame")
 	content.Name = "Content"
 	content.BackgroundTransparency = 1
-	content.Position = UDim2.fromOffset(0, TITLE_H)
-	content.Size = UDim2.new(1, 0, 1, -TITLE_H)
+	content.Position = UDim2.fromOffset(0, height + 3)
+	content.Size = UDim2.new(1, 0, 1, -height - 3)
 	content.ClipsDescendants = true
+	content.ZIndex = 3
 	content.Parent = frame
 
 	local id = app.id
-	minimize.Activated:Connect(function()
-		UITheme.play("Close")
-		self:minimize(id)
-	end)
-	maximize.Activated:Connect(function()
-		UITheme.play("Press")
-		self:toggleMaximize(id)
-	end)
+	if minimize and maximize then
+		minimize.Activated:Connect(function()
+			UITheme.play("Close")
+			self:minimize(id)
+		end)
+		maximize.Activated:Connect(function()
+			UITheme.play("Press")
+			self:toggleMaximize(id)
+		end)
+	end
 	close.Activated:Connect(function()
 		UITheme.play("Close")
 		self:close(id)
@@ -245,10 +196,11 @@ function WindowManager:_clamp(frame)
 		end
 		return delta
 	end
-	local dx = shift(f0.X, fSize.X, d0.X, dSize.X)
-	local dy = shift(f0.Y, fSize.Y, d0.Y, dSize.Y)
+	local s = math.max(self._getScale(), 0.01)
+	local m = self._big and MARGIN or { left = 0, top = 0, right = 0, bottom = 0 }
+	local dx = shift(f0.X, fSize.X, d0.X + m.left * s, dSize.X - (m.left + m.right) * s)
+	local dy = shift(f0.Y, fSize.Y, d0.Y + m.top * s, dSize.Y - (m.top + m.bottom) * s)
 	if dx ~= 0 or dy ~= 0 then
-		local s = math.max(self._getScale(), 0.01)
 		frame.Position += UDim2.fromOffset(dx / s, dy / s)
 	end
 end
@@ -276,7 +228,7 @@ function WindowManager:open(appId)
 	self:_clamp(w.frame) -- avant le rebond : la taille mesurée doit être la taille finale
 	self:_front(appId)
 	if appearing then
-		UITheme.pop(w.frame, 0.82)
+		UITheme.pop(w.frame, self._big and 0.6 or 0.82, self._big and 0.36 or nil)
 		UITheme.cascade(w.content)
 	end
 	self.changed:Fire()
@@ -297,6 +249,11 @@ function WindowManager:toggleMaximize(appId, instant)
 		return
 	end
 	local position, size = UDim2.fromScale(0.5, 0.5), UDim2.fromScale(1, 1)
+	if self._big then
+		local m = MARGIN
+		position += UDim2.fromOffset((m.left - m.right) / 2, (m.top - m.bottom) / 2)
+		size -= UDim2.fromOffset(m.left + m.right, m.top + m.bottom)
+	end
 	if w.maximized then
 		position, size = w.saved[1], w.saved[2]
 	else

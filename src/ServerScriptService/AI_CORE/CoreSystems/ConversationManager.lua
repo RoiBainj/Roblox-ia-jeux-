@@ -278,8 +278,41 @@ local QUANTITY_LABEL = {
 	seconds = "secondes",
 	enemies = "ennemis",
 	waves = "vagues",
+	rounds = "manches",
+	questions = "bonnes réponses",
+	goals = "buts",
+	parcels = "colis",
+	guards = "gardiens",
+	rooms = "portes",
+	plots = "parcelles",
 }
-local QUANTITY_ORDER = { "platforms", "collectibles", "hazards", "checkpoints", "lives", "seconds", "enemies", "waves" }
+-- quantités propres à un genre : dites seulement si le jeu contient cette mécanique
+local QUANTITY_ONLY = {
+	rounds = "ColorParty",
+	questions = "Quiz",
+	goals = "Football",
+	parcels = "Delivery",
+	guards = "Stealth",
+	rooms = "Rooms",
+	plots = "Farming",
+}
+local QUANTITY_ORDER = {
+	"platforms",
+	"collectibles",
+	"hazards",
+	"checkpoints",
+	"lives",
+	"seconds",
+	"enemies",
+	"waves",
+	"rounds",
+	"questions",
+	"goals",
+	"parcels",
+	"guards",
+	"rooms",
+	"plots",
+}
 local PARAM_LABEL = {
 	["Parkour.platformCount"] = "plateformes",
 	["Parkour.hazardCount"] = "dangers",
@@ -422,10 +455,37 @@ function ConversationManager:_detect(analysis)
 		end
 	end
 	for k, v in pairs(analysis.quantities or {}) do
-		d.quantities[k] = v
+		if not QUANTITY_ONLY[k] or table.find(recipe.mechanics, QUANTITY_ONLY[k]) then
+			d.quantities[k] = v
+		end
+	end
+	-- ce que ce type de jeu ne peut pas accueillir : dit au joueur, jamais annoncé comme ajouté
+	d.refused = {}
+	for i = #d.mechanics, 1, -1 do
+		local id = d.mechanics[i]
+		local def = self._registry:Get(id)
+		if def and def.status == Constants.MechanicStatus.Implemented and Recipes.Refuses(recipe, id) then
+			table.remove(d.mechanics, i)
+			if id ~= "Survival" and id ~= "Combat" then -- « survis aux météores » : c'est déjà le jeu
+				table.insert(d.refused, 1, id)
+			end
+		end
+	end
+	for i = #d.excluded, 1, -1 do
+		if Recipes.Requires(recipe, d.excluded[i]) then
+			table.remove(d.excluded, i)
+		end
 	end
 	d.unknown = analysis.unknownFeatures or {}
 	return d
+end
+
+function ConversationManager:_refusedText(d)
+	local names = {}
+	for _, id in ipairs(d.refused) do
+		table.insert(names, self:_mechanicName(id))
+	end
+	return "Je laisse de côté, car ça ne tient pas dans ce type de jeu : " .. table.concat(names, ", ") .. "."
 end
 
 -- Annonce de la première construction : le jeu imaginé, en clair.
@@ -459,6 +519,9 @@ function ConversationManager:_planText(d)
 	end
 	if #planned > 0 then
 		table.insert(lines, "Je ne sais pas encore construire : " .. table.concat(planned, ", ") .. ".")
+	end
+	if #d.refused > 0 then
+		table.insert(lines, self:_refusedText(d))
 	end
 	if #d.unknown > 0 then
 		table.insert(lines, "Je n'ai pas reconnu : « " .. table.concat(d.unknown, " » ; « ") .. " ».")
@@ -528,6 +591,17 @@ function ConversationManager:_diffText(before, after)
 				("• %s : %s → %d"):format(QUANTITY_LABEL[k], a and tostring(a) or "par défaut", b)
 			)
 		end
+	end
+	local refused = {}
+	for _, id in ipairs(after.refused or {}) do
+		if not table.find(before.refused or {}, id) then
+			table.insert(refused, id)
+		end
+	end
+	if #refused > 0 then
+		local text = self:_refusedText({ refused = refused })
+		return #changes == 0 and text
+			or "D'accord, je modifie ton jeu :\n" .. table.concat(changes, "\n") .. "\n" .. text
 	end
 	if #changes == 0 then
 		return "Je te prépare une autre version du même jeu. "

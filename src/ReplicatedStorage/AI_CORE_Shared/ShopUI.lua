@@ -5,7 +5,8 @@
 		ShopUI.statusOf(state, item) -> "buy" | "owned" | "included" | "equip" | "equipped" | "locked" | "director" | "surpassed"
 		ShopUI.effectOf(itemId)      -> effet d'un matériel, en clair (« +5 % de visites »)
 		ShopUI.purchase(item, status) -> action, payload à envoyer au serveur (EconomyNet)
-		ShopUI.buyControl / priceLabel / themeCard / shopCard : `state` = dernier instantané reçu du serveur
+		ShopUI.buyControl / themeCard / itemCard : `state` = dernier instantané reçu du serveur
+		ShopUI.THEME_COLORS[id]      -> couleur de la carte d'un décor
 	`status` des contrôles accepte aussi "running" (campagne de pub en cours).
 ]]
 
@@ -75,67 +76,65 @@ function ShopUI.priceText(price)
 	return price == 0 and "Gratuit" or UITheme.number(price)
 end
 
+ShopUI.THEME_COLORS = {
+	Jungle = Color3.fromRGB(38, 160, 92),
+	Ice = Color3.fromRGB(46, 150, 222),
+	Night = Color3.fromRGB(80, 96, 200),
+	Lava = Color3.fromRGB(232, 98, 66),
+	Candy = Color3.fromRGB(230, 74, 152),
+	Space = Color3.fromRGB(122, 76, 216),
+}
+
 local STATUS_TEXT = {
-	owned = "✓ Acheté",
-	included = "✓ Inclus",
-	equipped = "✓ Équipé",
+	owned = "Acheté",
+	included = "Inclus",
+	equipped = "Équipé",
 	director = "Réservé au directeur",
 	running = "Déjà en cours",
 	surpassed = "Tu as déjà mieux",
 }
 
--- état d'un article déjà possédé ou indisponible, sinon bouton « Acheter »
+-- bouton vert au prix de l'article ; plaque grise s'il est déjà possédé ou indisponible
 function ShopUI.buyControl(state, card, price, status, lockText, props, onBuy)
 	local control
 	if status == "buy" then
-		-- solde insuffisant : bouton discret (le clic reste possible, le serveur explique le refus)
+		-- solde insuffisant : bouton gris (le clic reste possible, le serveur explique le refus)
 		local affordable = state ~= nil and state.devbux >= price
 		control = UITheme.depthButton(
 			card,
-			"Acheter",
-			affordable and C.accent or C.steel,
-			{ TextSize = 17, Font = UITheme.Font }
+			ShopUI.priceText(price),
+			affordable and C.go or C.off,
+			{ TextSize = 21 },
+			{ icon = price > 0 and "devbux" or nil }
 		)
+		control.Name = "Buy"
 		control.Activated:Connect(onBuy)
 	elseif status == "equip" then
-		control = UITheme.depthButton(card, "Équiper", C.ok, { TextSize = 17, Font = UITheme.Font })
+		control = UITheme.depthButton(card, "Équiper", C.go, { TextSize = 19 })
 		control.Activated:Connect(onBuy)
 	else
 		local good = status == "owned" or status == "included" or status == "equipped"
+		local text = STATUS_TEXT[status] or lockText
+		if status == "locked" and price > 0 then
+			text ..= " · " .. ShopUI.priceText(price)
+		end
 		control = label(card, {
-			Text = STATUS_TEXT[status] or lockText,
-			Font = UITheme.MediumFont,
-			TextSize = 13,
-			TextColor3 = good and C.ok or C.muted,
+			Text = text,
+			Font = UITheme.Font,
+			TextSize = 18,
+			TextColor3 = good and Color3.fromRGB(160, 255, 200) or C.text,
 			TextXAlignment = Enum.TextXAlignment.Center,
+			BackgroundTransparency = 0,
+			BackgroundColor3 = C.off,
 		})
+		UITheme.corner(control, 11)
+		UITheme.stroke(control, C.ink).Thickness = 2
+		UITheme.outline(control, 1.5)
 	end
 	for k, v in pairs(props) do
 		control[k] = v
 	end
 	return control
-end
-
--- prix en or ; gris si l'article n'est pas (ou plus) à acheter, rouge si le solde ne suffit pas
-local function priceColor(state, price, status)
-	if status ~= "buy" then
-		return C.faint
-	end
-	return state and state.devbux < price and C.danger or C.accent2
-end
-
--- prix aligné à droite, avec la pièce DevBux (sauf « Gratuit »)
-function ShopUI.priceLabel(state, card, price, status, props)
-	local l = label(card, props)
-	l.Font = UITheme.Font
-	l.TextSize = 17
-	l.TextColor3 = priceColor(state, price, status)
-	l.TextXAlignment = Enum.TextXAlignment.Right
-	l.Text = ShopUI.priceText(price)
-	if price > 0 then
-		UITheme.money(l, 24)
-	end
-	return l
 end
 
 local function scenePiece(parent, x, y, w, h, color, radius)
@@ -188,73 +187,77 @@ function ShopUI.drawScene(parent, themeId)
 	return view
 end
 
--- carte de décor : la vignette d'abord, puis le nom et le prix, puis l'état ou le bouton
+-- nom d'un article, en haut de sa carte
+local function cardName(card, text)
+	local l = label(card, {
+		Name = "ItemName",
+		Position = UDim2.fromOffset(8, 7),
+		Size = UDim2.new(1, -16, 0, 26),
+		Text = text,
+		Font = UITheme.Font,
+		TextSize = 20,
+		TextXAlignment = Enum.TextXAlignment.Center,
+	})
+	UITheme.outline(l, 2)
+	return l
+end
+
+local BUY_PLACE = {
+	AnchorPoint = Vector2.new(0, 1),
+	Position = UDim2.new(0, 9, 1, -9),
+	Size = UDim2.new(1, -18, 0, 42),
+}
+
+-- carte de décor à sa couleur : nom, vignette, puis le prix ou l'état
 function ShopUI.themeCard(state, parent, order, it, status, onBuy)
 	local card = Instance.new("Frame")
 	card.LayoutOrder = order
 	card.Parent = parent
-	UITheme.styleCard(card, 14)
+	UITheme.styleCard(card, 16, ShopUI.THEME_COLORS[it.id] or C.row)
+	cardName(card, it.name)
 	local view = ShopUI.drawScene(card, it.id)
-	view.Position = UDim2.fromOffset(8, 8)
-	view.Size = UDim2.new(1, -16, 0, 96)
-	label(card, {
-		Position = UDim2.fromOffset(12, 110),
-		Size = UDim2.new(1, -110, 0, 24),
-		Text = it.name,
-		Font = UITheme.Font,
-		TextSize = 18,
-	})
-	ShopUI.priceLabel(state, card, it.price, status, {
-		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -12, 0, 110),
-		Size = UDim2.fromOffset(90, 24),
-	})
-	ShopUI.buyControl(state, card, it.price, status, ("Niveau %d requis"):format(it.level), {
-		Position = UDim2.fromOffset(8, 140),
-		Size = UDim2.new(1, -16, 0, 36),
-	}, onBuy)
+	view.Position = UDim2.fromOffset(12, 38)
+	view.Size = UDim2.new(1, -24, 1, -101)
+	UITheme.stroke(view, C.ink).Thickness = 3
+	ShopUI.buyControl(state, card, it.price, status, ("Niveau %d"):format(it.level), BUY_PLACE, onBuy)
 	return card
 end
 
--- ligne d'article : tuile colorée, nom, détail, prix, puis état ou bouton
-function ShopUI.shopCard(state, parent, order, item, onBuy)
-	local status = item.status
+-- carte d'article : nom, grand logo qui flotte, détail, puis le prix ou l'état.
+-- item : name, detail, price, status, lockText, tint, icon, detailLines (2 par défaut).
+function ShopUI.itemCard(state, parent, order, item, onBuy)
 	local card = Instance.new("Frame")
-	card.Size = UDim2.new(1, -10, 0, 68)
 	card.LayoutOrder = order
 	card.Parent = parent
-	UITheme.styleCard(card, 12)
-	local tile = UITheme.tile(card, {
-		color = item.tint,
-		size = 46,
-		icon = item.icon,
-		letter = item.name:sub(1, 1),
-	})
-	tile.Position = UDim2.fromOffset(11, 11)
-	label(card, {
-		Position = UDim2.fromOffset(70, 11),
-		Size = UDim2.new(1, -310, 0, 22),
-		Text = item.name,
-		Font = UITheme.Font,
-		TextSize = 17,
-	})
-	label(card, {
-		Position = UDim2.fromOffset(70, 35),
-		Size = UDim2.new(1, -310, 0, 20),
+	UITheme.styleCard(card, 16, item.tint)
+	cardName(card, item.name)
+	local lines = item.detailLines or 2
+	local textHeight = lines * 18
+	local slot = Instance.new("Frame")
+	slot.Name = "IconSlot"
+	slot.BackgroundTransparency = 1
+	slot.Position = UDim2.fromOffset(0, 34)
+	slot.Size = UDim2.new(1, 0, 1, -34 - 62 - textHeight)
+	slot.Parent = card
+	local img = UITheme.icon(item.icon, 78)
+	if img then
+		img.AnchorPoint = Vector2.new(0.5, 0.5)
+		img.Position = UDim2.new(0.5, 0, 0.5, 2)
+		img.Parent = slot
+		UITheme.float(img, 4, 4)
+	end
+	local detail = label(card, {
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.new(0, 8, 1, -58),
+		Size = UDim2.new(1, -16, 0, textHeight),
 		Text = item.detail,
-		TextSize = 13,
-		TextColor3 = C.muted,
+		Font = UITheme.MediumFont,
+		TextSize = 16,
+		TextWrapped = true,
+		TextXAlignment = Enum.TextXAlignment.Center,
 	})
-	ShopUI.priceLabel(state, card, item.price, status, {
-		AnchorPoint = Vector2.new(1, 0.5),
-		Position = UDim2.new(1, -154, 0.5, 0),
-		Size = UDim2.fromOffset(84, 22),
-	})
-	ShopUI.buyControl(state, card, item.price, status, item.lockText, {
-		AnchorPoint = Vector2.new(1, 0.5),
-		Position = UDim2.new(1, -14, 0.5, 0),
-		Size = UDim2.fromOffset(126, 36),
-	}, onBuy)
+	UITheme.outline(detail, 1)
+	ShopUI.buyControl(state, card, item.price, item.status, item.lockText, BUY_PLACE, onBuy)
 	return card
 end
 

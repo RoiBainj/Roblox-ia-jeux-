@@ -62,7 +62,7 @@ return {
 		if not state.startX then
 			return false, "Exploration doit être construite avant Enemies"
 		end
-		local open = not (state.platforms or state.maze or state.track or state.hills or state.economy)
+		local open = not (state.platforms or state.maze or state.track or state.hills or state.economy or state.board)
 		if open then
 			arena(ctx)
 		end

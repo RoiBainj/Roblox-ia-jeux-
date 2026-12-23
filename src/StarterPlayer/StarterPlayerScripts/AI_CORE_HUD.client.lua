@@ -85,6 +85,11 @@ scoreLabel.LayoutOrder = 4
 local powersLabel = makeLabel(top, "Powers", 16)
 powersLabel.LayoutOrder = 4
 powersLabel.TextColor3 = COLORS.accent2
+-- consigne du moment (couleur annoncée, question, « Ne bouge plus ! ») : à lire avant tout le reste
+local bannerLabel = makeLabel(top, "Banner", 30)
+bannerLabel.LayoutOrder = 5
+bannerLabel.Visible = false
+local BANNER_COLORS = { info = COLORS.steel, ok = Color3.fromRGB(30, 120, 70), danger = Color3.fromRGB(160, 35, 50) }
 chronoLabel.LayoutOrder, livesLabel.LayoutOrder, checkpointLabel.LayoutOrder = 1, 2, 3
 
 -- messages courts : visibles même hors d'un jeu (ex. « ce joueur n'a pas encore de jeu »)
@@ -364,6 +369,12 @@ local function refresh()
 	setCounterProgress(required > 0 and collected / required or 0)
 	refreshStats()
 	local won = player:GetAttribute(Attr.Won) == true
+	local kind, banner = (player:GetAttribute(Attr.Banner) or ""):match("^(%l+)|(.+)$")
+	bannerLabel.Visible = banner ~= nil and not won
+	if banner then
+		bannerLabel.Text = banner
+		bannerLabel.BackgroundColor3 = BANNER_COLORS[kind] or COLORS.steel
+	end
 	if won and not wonShown then
 		UITheme.play("Win") -- victoire posée par le serveur : résultat confirmé
 		UITheme.burst(gui, 40)

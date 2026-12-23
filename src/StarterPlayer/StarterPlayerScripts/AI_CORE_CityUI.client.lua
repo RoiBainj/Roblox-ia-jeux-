@@ -35,7 +35,7 @@ local COLORS = {
 	dim = THEME.muted,
 	faint = THEME.faint,
 	border = THEME.border,
-	cyan = THEME.accent, -- action principale
+	cyan = THEME.go, -- action principale
 	magenta = THEME.accent2,
 	green = THEME.ok,
 	red = THEME.danger,
@@ -68,8 +68,8 @@ local function label(parent, text, size, color, font)
 	l.BackgroundTransparency = 1
 	l.Size = UDim2.new(1, 0, 0, size or 20)
 	l.Font = font or UITheme.BodyFont
-	-- la hauteur de ligne ne grossit plus le texte : corps plafonné à 16 (titres réglés à part)
-	l.TextSize = math.min((size or 20) - 4, 16)
+	-- la hauteur de ligne ne grossit plus le texte : corps plafonné à 18 (titres réglés à part)
+	l.TextSize = math.min((size or 20) - 4, 18)
 	l.TextColor3 = color or COLORS.text
 	l.TextXAlignment = Enum.TextXAlignment.Left
 	l.TextWrapped = true
@@ -82,10 +82,10 @@ end
 local function button(parent, text, color, icon)
 	-- marges de 16 de chaque côté ; place de l'icône : 16 + écart 6
 	local extra = icon and UITheme.hasIcon(icon) and 22 or 0
-	local width = math.max(84, math.ceil(UITheme.textWidth(text, 15, UITheme.Font)) + 32)
+	local width = math.max(84, math.ceil(UITheme.textWidth(text, 17, UITheme.Font)) + 32)
 	return UITheme.depthButton(parent, text, color or COLORS.cyan, {
-		Size = UDim2.fromOffset(width + extra, 32),
-		TextSize = 15,
+		Size = UDim2.fromOffset(width + extra, 40),
+		TextSize = 17,
 	}, icon and { icon = icon } or nil)
 end
 
@@ -94,8 +94,8 @@ end
 local function placeRight(b, y, after)
 	after = after or 0
 	local w = b.Size.X.Offset
-	b.Position = UDim2.new(1, -(after + w + 6), 0, y)
-	return after + w + 6
+	b.Position = UDim2.new(1, -(after + w + 8), 0, y)
+	return after + w + 8
 end
 
 -- ------------------------------------------------------------------ notification locale
@@ -223,34 +223,72 @@ end
 
 -- ------------------------------------------------------------------ panneau Studios
 
-local panel = Instance.new("ScrollingFrame")
-panel.Name = "StudiosPanel"
+-- calque réduit sur petit écran, comme les fenêtres de AI_CORE_CityHUD
+local layer = Instance.new("Frame")
+layer.Name = "StudiosLayer"
+layer.BackgroundTransparency = 1
+layer.Parent = gui
+local layerScale = Instance.new("UIScale")
+layerScale.Parent = layer
+local function fitLayer()
+	local camera = workspace.CurrentCamera
+	layerScale.Scale = math.clamp((camera and camera.ViewportSize.Y or 720) / 720, 0.6, 1)
+	layer.Size = UDim2.fromScale(1 / layerScale.Scale, 1 / layerScale.Scale)
+end
+if workspace.CurrentCamera then
+	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fitLayer)
+end
+fitLayer()
+
+local HEADER = 66
+local window = Instance.new("Frame")
+window.Name = "StudiosPanel"
 -- à côté de la colonne de boutons (AI_CORE_CityHUD), jamais plus haut que l'écran
-panel.AnchorPoint = Vector2.new(0, 0.5)
-panel.Position = UDim2.new(0, 124, 0.5, 0)
-panel.Size = UDim2.new(0, 420, 1, -32)
-local panelLimit = Instance.new("UISizeConstraint")
-panelLimit.MaxSize = Vector2.new(420, 560)
-panelLimit.Parent = panel
-UITheme.stylePanel(panel, 14)
+window.AnchorPoint = Vector2.new(0, 0.5)
+window.Position = UDim2.new(0, 188, 0.5, 8) -- après les boutons et les compteurs
+window.Size = UDim2.new(0, 500, 1, -48)
+local windowLimit = Instance.new("UISizeConstraint")
+windowLimit.MaxSize = Vector2.new(500, 640)
+windowLimit.Parent = window
+UITheme.stylePanel(window, 22)
+window.Visible = false
+window.Parent = layer
+local header = UITheme.windowHeader(window, {
+	title = "Studios",
+	color = UITheme.Tints.studios,
+	icon = "studios",
+	height = HEADER,
+	radius = 22,
+	big = true,
+})
+UITheme.closeButton(header.bar, 46, { Position = UDim2.new(1, -14, 0.5, 0), ZIndex = 3 }).Activated:Connect(function()
+	window.Visible = false
+	UITheme.play("Close")
+end)
+
+local panel = Instance.new("ScrollingFrame")
+panel.Name = "List"
+panel.BackgroundTransparency = 1
+panel.Position = UDim2.fromOffset(0, HEADER + 3)
+panel.Size = UDim2.new(1, -4, 1, -HEADER - 9)
+panel.ZIndex = 3
 UITheme.styleScroll(panel)
 panel.AutomaticCanvasSize = Enum.AutomaticSize.Y
 panel.CanvasSize = UDim2.new()
-panel.Visible = false
-panel.Parent = gui
-UITheme.popOnShow(panel, 0.86)
-panel:GetPropertyChangedSignal("Visible"):Connect(function()
-	player:SetAttribute("AIC_StudiosOpen", panel.Visible or nil) -- local : fond animé de CityHUD
-	if panel.Visible then
+panel.Parent = window
+UITheme.popOnShow(window, 0.6)
+window:GetPropertyChangedSignal("Visible"):Connect(function()
+	player:SetAttribute("AIC_StudiosOpen", window.Visible or nil) -- local : fond animé de CityHUD
+	if window.Visible then
 		UITheme.cascade(panel)
 	end
 end)
 local pad = Instance.new("UIPadding")
 pad.PaddingLeft, pad.PaddingRight, pad.PaddingTop, pad.PaddingBottom =
-	UDim.new(0, 14), UDim.new(0, 14), UDim.new(0, 14), UDim.new(0, 14)
+	UDim.new(0, 18), UDim.new(0, 16), UDim.new(0, 20), UDim.new(0, 16)
 pad.Parent = panel
 local list = Instance.new("UIListLayout")
-list.Padding = UDim.new(0, 6)
+list.Padding = UDim.new(0, 12)
 list.SortOrder = Enum.SortOrder.LayoutOrder
 list.Parent = panel
 
@@ -259,9 +297,9 @@ local panelEvent = Instance.new("BindableEvent")
 panelEvent.Name = "StudiosPanelEvent"
 panelEvent.Parent = gui
 panelEvent.Event:Connect(function(action)
-	local open = action == "toggle" and not panel.Visible
-	if open ~= panel.Visible then
-		panel.Visible = open
+	local open = action == "toggle" and not window.Visible
+	if open ~= window.Visible then
+		window.Visible = open
 		UITheme.play(open and "Open" or "Close")
 	end
 	if open then
@@ -277,24 +315,21 @@ end
 
 local function row(height)
 	local f = Instance.new("Frame")
-	f.Size = UDim2.new(1, 0, 0, height or 36)
+	f.Size = UDim2.new(1, 0, 0, height or 48)
 	f.LayoutOrder = nextOrder()
 	f.Parent = panel
-	UITheme.styleCard(f, 10)
+	UITheme.styleCard(f, 13)
 	return f
 end
 
--- titre de section : nom coloré (mon studio) ou intitulé discret en chasse fixe, en capitales
+-- titre de section : nom coloré (mon studio) ou intitulé entre deux traits
 local function section(text, color)
-	local l
-	if color then
-		l = label(panel, text, 28, color, UITheme.Font)
-		l.TextSize = 20
-	else
-		l = label(panel, string.upper(text), 26, COLORS.faint, UITheme.MonoFont)
-		l.TextSize = 13
-		l.TextYAlignment = Enum.TextYAlignment.Bottom
+	if not color then
+		return UITheme.sectionTitle(panel, nextOrder(), text)
 	end
+	local l = label(panel, text, 34, color, UITheme.Font)
+	l.TextSize = 27
+	UITheme.outline(l, 2.5)
 	l.LayoutOrder = nextOrder()
 	return l
 end
@@ -342,15 +377,15 @@ function refreshPanel()
 			COLORS.dim
 		).LayoutOrder =
 			nextOrder()
-		local d = row(30)
-		label(d, "  Directeur : " .. tostring(myStudio.owner), 30).Parent = d
+		local d = row(44)
+		label(d, "    Directeur : " .. tostring(myStudio.owner), 44, nil, UITheme.MediumFont)
 		for _, m in ipairs(myStudio.members) do
-			local r = row(34)
-			local l = label(r, "  " .. m.name, 34)
+			local r = row(48)
+			local l = label(r, "    " .. m.name, 48, nil, UITheme.MediumFont)
 			l.Size = UDim2.new(1, -120, 1, 0)
 			if state.role == "owner" then
 				local kick = button(r, "Exclure", COLORS.steel, "user-minus")
-				l.Size = UDim2.new(1, -(placeRight(kick, 3) + 24), 1, 0)
+				l.Size = UDim2.new(1, -(placeRight(kick, 4) + 24), 1, 0)
 				kick.Activated:Connect(function()
 					send("Kick", { userId = m.userId })
 				end)
@@ -358,11 +393,11 @@ function refreshPanel()
 		end
 		if state.role == "owner" then
 			for _, req in ipairs(state.requests) do
-				local r = row(34)
-				local l = label(r, "  Demande : " .. req.name, 34)
+				local r = row(48)
+				local l = label(r, "    Demande : " .. req.name, 48, nil, UITheme.MediumFont)
 				local yes = button(r, "Accepter", COLORS.cyan, "check")
 				local no = button(r, "Refuser", COLORS.steel, "close")
-				l.Size = UDim2.new(1, -(placeRight(yes, 3, placeRight(no, 3)) + 10), 1, 0)
+				l.Size = UDim2.new(1, -(placeRight(yes, 4, placeRight(no, 4)) + 10), 1, 0)
 				yes.Activated:Connect(function()
 					send("AnswerRequest", { userId = req.userId, accept = true })
 				end)
@@ -380,20 +415,20 @@ function refreshPanel()
 			if #candidates > 0 and myStudio.size < state.max then
 				label(panel, "Inviter un développeur :", 20, COLORS.dim).LayoutOrder = nextOrder()
 				for _, p in ipairs(candidates) do
-					local r = row(34)
-					local l = label(r, "  " .. p.DisplayName, 34)
+					local r = row(48)
+					local l = label(r, "    " .. p.DisplayName, 48, nil, UITheme.MediumFont)
 					local inv = button(r, "Inviter", COLORS.steel, "user-plus")
-					l.Size = UDim2.new(1, -(placeRight(inv, 3) + 24), 1, 0)
+					l.Size = UDim2.new(1, -(placeRight(inv, 4) + 24), 1, 0)
 					inv.Activated:Connect(function()
 						send("Invite", { userId = p.UserId })
 					end)
 				end
 			end
 			-- renommer
-			local r = row(36)
+			local r = row(52)
 			local box = Instance.new("TextBox")
-			box.Size = UDim2.new(1, -120, 0, 28)
-			box.Position = UDim2.fromOffset(6, 4)
+			box.Size = UDim2.new(1, -120, 0, 38)
+			box.Position = UDim2.fromOffset(9, 7)
 			box.BackgroundColor3 = COLORS.bg
 			box.TextColor3 = COLORS.text
 			box.PlaceholderColor3 = COLORS.faint
@@ -410,7 +445,7 @@ function refreshPanel()
 			corner(box, 6)
 			stroke(box)
 			local ren = button(r, "Renommer", COLORS.steel, "edit")
-			box.Size = UDim2.new(1, -(placeRight(ren, 4) + 14), 0, 28)
+			box.Size = UDim2.new(1, -(placeRight(ren, 6) + 18), 0, 38)
 			ren.Activated:Connect(function()
 				send("Rename", { name = box.Text })
 			end)
@@ -423,45 +458,50 @@ function refreshPanel()
 		end)
 	else
 		section("Aucun studio", COLORS.text)
-		label(panel, "Fonde un studio libre ou demande à rejoindre une équipe.", 20, COLORS.dim).LayoutOrder =
+		label(panel, "Fonde un studio libre ou demande à rejoindre une équipe.", 22, COLORS.dim).LayoutOrder =
 			nextOrder()
 	end
 
 	-- tous les studios
 	section("Les 12 studios")
 	for index, s in ipairs(state.studios) do
-		local r = row(44)
-		local dot = Instance.new("Frame")
-		dot.Size = UDim2.fromOffset(8, 32)
-		dot.Position = UDim2.fromOffset(4, 6)
-		dot.BackgroundColor3 = Layout.studioColor(index)
-		dot.Parent = r
-		corner(dot, 4)
-		local name = label(r, s.name, 22, COLORS.text, UITheme.MediumFont)
-		name.Position = UDim2.fromOffset(18, 2)
-		name.Size = UDim2.new(1, -140, 0, 22)
+		local r = row(64)
+		-- immeuble sur la couleur du studio
+		UITheme.tile(r, { color = Layout.studioColor(index), size = 48, icon = "studios", letter = tostring(index) }).Position =
+			UDim2.fromOffset(9, 8)
+		local name = label(r, s.name, 26, COLORS.text, UITheme.Font)
+		name.TextSize = 20
+		name.TextWrapped = false
+		name.TextTruncate = Enum.TextTruncate.AtEnd
+		name.Position = UDim2.fromOffset(70, 7)
+		name.Size = UDim2.new(1, -224, 0, 26)
+		UITheme.outline(name, 2)
 		local sub =
-			label(r, s.owner and ("Directeur %s · %d/%d"):format(s.owner, s.size, s.max) or "Libre", 18, COLORS.dim)
-		sub.Position = UDim2.fromOffset(18, 22)
-		sub.Size = UDim2.new(1, -140, 0, 18)
+			label(r, s.owner and ("Directeur %s · %d/%d"):format(s.owner, s.size, s.max) or "Libre", 20, COLORS.dim)
+		sub.TextSize = 17
+		sub.Position = UDim2.fromOffset(70, 34)
+		sub.Size = UDim2.new(1, -224, 0, 20)
 		if not mine then
 			if not s.owner then
 				local b = button(r, "Fonder", COLORS.cyan, "flag")
-				placeRight(b, 8)
+				placeRight(b, 11)
 				b.Activated:Connect(function()
 					send("Claim", { index = index })
 				end)
 			elseif s.size < s.max then
 				local b = button(r, "Demander", COLORS.steel, "knock")
-				placeRight(b, 8)
+				placeRight(b, 11)
 				b.Activated:Connect(function()
 					send("RequestJoin", { index = index })
 				end)
 			end
 		elseif mine == index then
-			local l = label(r, "● le mien", 20, COLORS.green, UITheme.MonoFont)
-			l.Position = UDim2.new(1, -100, 0, 12)
-			l.Size = UDim2.fromOffset(90, 20)
+			local l = label(r, "Mon studio", 24, COLORS.green, UITheme.Font)
+			l.TextSize = 18
+			l.TextXAlignment = Enum.TextXAlignment.Right
+			l.Position = UDim2.new(1, -134, 0, 20)
+			l.Size = UDim2.fromOffset(120, 24)
+			UITheme.outline(l, 2)
 		end
 	end
 end
@@ -471,7 +511,7 @@ local invitePanel = Instance.new("Frame")
 invitePanel.Name = "InvitePanel"
 invitePanel.AnchorPoint = Vector2.new(0.5, 0)
 invitePanel.Position = UDim2.fromScale(0.5, 0.16)
-invitePanel.Size = UDim2.fromOffset(440, 104)
+invitePanel.Size = UDim2.fromOffset(440, 112)
 invitePanel.Visible = false
 invitePanel.Parent = gui
 UITheme.stylePanel(invitePanel, 16)
@@ -509,14 +549,14 @@ remote.OnClientEvent:Connect(function(kind, a, b, c)
 			inviteText.Text = ("%s t'invite à rejoindre %s"):format(tostring(a.invite.from), tostring(a.invite.name))
 			-- la fenêtre suit la longueur du message (deux boutons au minimum, deux lignes au plus)
 			local width = UITheme.textWidth(inviteText.Text, inviteText.TextSize, inviteText.Font)
-			invitePanel.Size = UDim2.fromOffset(math.clamp(width + 80, 330, 460), 104)
+			invitePanel.Size = UDim2.fromOffset(math.clamp(width + 80, 330, 460), 112)
 			invitePanel.Visible = true
 		else
 			invitePanel.Visible = false
 		end
 		local mine = a.mine
 		player:SetAttribute("AIC_HasStudio", mine ~= nil) -- local : conseil affiché par CityHUD
-		if panel.Visible then
+		if window.Visible then
 			refreshPanel()
 		end
 	elseif kind == "Result" and b == false and type(c) == "string" then

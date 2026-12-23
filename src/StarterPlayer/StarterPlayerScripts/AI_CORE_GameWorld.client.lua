@@ -19,6 +19,7 @@ local TweenService = game:GetService("TweenService")
 local Shared = ReplicatedStorage:WaitForChild("AI_CORE_Shared")
 local Constants = require(Shared:WaitForChild("Constants"))
 local Movers = require(Shared:WaitForChild("Movers"))
+local PetRules = require(Shared:WaitForChild("PetRules"))
 local UITheme = require(Shared:WaitForChild("UITheme"))
 local Attr = Constants.PlayerAttr
 local player = Players.LocalPlayer
@@ -324,6 +325,9 @@ local function refreshShop()
 		local bought = mine[pad:GetAttribute("AIC_Index")] == true
 		local text = pad:GetAttribute("AIC_Text") or ""
 		entry.label.Text = bought and (text .. "\nacheté") or ("%s\n💰 %d"):format(text, price)
+		if pad:GetAttribute("AIC_Kind") == "Egg" then -- les chances se voient avant d'ouvrir
+			entry.label.Text ..= "\n" .. PetRules.odds(pad:GetAttribute("AIC_Value"))
+		end
 		entry.label.TextColor3 = bought and UITheme.Colors.muted
 			or money >= price and UITheme.Colors.ok
 			or UITheme.Colors.text
@@ -352,7 +356,7 @@ track("AIC_Pad", function(pad)
 		return
 	end
 	local board = Instance.new("BillboardGui")
-	board.Size = UDim2.fromOffset(150, 50)
+	board.Size = pad:GetAttribute("AIC_Kind") == "Egg" and UDim2.fromOffset(230, 74) or UDim2.fromOffset(150, 50)
 	board.StudsOffsetWorldSpace = Vector3.new(0, 5, 0)
 	board.MaxDistance = 70
 	board.Adornee = pad

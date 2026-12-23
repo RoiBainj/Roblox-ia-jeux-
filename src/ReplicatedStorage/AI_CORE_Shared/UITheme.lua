@@ -48,6 +48,10 @@ UITheme.Colors = {
 	ok = Color3.fromRGB(92, 214, 150),
 	warn = Color3.fromRGB(250, 190, 92),
 	danger = Color3.fromRGB(240, 98, 108),
+	go = Color3.fromRGB(47, 191, 91), -- acheter, récupérer, jouer
+	stop = Color3.fromRGB(240, 65, 79), -- fermer
+	off = Color3.fromRGB(86, 90, 128), -- déjà acheté, pas encore disponible
+	row = Color3.fromRGB(66, 71, 112), -- lignes et cartes neutres
 	-- conversation
 	userBubble = Color3.fromRGB(58, 63, 98), -- message du joueur : surface relevée
 	botBubble = Color3.fromRGB(41, 44, 68), -- puces, lignes d'historique
@@ -65,6 +69,8 @@ UITheme.Tints = {
 	tool = Color3.fromRGB(138, 104, 250),
 	hardware = Color3.fromRGB(48, 138, 246),
 	ad = Color3.fromRGB(230, 74, 152),
+	progres = Color3.fromRGB(30, 176, 128),
+	studios = Color3.fromRGB(48, 138, 246),
 }
 
 UITheme.Font = Enum.Font.FredokaOne
@@ -342,15 +348,6 @@ local function lighten(color, amount)
 end
 UITheme.lighten = lighten
 
-local function luminance(color)
-	return 0.2126 * color.R + 0.7152 * color.G + 0.0722 * color.B
-end
-
--- Couleur de texte lisible sur un fond donné.
-function UITheme.onColor(color)
-	return luminance(color) > 0.6 and Color3.fromRGB(26, 25, 24) or UITheme.Colors.text
-end
-
 local function corner(parent, radius)
 	local c = Instance.new("UICorner")
 	c.CornerRadius = UDim.new(0, radius or 8)
@@ -391,31 +388,79 @@ function UITheme.shadow(parent, blur, offsetY, transparency, color)
 	return s
 end
 
--- Fenêtre : surface unie, coins arrondis, filet éclairé par le haut, ombre. Retourne le filet.
+-- Contour d'encre épais (fenêtres, cartes, boutons), comme les logos.
+local function inkBorder(frame, thickness)
+	local s = UITheme.stroke(frame, UITheme.Colors.ink)
+	s.Thickness = thickness
+	s.LineJoinMode = Enum.LineJoinMode.Round
+	return s
+end
+
+-- Épaisseur d'encre sous une surface (déborde d'autant que le contour).
+local function slab(frame, depth, outline)
+	local s = UITheme.shadow(frame, 0, depth, 0, UITheme.Colors.ink)
+	s.Name = "Slab"
+	s.Spread = UDim2.fromOffset(outline, outline)
+	return s
+end
+
+-- Reflet net sur le bord haut d'une surface (suit ses coins arrondis).
+local function gloss(frame, height, transparency)
+	local s = UITheme.shadow(frame, 0, height or 3, transparency or 0.66, Color3.new(1, 1, 1))
+	s.Name = "Gloss"
+	s.Inset = true
+	return s
+end
+
+-- Trame de plots, comme sur les briques. À réserver aux surfaces sans UILayout.
+function UITheme.studs(parent, radius, transparency)
+	local img = Instance.new("ImageLabel")
+	img.Name = "Studs"
+	img.BackgroundTransparency = 1
+	img.Image = UITheme.Effects.glow
+	img.ImageTransparency = transparency or 0.72
+	img.ScaleType = Enum.ScaleType.Tile
+	img.TileSize = UDim2.fromOffset(18, 18)
+	img.Size = UDim2.fromScale(1, 1)
+	img.ZIndex = 0
+	corner(img, radius or 12)
+	img.Parent = parent
+	return img
+end
+
+-- Contour d'encre autour des lettres.
+function UITheme.outline(label, thickness)
+	local s = Instance.new("UIStroke")
+	s.Color = UITheme.Colors.ink
+	s.Thickness = thickness or 2
+	s.LineJoinMode = Enum.LineJoinMode.Round
+	s.Parent = label
+	return s
+end
+
+-- Fenêtre : surface unie, coins arrondis, contour d'encre, ombre franche. Retourne le contour.
 function UITheme.stylePanel(frame, radius)
 	frame.BackgroundColor3 = UITheme.Colors.panel
 	frame.BackgroundTransparency = 0
 	frame.BorderSizePixel = 0
 	corner(frame, radius or 14)
-	UITheme.shadow(frame, 26, 10, 0.5)
-	local s = UITheme.stroke(frame, lighten(UITheme.Colors.border, 0.15), 0)
-	sheen(s, 0.6)
-	return s
+	UITheme.shadow(frame, 4, 8, 0.6)
+	return inkBorder(frame, 3)
 end
 
--- Zone encastrée (champ de saisie, liste) : plus sombre que la fenêtre, même filet.
+-- Zone encastrée (champ de saisie, liste) : plus sombre que la fenêtre, contour d'encre.
 function UITheme.styleField(frame, radius)
 	frame.BackgroundColor3 = UITheme.Colors.field
 	frame.BackgroundTransparency = 0
 	frame.BorderSizePixel = 0
 	corner(frame, radius or 8)
-	return UITheme.stroke(frame, UITheme.Colors.border, 0.35)
+	return inkBorder(frame, 2)
 end
 
 -- Barre de défilement fine et neutre.
 function UITheme.styleScroll(scroll)
-	scroll.ScrollBarThickness = 5
-	scroll.ScrollBarImageColor3 = UITheme.Colors.border
+	scroll.ScrollBarThickness = 7
+	scroll.ScrollBarImageColor3 = UITheme.Colors.off
 	scroll.ScrollBarImageTransparency = 0
 	scroll.BorderSizePixel = 0
 end
@@ -920,19 +965,161 @@ function UITheme.tile(parent, options)
 	return tile
 end
 
--- Carte : zone encastrée qui s'éclaire au survol. Retourne le filet.
-function UITheme.styleCard(card, radius)
-	local s = UITheme.styleField(card, radius or 12)
-	local base, border = card.BackgroundColor3, s.Color
+-- Carte en relief qui s'éclaire au survol : neutre (ligne de liste), ou de la couleur donnée,
+-- avec des plots. Laisser 8 px sous la carte pour sa tranche. Retourne le contour.
+function UITheme.styleCard(card, radius, color)
+	local base = color or UITheme.Colors.row
+	card.BackgroundColor3 = base
+	card.BackgroundTransparency = 0
+	card.BorderSizePixel = 0
+	corner(card, radius or 14)
+	sheen(card, color and 0.82 or 0.72)
+	gloss(card, 3, color and 0.62 or 0.84)
+	slab(card, 5, 3)
+	if color then
+		UITheme.studs(card, radius or 14)
+	end
 	card.MouseEnter:Connect(function()
-		UITheme.tween(card, 0.12, { BackgroundColor3 = lighten(base, 0.05) })
-		UITheme.tween(s, 0.12, { Color = lighten(border, 0.35), Transparency = 0 })
+		UITheme.tween(card, 0.12, { BackgroundColor3 = lighten(base, 0.1) })
 	end)
 	card.MouseLeave:Connect(function()
 		UITheme.tween(card, 0.18, { BackgroundColor3 = base })
-		UITheme.tween(s, 0.18, { Color = border, Transparency = 0.35 })
 	end)
-	return s
+	return inkBorder(card, 3)
+end
+
+-- Titre de section, entre deux traits.
+function UITheme.sectionTitle(parent, order, text)
+	local f = Instance.new("Frame")
+	f.Name = "Section"
+	f.BackgroundTransparency = 1
+	f.LayoutOrder = order
+	f.Size = UDim2.new(1, 0, 0, 28)
+	local layout = Instance.new("UIListLayout")
+	layout.FillDirection = Enum.FillDirection.Horizontal
+	layout.VerticalAlignment = Enum.VerticalAlignment.Center
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Padding = UDim.new(0, 12)
+	layout.Parent = f
+	for i = 1, 3, 2 do
+		local line = Instance.new("Frame")
+		line.BackgroundColor3 = UITheme.Colors.border
+		line.BorderSizePixel = 0
+		line.LayoutOrder = i
+		line.Size = UDim2.fromOffset(0, 4)
+		corner(line, 2)
+		local flex = Instance.new("UIFlexItem")
+		flex.FlexMode = Enum.UIFlexMode.Fill
+		flex.Parent = line
+		line.Parent = f
+	end
+	local l = Instance.new("TextLabel")
+	l.Name = "Text"
+	l.BackgroundTransparency = 1
+	l.AutomaticSize = Enum.AutomaticSize.X
+	l.Size = UDim2.fromScale(0, 1)
+	l.LayoutOrder = 2
+	l.Font = UITheme.Font
+	l.TextSize = 19
+	l.TextColor3 = UITheme.Colors.text
+	l.Text = text
+	UITheme.outline(l, 2)
+	l.Parent = f
+	f.Parent = parent
+	return f
+end
+
+--[[
+	En-tête coloré d'une fenêtre déjà habillée par stylePanel(frame, radius).
+	options : title, color, icon (logo), height, radius, big (gros logo qui déborde du coin ; la
+	fenêtre ne doit pas rogner son contenu). Le contenu se place sous l'en-tête, ZIndex >= 3.
+	Renvoie { bar (zone à glisser et parent des boutons), title, icon, setLook(color, icon) }.
+]]
+function UITheme.windowHeader(frame, options)
+	local height, radius, big = options.height, options.radius, options.big
+	local bar = Instance.new("Frame")
+	bar.Name = "TitleBar"
+	bar.BackgroundTransparency = 1
+	bar.Size = UDim2.new(1, 0, 0, height)
+	bar.Parent = frame
+	-- le fond dépasse sous l'en-tête pour n'arrondir que les coins hauts ; « Seam » cache la suite
+	local fill = Instance.new("Frame")
+	fill.Name = "Fill"
+	fill.BackgroundColor3 = options.color
+	fill.BorderSizePixel = 0
+	fill.Size = UDim2.new(1, 0, 0, height + radius)
+	corner(fill, radius)
+	sheen(fill, 0.8)
+	gloss(fill, 4, 0.66)
+	fill.Parent = bar
+	UITheme.studs(fill, radius)
+	local seam = Instance.new("Frame")
+	seam.Name = "Seam"
+	seam.BackgroundColor3 = UITheme.Colors.panel
+	seam.BorderSizePixel = 0
+	seam.Position = UDim2.fromOffset(0, height)
+	seam.Size = UDim2.new(1, 0, 0, radius)
+	seam.ZIndex = 2
+	seam.Parent = frame
+	local line = Instance.new("Frame")
+	line.Name = "Line"
+	line.BackgroundColor3 = UITheme.Colors.ink
+	line.BorderSizePixel = 0
+	line.Size = UDim2.new(1, 0, 0, 3)
+	line.Parent = seam
+
+	local iconSize = big and height + 26 or height - 8
+	local title = Instance.new("TextLabel")
+	title.Name = "Title"
+	title.BackgroundTransparency = 1
+	title.Position = UDim2.fromOffset(big and iconSize or iconSize + 18, 0)
+	title.Size = UDim2.new(1, -(iconSize + (options.reserve or 90)), 1, -2)
+	title.Font = UITheme.Font
+	title.TextSize = big and 34 or 21
+	title.TextColor3 = Color3.new(1, 1, 1)
+	title.TextXAlignment = Enum.TextXAlignment.Left
+	title.TextTruncate = Enum.TextTruncate.AtEnd
+	title.Text = options.title or ""
+	title.ZIndex = 3
+	UITheme.outline(title, big and 3 or 2)
+	title.Parent = bar
+
+	local header = { bar = bar, title = title, icon = nil }
+	function header.setLook(color, icon)
+		fill.BackgroundColor3 = color
+		if header.icon then
+			header.icon:Destroy()
+		end
+		local img = UITheme.icon(icon, iconSize)
+		header.icon = img
+		if not img then
+			return
+		end
+		img.Name = "WindowIcon"
+		img.AnchorPoint = Vector2.new(0.5, 0.5)
+		img.Position = big and UDim2.fromOffset(iconSize / 2 - 18, iconSize / 2 - 22)
+			or UDim2.fromOffset(10 + iconSize / 2, height / 2)
+		img.ZIndex = 8
+		img.Parent = frame
+		UITheme.float(img, big and 3 or 0, 5)
+	end
+	header.setLook(options.color, options.icon)
+	return header
+end
+
+-- Gros bouton rouge de fermeture.
+function UITheme.closeButton(parent, size, props)
+	local b = UITheme.depthButton(parent, "X", UITheme.Colors.stop, props, {
+		sound = false,
+		radius = math.floor(size * 0.28),
+		depth = 4,
+		outline = size >= 40 and 3 or 2,
+	})
+	b.Name = "Close"
+	b.AnchorPoint = Vector2.new(1, 0.5)
+	b.Size = UDim2.fromOffset(size + 4, size)
+	b.TextSize = math.floor(size * 0.56)
+	return b
 end
 
 -- Barre de progression arrondie ; renvoie (piste, set(proportion 0..1)).
@@ -951,6 +1138,9 @@ function UITheme.progress(parent, color, height)
 	corner(fill, 100)
 	sheen(fill, 0.8)
 	fill.Parent = track
+	if (height or 8) >= 8 then
+		inkBorder(track, 2)
+	end
 	track.Parent = parent
 	return track,
 		function(ratio)
@@ -1080,7 +1270,7 @@ end
 	Visible, Text, BackgroundColor3 marchent comme avant). La racine est invisible et porte la
 	tranche « Edge » (épaisseur sombre) et « Top » (plaque colorée + texte + icône), qui s'enfonce
 	sur la tranche à l'appui. Text / police / taille / alignement / ZIndex de la racine sont
-	recopiés sur la face ; la couleur du texte est choisie selon le fond (lisibilité).
+	recopiés sur la face ; le texte est blanc, cerné d'encre : lisible sur toutes les couleurs.
 	Désactiver : bouton:SetAttribute("Disabled", true).
 	Options : sound = false pour couper les sons, radius (px, défaut 9),
 	          icon = "<nom>" (UITheme.Icons) : icône teintée comme le texte, centrée avec lui ;
@@ -1101,8 +1291,8 @@ function UITheme.depthButton(parent, text, color, props, options)
 	root.TextColor3 = UITheme.Colors.text
 	root.BackgroundColor3 = color
 
-	local DEPTH = options.depth or 3
-	local radius = options.radius or 9
+	local DEPTH = options.depth or 4
+	local radius = options.radius or 11
 	local edge = Instance.new("Frame")
 	edge.Name = "Edge"
 	edge.BorderSizePixel = 0
@@ -1110,8 +1300,7 @@ function UITheme.depthButton(parent, text, color, props, options)
 	edge.Size = UDim2.new(1, 0, 1, -DEPTH)
 	edge.Parent = root
 	corner(edge, radius)
-	local edgeStroke = UITheme.stroke(edge, UITheme.Colors.ink)
-	edgeStroke.Thickness = options.outline or 2
+	inkBorder(edge, options.outline or 2)
 
 	local top = Instance.new("Frame")
 	top.Name = "Top"
@@ -1126,20 +1315,22 @@ function UITheme.depthButton(parent, text, color, props, options)
 	plate.Size = UDim2.fromScale(1, 1)
 	plate.Parent = top
 	corner(plate, radius)
-	sheen(plate, 0.88)
+	sheen(plate, 0.84)
+	gloss(plate, 3)
 
 	local face = Instance.new("TextLabel")
 	face.Name = "Face"
 	face.BackgroundTransparency = 1
 	face.TextWrapped = false
 	face.Size = UDim2.fromScale(1, 1)
+	face.TextColor3 = UITheme.Colors.text
+	local letters = UITheme.outline(face)
 	face.Parent = top
 	local pad = Instance.new("UIPadding")
 	pad.PaddingLeft, pad.PaddingRight = UDim.new(0, 10), UDim.new(0, 10)
 	pad.Parent = face
 
-	local stroke = UITheme.stroke(plate, UITheme.Colors.ink) -- contour épais, comme les logos
-	stroke.Thickness = options.outline or 2
+	inkBorder(plate, options.outline or 2)
 
 	local scale = Instance.new("UIScale")
 	scale.Parent = root
@@ -1160,20 +1351,16 @@ function UITheme.depthButton(parent, text, color, props, options)
 
 	local function paint(animated)
 		local disabled = root:GetAttribute("Disabled") == true
-		local base = root.BackgroundColor3
-		local shown = (hovered and not disabled) and lighten(base, 0.1) or base
+		local base = disabled and UITheme.Colors.off or root.BackgroundColor3
+		local shown = (hovered and not disabled) and lighten(base, 0.12) or base
 		if animated then
 			UITheme.tween(plate, 0.12, { BackgroundColor3 = shown })
 		else
 			plate.BackgroundColor3 = shown
 		end
 		edge.BackgroundColor3 = shade(base, 0.55)
-		face.TextColor3 = UITheme.onColor(base)
-		stroke.Transparency = disabled and 0.7 or 0
-		edgeStroke.Transparency = disabled and 1 or 0
-		plate.BackgroundTransparency = disabled and 0.55 or 0
-		edge.BackgroundTransparency = disabled and 1 or 0
-		face.TextTransparency = disabled and 0.5 or 0
+		face.TextTransparency = disabled and 0.3 or 0
+		letters.Transparency = disabled and 0.5 or 0
 		if icon then
 			if not UITheme.isLogo(options.icon) then
 				icon.ImageColor3 = face.TextColor3
@@ -1234,6 +1421,7 @@ function UITheme.depthButton(parent, text, color, props, options)
 		face.Text = root.Text
 		face.Font = root.Font
 		face.TextSize = root.TextSize
+		letters.Thickness = root.TextSize >= 18 and 2 or 1.5
 		face.TextXAlignment = root.TextXAlignment
 		face.TextTruncate = root.TextTruncate
 		edge.ZIndex = root.ZIndex
@@ -1327,16 +1515,34 @@ end
 function UITheme.gameText(label, thickness)
 	label.BackgroundTransparency = 1
 	label.Font = UITheme.Font
-	local s = Instance.new("UIStroke")
-	s.Color = UITheme.Colors.ink
-	s.Thickness = thickness or 2.5
-	s.LineJoinMode = Enum.LineJoinMode.Round
-	s.Parent = label
+	UITheme.outline(label, thickness or 2.5)
 	return label
 end
 
 local function forever(inst, info, goal)
 	TweenService:Create(inst, info, goal):Play()
+end
+
+-- Va-et-vient sans fin vers `goal` (rien si le joueur a réduit les animations).
+function UITheme.loop(inst, duration, goal)
+	if not reducedMotion() then
+		forever(inst, TweenInfo.new(duration, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), goal)
+	end
+end
+
+-- Flotte sur place : monte de `rise` px et se balance de `sway` degrés, sans fin.
+function UITheme.float(inst, rise, sway)
+	if reducedMotion() then
+		return
+	end
+	local Sine, InOut = Enum.EasingStyle.Sine, Enum.EasingDirection.InOut
+	inst.Rotation = -sway
+	forever(inst, TweenInfo.new(1.1 + math.random() * 0.4, Sine, InOut, -1, true), { Rotation = sway })
+	forever(
+		inst,
+		TweenInfo.new(0.8 + math.random() * 0.4, Sine, InOut, -1, true),
+		{ Position = inst.Position - UDim2.fromOffset(0, rise) }
+	)
 end
 
 -- Vie au repos d'un gros bouton : le logo flotte (dans `float`), un reflet passe sur la plaque.

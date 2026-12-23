@@ -125,6 +125,10 @@ local Constants = {
 		Game = "AIC_Game", -- nom du conteneur du jeu en cours
 		Money = "AIC_Money",
 		Owned = "AIC_Owned", -- améliorations achetées dans ce jeu ("1,3")
+		Banner = "AIC_Banner", -- consigne du moment ("genre|texte"), écrite par Runtime/Modes
+		Target = "AIC_Target", -- Vector3 : où le guide lumineux doit mener (prioritaire)
+		Plots = "AIC_Plots", -- potager : "parcelle:planté à:durée:niveau;..."
+		Pets = "AIC_Pets", -- animaux qui suivent le joueur ("Dragon,Chat")
 		Toast = "AIC_Toast", -- court message affiché par le HUD ("texte|horodatage")
 	},
 }

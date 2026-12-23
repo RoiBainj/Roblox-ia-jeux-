@@ -47,6 +47,7 @@ local LOOK = {
 
 local state = nil -- dernier instantané reçu du serveur
 local menu, prompt, focus, gameId = nil, nil, nil, nil
+local scrolled = false -- on ne défile vers l'article visé qu'à l'ouverture
 
 -- ------------------------------------------------------------------ fenêtre
 
@@ -70,33 +71,21 @@ panel.Position = UDim2.fromScale(0.5, 0.5)
 panel.Active = true -- un clic dans le menu ne traverse pas vers le monde
 panel.Visible = false
 panel.Parent = layer
-UITheme.stylePanel(panel, 18)
-UITheme.popOnShow(panel, 0.9)
+UITheme.stylePanel(panel, 22)
+UITheme.popOnShow(panel, 0.6)
 
-local header = Instance.new("Frame")
-header.Name = "Header"
-header.BorderSizePixel = 0
-header.Size = UDim2.new(1, 0, 0, HEADER)
-header.Parent = panel
-UITheme.corner(header, 18)
-local tileSlot = Instance.new("Frame")
-tileSlot.BackgroundTransparency = 1
-tileSlot.Position = UDim2.fromOffset(16, 16)
-tileSlot.Size = UDim2.fromOffset(52, 52)
-tileSlot.Parent = header
-local title = label(header, {
-	Name = "Title",
-	Position = UDim2.fromOffset(82, 12),
-	Size = UDim2.new(1, -340, 0, 30),
-	Font = UITheme.Font,
-	TextSize = 26,
-	TextColor3 = Color3.new(1, 1, 1),
-})
+local head = UITheme.windowHeader(panel, { color = C.row, height = HEADER, radius = 22, big = true })
+local header, title = head.bar, head.title
+title.Position = UDim2.fromOffset(104, 6)
+title.Size = UDim2.new(1, -360, 0, 38)
+title.TextSize = 30
 local line = label(header, {
 	Name = "Line",
-	Position = UDim2.fromOffset(82, 42),
-	Size = UDim2.new(1, -340, 0, 34),
-	TextSize = 14,
+	Position = UDim2.fromOffset(104, 44),
+	Size = UDim2.new(1, -360, 0, 34),
+	Font = UITheme.MediumFont,
+	TextSize = 15,
+	ZIndex = 3,
 	TextColor3 = Color3.new(1, 1, 1),
 	TextWrapped = true,
 	TextYAlignment = Enum.TextYAlignment.Top,
@@ -112,39 +101,38 @@ local balance = label(header, {
 	TextXAlignment = Enum.TextXAlignment.Center,
 	BackgroundTransparency = 0,
 	BackgroundColor3 = C.bg,
+	ZIndex = 3,
 })
-UITheme.corner(balance, 12)
+UITheme.corner(balance, 13)
+UITheme.stroke(balance, C.ink).Thickness = 3
+UITheme.outline(balance, 2)
 UITheme.money(balance, 26)
-local closeButton = UITheme.depthButton(header, "X", C.danger, {
-	Name = "Close",
-	AnchorPoint = Vector2.new(1, 0.5),
-	Position = UDim2.new(1, -16, 0.5, 0),
-	Size = UDim2.fromOffset(44, 44),
-	TextSize = 20,
-}, { sound = false })
+local closeButton = UITheme.closeButton(header, 46, { Position = UDim2.new(1, -14, 0.5, 0), ZIndex = 3 })
 
 local message = label(panel, {
 	Name = "Message",
-	Position = UDim2.fromOffset(18, HEADER + 6),
-	Size = UDim2.new(1, -36, 0, 22),
-	Font = UITheme.MediumFont,
-	TextSize = 15,
+	Position = UDim2.fromOffset(110, HEADER + 8),
+	Size = UDim2.new(1, -130, 0, 24),
+	Font = UITheme.Font,
+	TextSize = 17,
+	ZIndex = 3,
 	TextColor3 = C.muted,
 })
 
 local body = Instance.new("ScrollingFrame")
 body.Name = "Body"
 body.BackgroundTransparency = 1
-body.Position = UDim2.fromOffset(14, HEADER + 32)
-body.Size = UDim2.new(1, -28, 1, -HEADER - 44)
+body.Position = UDim2.fromOffset(14, HEADER + 34)
+body.Size = UDim2.new(1, -28, 1, -HEADER - 46)
 body.CanvasSize = UDim2.new()
+body.ZIndex = 3
 body.AutomaticCanvasSize = Enum.AutomaticSize.Y
 body.Parent = panel
 UITheme.styleScroll(body)
 -- marge pour les filets des cartes, sinon rognés par la zone défilante
 local bodyPad = Instance.new("UIPadding")
 bodyPad.PaddingLeft, bodyPad.PaddingRight = UDim.new(0, 4), UDim.new(0, 12)
-bodyPad.PaddingTop, bodyPad.PaddingBottom = UDim.new(0, 4), UDim.new(0, 8)
+bodyPad.PaddingTop, bodyPad.PaddingBottom = UDim.new(0, 4), UDim.new(0, 14)
 bodyPad.Parent = body
 
 local function fit()
@@ -152,8 +140,10 @@ local function fit()
 	local view = camera and camera.ViewportSize or Vector2.new(1280, 720)
 	scale.Scale = math.clamp(view.Y / 720, 0.6, 1)
 	layer.Size = UDim2.fromScale(1 / scale.Scale, 1 / scale.Scale)
+	-- le logo dépasse en haut à gauche, la tranche en bas
+	panel.Position = UDim2.new(0.5, 6, 0.5, 8)
 	panel.Size =
-		UDim2.fromOffset(math.min(WIDTH, view.X / scale.Scale - 24), math.min(HEIGHT, view.Y / scale.Scale - 24))
+		UDim2.fromOffset(math.min(WIDTH, view.X / scale.Scale - 48), math.min(HEIGHT, view.Y / scale.Scale - 48))
 end
 
 local function say(text, color)
@@ -174,21 +164,14 @@ end
 local function grid(height)
 	local columns = panel.Size.X.Offset >= 620 and 3 or 2
 	local g = Instance.new("UIGridLayout")
-	g.CellPadding = UDim2.fromOffset(12, 12)
-	g.CellSize = UDim2.new(1 / columns, -math.ceil(12 * (columns - 1) / columns), 0, height)
+	g.CellPadding = UDim2.fromOffset(16, 18)
+	g.CellSize = UDim2.new(1 / columns, -math.ceil(16 * (columns - 1) / columns), 0, height)
 	g.SortOrder = Enum.SortOrder.LayoutOrder
 	g.Parent = body
 end
 
 local function heading(order, text)
-	label(body, {
-		Size = UDim2.new(1, 0, 0, 24),
-		LayoutOrder = order,
-		Text = text,
-		Font = UITheme.MonoFont,
-		TextSize = 13,
-		TextColor3 = C.faint,
-	})
+	UITheme.sectionTitle(body, order, text)
 end
 
 local function request(it, status)
@@ -204,24 +187,29 @@ local function itemCard(order, it, look, lines)
 	local card = Instance.new("Frame")
 	card.LayoutOrder = order
 	card.Parent = body
-	UITheme.styleCard(card, 14)
-	local tile = UITheme.tile(card, { color = look.color, size = 44, icon = look.icon, letter = it.name:sub(1, 1) })
-	tile.Position = UDim2.fromOffset(12, 12)
-	label(card, {
-		Position = UDim2.fromOffset(66, 10),
-		Size = UDim2.new(1, -76, 0, 24),
-		Text = it.name,
-		Font = UITheme.Font,
-		TextSize = 18,
-	})
-	ShopUI.priceLabel(state, card, it.price, status, {
-		Position = UDim2.fromOffset(66, 34),
-		Size = UDim2.new(1, -78, 0, 24),
-	}).TextXAlignment =
-		Enum.TextXAlignment.Left
+	UITheme.styleCard(card, 16, look.color)
+	local img = UITheme.icon(look.icon, 54)
+	if img then
+		img.AnchorPoint = Vector2.new(0.5, 0.5)
+		img.Position = UDim2.fromOffset(38, 34)
+		img.Parent = card
+		UITheme.float(img, 2, 5)
+	end
+	UITheme.outline(
+		label(card, {
+			Position = UDim2.fromOffset(72, 12),
+			Size = UDim2.new(1, -80, 0, 44),
+			Text = it.name,
+			Font = UITheme.Font,
+			TextSize = 20,
+			TextWrapped = true,
+		}),
+		2
+	)
 	label(card, {
 		Position = UDim2.fromOffset(14, 66),
-		Size = UDim2.new(1, -28, 1, -118),
+		Size = UDim2.new(1, -28, 1, -124),
+		Font = UITheme.MediumFont,
 		Text = table.concat(lines, "\n"),
 		TextSize = 17,
 		TextColor3 = C.text,
@@ -229,13 +217,13 @@ local function itemCard(order, it, look, lines)
 		TextTruncate = Enum.TextTruncate.None,
 		TextYAlignment = Enum.TextYAlignment.Top,
 	})
-	ShopUI.buyControl(state, card, it.price, status, ("Studio niveau %d requis"):format(it.level), {
+	ShopUI.buyControl(state, card, it.price, status, ("Niveau %d"):format(it.level), {
 		AnchorPoint = Vector2.new(0, 1),
-		Position = UDim2.new(0, 10, 1, -10),
-		Size = UDim2.new(1, -20, 0, 36),
+		Position = UDim2.new(0, 9, 1, -9),
+		Size = UDim2.new(1, -18, 0, 42),
 	}, request(it, status))
 	if status == "equipped" then
-		UITheme.stroke(card, C.ok).Thickness = 2
+		card:FindFirstChildOfClass("UIStroke").Color = C.ok
 	end
 	return card
 end
@@ -245,13 +233,18 @@ local function items(kind, build)
 		if it.kind == kind then
 			local card = build(i, it)
 			if it.id == focus then
-				-- article du présentoir : cadre à la couleur du stand, et on défile jusqu'à lui
-				focus = nil
-				UITheme.stroke(card, LOOK[menu].color).Thickness = 3
+				-- article du présentoir : cadre doré, et on défile jusqu'à lui
+				card:FindFirstChildOfClass("UIStroke").Color = C.accent2
+				if scrolled then
+					continue
+				end
+				scrolled = true
 				task.defer(function()
 					if card.Parent then
-						body.CanvasPosition =
-							Vector2.new(0, (card.AbsolutePosition.Y - body.AbsolutePosition.Y) / scale.Scale - 8)
+						-- échelle réelle : écran × animation d'ouverture
+						local shown = body.AbsoluteSize.X / (panel.Size.X.Offset + body.Size.X.Offset)
+						body.CanvasPosition = body.CanvasPosition
+							+ Vector2.new(0, (card.AbsolutePosition.Y - body.AbsolutePosition.Y) / shown - 8)
 					end
 				end)
 			end
@@ -262,7 +255,7 @@ end
 local RENDER = {}
 
 function RENDER.models()
-	grid(204)
+	grid(226)
 	items("model", function(order, it)
 		local perks = {}
 		for _, perk in ipairs(Catalog.findModel(it.id).perks) do
@@ -273,14 +266,14 @@ function RENDER.models()
 end
 
 function RENDER.hardware()
-	grid(174)
+	grid(184)
 	items("hardware", function(order, it)
 		return itemCard(order, it, LOOK.hardware, { ShopUI.effectOf(it.id), it.description })
 	end)
 end
 
 function RENDER.themes()
-	grid(186)
+	grid(204)
 	items("theme", function(order, it)
 		local status = ShopUI.statusOf(state, it)
 		return ShopUI.themeCard(state, body, order, it, status, request(it, status))
@@ -289,7 +282,7 @@ end
 
 function RENDER.business()
 	local layout = Instance.new("UIListLayout")
-	layout.Padding = UDim.new(0, 8)
+	layout.Padding = UDim.new(0, 14)
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.Parent = body
 	if #state.games == 0 then
@@ -309,10 +302,10 @@ function RENDER.business()
 		end
 	end
 	gameId = selected.id
-	heading(1, "TES JEUX")
+	heading(1, "Tes jeux")
 	for i, g in ipairs(state.games) do
-		local b = UITheme.depthButton(body, g.page.name or g.title, g == selected and C.accent or C.steel, {
-			Size = UDim2.new(1, 0, 0, 36),
+		local b = UITheme.depthButton(body, g.page.name or g.title, g == selected and UITheme.Tints.stats or C.row, {
+			Size = UDim2.new(1, 0, 0, 42),
 			LayoutOrder = 1 + i,
 			TextSize = 16,
 		})
@@ -323,12 +316,12 @@ function RENDER.business()
 		end)
 	end
 	local order = 100
-	heading(order, "CHIFFRES")
+	heading(order, "Chiffres")
 	local stats = Instance.new("Frame")
 	stats.Size = UDim2.new(1, 0, 0, 72)
 	stats.LayoutOrder = order + 1
 	stats.Parent = body
-	UITheme.styleCard(stats, 12)
+	UITheme.styleCard(stats, 15)
 	for i, s in ipairs({
 		{ "Visites", selected.stats.visits },
 		{ "J'aime", selected.stats.likes },
@@ -357,11 +350,21 @@ function RENDER.business()
 	local active = ad and ad.endsAt and ad.endsAt > now
 	heading(
 		order + 2,
-		active and ("CAMPAGNE EN COURS : ×%d encore %d min"):format(ad.mult, math.ceil((ad.endsAt - now) / 60))
-			or "PUBLICITÉ"
+		active and ("Campagne ×%d : encore %d min"):format(ad.mult, math.ceil((ad.endsAt - now) / 60)) or "Publicité"
 	)
+	local ads = Instance.new("Frame")
+	ads.Name = "Ads"
+	ads.BackgroundTransparency = 1
+	ads.Size = UDim2.new(1, 0, 0, 214)
+	ads.LayoutOrder = order + 3
+	ads.Parent = body
+	local columns = Instance.new("UIGridLayout")
+	columns.CellSize = UDim2.new(1 / 3, -11, 1, 0)
+	columns.CellPadding = UDim2.fromOffset(16, 16)
+	columns.SortOrder = Enum.SortOrder.LayoutOrder
+	columns.Parent = ads
 	for i, campaign in ipairs(state.shop.ads) do
-		ShopUI.shopCard(state, body, order + 2 + i, {
+		ShopUI.itemCard(state, ads, i, {
 			name = campaign.name,
 			detail = ("Visites ×%d pendant %d min"):format(campaign.mult, campaign.minutes),
 			price = campaign.price,
@@ -410,10 +413,9 @@ end
 local function open(id, from, item)
 	local stand, look = Catalog.Stands[id], LOOK[id]
 	menu, prompt, focus = id, from, item
+	scrolled = false
 	player:SetAttribute("AIC_StandMenu", id)
-	header.BackgroundColor3 = look.color:Lerp(Color3.new(0, 0, 0), 0.35)
-	tileSlot:ClearAllChildren()
-	UITheme.tile(tileSlot, { color = look.color, size = 52, icon = look.icon, letter = stand.title:sub(1, 1) })
+	head.setLook(look.color, look.icon)
 	title.Text = stand.title
 	line.Text = stand.vendor .. " : « " .. stand.line .. " »"
 	say("")

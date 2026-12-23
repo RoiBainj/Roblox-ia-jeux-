@@ -14,6 +14,7 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local StarterGui = game:GetService("StarterGui")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
@@ -64,10 +65,10 @@ local left = column("Left", 0, UDim2.new(0, MARGIN, 0.5, 0))
 local right = column("Right", 1, UDim2.new(1, -MARGIN, 0.5, 0))
 
 local shopButton = UITheme.hudButton(left, "Boutique", "boutique", UITheme.Tints.boutique, { LayoutOrder = 1 })
-local studiosButton = UITheme.hudButton(left, "Studios", "studios", UITheme.Tints.bloxhub, { LayoutOrder = 2 })
+local studiosButton = UITheme.hudButton(left, "Studios", "studios", UITheme.Tints.studios, { LayoutOrder = 2 })
 local storeButton = UITheme.hudButton(right, "Jeux", "bloxhub", C.accent, { LayoutOrder = 1 })
 local gamesButton = UITheme.hudButton(right, "Mes jeux", "jeux", UITheme.Tints.projets, { LayoutOrder = 2 })
-local progressButton = UITheme.hudButton(right, "Progrès", "victoire", UITheme.Tints.stats, { LayoutOrder = 3 })
+local progressButton = UITheme.hudButton(right, "Progrès", "victoire", UITheme.Tints.progres, { LayoutOrder = 3 })
 
 -- pastille : nombre de récompenses à récupérer
 local badge = Instance.new("TextLabel")
@@ -164,6 +165,7 @@ local wm = WindowManager.new(desktop, {
 	compact = function()
 		return screenHeight() < 500
 	end,
+	big = true,
 })
 
 -- panneau Studios : il appartient à AI_CORE_CityUI, qui l'expose par un BindableEvent
@@ -180,7 +182,8 @@ end
 
 -- écran bas : la fenêtre passerait sur les compteurs, on les masque tant qu'elle est ouverte
 local function refreshCounters()
-	counters.Visible = screenHeight() >= 500 or #desktop:GetChildren() == 0
+	counters.Visible = screenHeight() >= 500
+		or #desktop:GetChildren() == 0 and not player:GetAttribute("AIC_StudiosOpen")
 end
 desktop.ChildAdded:Connect(refreshCounters)
 desktop.ChildRemoved:Connect(function()
@@ -198,7 +201,10 @@ local function refreshBackdrop()
 	hint.Visible = not id and player:GetAttribute("AIC_TotalVisits") == 0
 end
 wm.changed.Event:Connect(refreshBackdrop)
-player:GetAttributeChangedSignal("AIC_StudiosOpen"):Connect(refreshBackdrop)
+player:GetAttributeChangedSignal("AIC_StudiosOpen"):Connect(function()
+	refreshBackdrop()
+	refreshCounters()
+end)
 gui:GetPropertyChangedSignal("Enabled"):Connect(refreshBackdrop)
 Backdrop.preload()
 
@@ -280,6 +286,10 @@ player:GetAttributeChangedSignal("AIC_HasStudio"):Connect(refreshHint)
 local function fit()
 	scale.Scale = math.clamp(screenHeight() / 720, 0.6, 1)
 	refreshCounters()
+	-- téléphone : la liste des joueurs de Roblox recouvre le bouton « Jeux » et prend ses appuis
+	pcall(function()
+		StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, screenHeight() >= 500)
+	end)
 	layer.Size = UDim2.fromScale(1 / scale.Scale, 1 / scale.Scale)
 	local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
 	countersLayout.FillDirection = touch and Enum.FillDirection.Horizontal or Enum.FillDirection.Vertical

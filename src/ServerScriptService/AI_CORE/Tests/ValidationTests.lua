@@ -281,8 +281,6 @@ return function()
 			end
 			for _, id in ipairs({
 				"Vehicles",
-				"Pets",
-				"Farming",
 				"Missions",
 				"Construction",
 			}) do

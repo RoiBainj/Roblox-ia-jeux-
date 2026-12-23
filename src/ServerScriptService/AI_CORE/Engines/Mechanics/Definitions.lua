@@ -5,7 +5,7 @@
 	Les statuts ci-dessous sont les statuts DÉCLARÉS. À l'initialisation, GameBuilder:SyncStatuses()
 	rétrograde en "Planned" toute mécanique déclarée "Implemented" sans builder enregistré, et
 	promeut en "Implemented" celles qui en ont un. Restent "Planned" (planifiées mais PAS
-	construites) : Missions, Vehicles, Construction, Pets et Farming.
+	construites) : Missions, Vehicles et Construction.
 
 	Un nouveau réglage a toujours un défaut « comme avant » (0 = désactivé) : les jeux sauvegardés
 	sans ce réglage se reconstruisent à l'identique.
@@ -159,7 +159,7 @@ return {
 		"Combat",
 		"Dégâts, armes et validations serveur.",
 		{ "Exploration" },
-		{ damage = p(1, 100, 20), armed = p(0, 1, 1) },
+		{ damage = p(1, 100, 20), armed = p(0, 1, 1), ranged = p(0, 1, 0) }, -- ranged : blaster
 		{
 			"combat*",
 			"battle",
@@ -252,19 +252,19 @@ return {
 	def(
 		"Pets",
 		"Compagnons",
-		"Animaux de compagnie qui suivent le joueur.",
-		{ "Progression" },
-		{ maxPets = p(1, 10, 3) },
-		{ "pet", "animal de compagnie", "compagnon", "companion", "familier" },
-		"Planned"
+		"Œufs à ouvrir : les animaux suivent le joueur et multiplient ses pièces.",
+		{ "Shops", "Progression" },
+		{ maxPets = p(1, 10, 5) },
+		{ "pet", "animal", "animaux", "compagnon", "companion", "familier", "oeuf*" },
+		"Implemented"
 	),
 	def(
 		"Farming",
 		"Agriculture",
-		"Cultures, récoltes et ventes.",
-		{ "Economy", "Exploration" },
-		{ plots = p(1, 50, 6) },
+		"Potager : planter, récolter, acheter de meilleures graines.",
+		{ "Exploration", "Collectibles" },
+		{ plots = p(3, 15, 9), goalPrice = p(50, 5000, 220) },
 		{ "ferme", "farm*", "agricul*", "culture", "plant*", "recolt*", "harvest*", "crop" },
-		"Planned"
+		"Implemented"
 	),
 }
