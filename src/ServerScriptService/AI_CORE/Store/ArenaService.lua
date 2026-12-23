@@ -55,7 +55,7 @@ function ArenaService:_clear(zone)
 	if zone.floor then
 		zone.floor:Destroy()
 	end
-	zone.key, zone.projectId, zone.requestId, zone.floor = nil, nil, nil, nil
+	zone.key, zone.projectId, zone.build, zone.requestId, zone.floor = nil, nil, nil, nil, nil
 end
 
 -- sol et murs invisibles : on ne tombe pas dans le vide en sortant du parcours
@@ -92,7 +92,7 @@ function ArenaService:_enter(player, key)
 	end
 	local zone, free
 	for _, z in ipairs(self._zones) do
-		if z.key == key and z.projectId == entry.projectId then
+		if z.key == key and z.projectId == entry.projectId and z.build == entry.build then
 			zone = z
 			break
 		end
@@ -107,7 +107,7 @@ function ArenaService:_enter(player, key)
 	if mine then
 		zone = free
 		self:_clear(zone)
-		zone.key, zone.projectId, zone.building = key, entry.projectId, true
+		zone.key, zone.projectId, zone.build, zone.building = key, entry.projectId, entry.build, true
 	end
 	zone.waiting += 1
 	local ok, why
@@ -119,7 +119,7 @@ function ArenaService:_enter(player, key)
 				return
 			end
 			self:_buildFloor(zone)
-			local requestId, buildErr = self._core:BuildInZone(zone.userId, structure, zone.origin)
+			local requestId, buildErr = self._core:BuildInZone(zone.userId, structure, zone.origin, entry.name)
 			zone.requestId = requestId
 			ok = requestId ~= nil
 			why = type(buildErr) == "table" and buildErr.message or buildErr

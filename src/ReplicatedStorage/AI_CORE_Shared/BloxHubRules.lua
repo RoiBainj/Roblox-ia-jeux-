@@ -51,6 +51,46 @@ function Rules.isIcon(id)
 	return type(id) == "string" and table.find(Rules.ICONS, id) ~= nil
 end
 
+local RECIPE_ICONS = {
+	obby = "flag",
+	tower = "trophy",
+	race = "timer",
+	arena = "target",
+	survival = "heart",
+	treasure = "gem",
+}
+
+local function shorten(text, max)
+	local stop = (utf8.len(text) or 0) > max and utf8.offset(text, max + 1)
+	return stop and text:sub(1, stop - 1) or text
+end
+
+-- première lettre en majuscule, accents compris (string.upper ne connaît que l'ASCII)
+local ACCENTS = {
+	["à"] = "À",
+	["â"] = "Â",
+	["ç"] = "Ç",
+	["é"] = "É",
+	["è"] = "È",
+	["ê"] = "Ê",
+	["î"] = "Î",
+	["ô"] = "Ô",
+}
+local function capitalize(text)
+	local first = text:match("^[%z\1-\127\194-\244][\128-\191]*")
+	return first and (ACCENTS[first] or first:upper()) .. text:sub(#first + 1) or text
+end
+
+-- page prête à publier, à partir du jeu posé sur le terrain
+function Rules.defaultPage(draft)
+	local name = type(draft.title) == "string" and draft.title or ""
+	return {
+		name = (utf8.len(name) or 0) >= Rules.NAME_MIN and shorten(name, Rules.NAME_MAX) or "Mon jeu",
+		icon = ICON_IDS[RECIPE_ICONS[draft.recipe] or "game"],
+		description = shorten(capitalize(type(draft.pitch) == "string" and draft.pitch or ""), Rules.DESCRIPTION_MAX),
+	}
+end
+
 local function filled(v)
 	return type(v) == "string" and v:match("%S") ~= nil
 end

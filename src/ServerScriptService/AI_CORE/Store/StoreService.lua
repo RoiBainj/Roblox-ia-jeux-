@@ -4,7 +4,7 @@
 	avis et abonnements.
 
 	StoreService.new({ core, dataStoreService?, storeName?, filter?, clock?, wait?, spawn?, strict?, playing? })
-		core : GetProjectStructure(userId, projectId) ; playing(gameKey) -> joueurs en jeu sur ce serveur
+		core : GetProjectStructure(userId, projectId, version?) ; playing(gameKey) -> joueurs en jeu sur ce serveur
 		strict : refuse les votes d'un joueur dont les données n'ont pas pu être lues (jeu en ligne)
 
 		:Refresh()                       envoie les changements en attente puis relit le catalogue
@@ -67,7 +67,7 @@ function StoreService.new(deps)
 		_structures = {}, -- key -> structure (cache et secours sans DataStore)
 		_reviews = {}, -- key -> avis (cache et secours sans DataStore)
 		_reviewsAt = {},
-		_missing = {}, -- key -> projectId dont la sauvegarde est introuvable
+		_missing = {}, -- key -> version (projet et construction) dont la sauvegarde est introuvable
 		_lastReview = {}, -- userId -> moment du dernier avis
 		_refreshing = false,
 		visited = nil,
@@ -363,8 +363,9 @@ function StoreService:SyncGames(player, games)
 		local key = Rules.gameKey(userId, g.id)
 		local e = self:GetEntry(key)
 		local page = g.page or {}
-		local newBuild = not e or e.projectId ~= g.projectId
-		if newBuild and self._missing[key] == g.projectId then
+		local newBuild = not e or e.projectId ~= g.projectId or e.build ~= g.build
+		local wanted = tostring(g.projectId) .. ":" .. tostring(g.build)
+		if newBuild and self._missing[key] == wanted then
 			continue -- sauvegarde introuvable : ne pas la redemander à chaque minute
 		end
 		if
@@ -376,9 +377,9 @@ function StoreService:SyncGames(player, games)
 		then
 			local ready = true
 			if newBuild then
-				local structure = self._core:GetProjectStructure(userId, g.projectId)
+				local structure = self._core:GetProjectStructure(userId, g.projectId, g.version)
 				ready = type(structure) == "table"
-				self._missing[key] = not ready and g.projectId or nil
+				self._missing[key] = not ready and wanted or nil
 				if ready then
 					self._structures[key] = structure
 					local ok = self:_try(function(store)
@@ -399,6 +400,7 @@ function StoreService:SyncGames(player, games)
 					icon = page.icon,
 					theme = g.theme,
 					projectId = g.projectId,
+					build = g.build,
 					at = e and e.at or g.publishedAt or self._clock(),
 					upd = newBuild and self._clock() or e.upd,
 				}
@@ -415,8 +417,10 @@ function StoreService:SyncGames(player, games)
 end
 
 function StoreService:GetStructure(key)
-	if self._structures[key] then
-		return self._structures[key]
+	local e, known = self:GetEntry(key), self._structures[key]
+	-- le créateur a pu publier une autre version depuis un autre serveur : la fiche fait foi
+	if known and (not e or not e.build or e.build == tostring(known.seed)) then
+		return known
 	end
 	local ok, data = self:_try(function(store)
 		return store:GetAsync("game_" .. key)

@@ -202,9 +202,129 @@ return function()
 		return env
 	end
 
-	local function draft(projectId)
-		return { projectId = projectId or "proj1", title = "Obby", qualityScore = 0.8, builtCount = 3, theme = "Jungle" }
+	local function draft(projectId, over)
+		local d = {
+			projectId = projectId or "proj1",
+			title = "Obby",
+			qualityScore = 0.8,
+			builtCount = 3,
+			theme = "Jungle",
+			build = "b1",
+			version = 1,
+			finished = true,
+		}
+		for k, v in pairs(over or {}) do
+			d[k] = v
+		end
+		return d
 	end
+	local PAGE = { name = "Mon obby", icon = ICON, description = "Facile" }
+
+	T:test("Publier : un jeu jamais fini est refusé, à la publication comme à la mise à jour", function()
+		local env = setup()
+		local p = fakePlayer(1)
+		env.hub:OnJoin(p)
+		env.core.drafts[1] = draft("proj1", { finished = false })
+		local okP, why = env.hub:Publish(p, PAGE)
+		eq(okP, false)
+		eq(why, "Finis ton jeu pour le publier.")
+		eq(#env.hub:Snapshot(1).games, 0)
+		env.core.drafts[1] = draft("proj1")
+		local _, id = env.hub:Publish(p, PAGE)
+		env.core.drafts[1] = draft("proj1", { finished = false, build = "b2", version = 2 })
+		local okU, whyU = env.hub:Update(p, id)
+		eq(okU, false, "mise à jour refusée aussi")
+		eq(whyU, "Finis ton jeu pour le publier.")
+		eq((env.hub:Publish(p, PAGE)), false, "republier refusé aussi")
+	end)
+
+	T:test("Publier : deux appuis publient un seul jeu, même pendant le filtrage du nom", function()
+		local env, p, inner
+		env = setup({
+			filter = function(text)
+				if not inner then -- le deuxième appui arrive pendant que le premier attend le filtre
+					inner = true
+					inner = { env.hub:Publish(p, PAGE) }
+				end
+				return text
+			end,
+		})
+		p = fakePlayer(1)
+		env.hub:OnJoin(p)
+		env.core.drafts[1] = draft()
+		local okA, a = env.hub:Publish(p, PAGE)
+		local okB, b = env.hub:Publish(p, { name = "Autre nom", icon = ICON, description = "Facile" })
+		ok(okA and okB and inner[1])
+		eq(a, inner[2], "deuxième appui")
+		eq(a, b, "même jeu")
+		eq(#env.hub:Snapshot(1).games, 1)
+		eq(env.hub:Snapshot(1).games[1].page.name, "Autre nom", "la page suit")
+	end)
+
+	T:test("Publier : avec 20 jeux, on met encore à jour un jeu déjà publié", function()
+		local env = setup()
+		local p = fakePlayer(1)
+		env.hub:OnJoin(p)
+		for i = 1, Rules.MAX_GAMES do
+			env.core.drafts[1] = draft("proj" .. i)
+			ok(env.hub:Publish(p, PAGE), "jeu " .. i)
+		end
+		ok(env.hub:Publish(p, PAGE), "le dernier, encore")
+		env.core.drafts[1] = draft("un de trop")
+		eq((env.hub:Publish(p, PAGE)), false)
+	end)
+
+	T:test("Brouillon : publié ou non, avec sa page déjà remplie", function()
+		local env = setup()
+		local p = fakePlayer(1)
+		env.hub:OnJoin(p)
+		eq(env.hub:Snapshot(1).draft, nil)
+		env.core.drafts[1] = draft("proj1", { title = "La Tour Infinie", recipe = "tower", pitch = "grimpe" })
+		local d = env.hub:Snapshot(1).draft
+		eq(d.finished, true)
+		eq(d.published, false)
+		eq(d.gameId, nil)
+		eq(d.page.name, "La Tour Infinie")
+		local _, id = env.hub:Publish(p, PAGE)
+		d = env.hub:Snapshot(1).draft
+		eq(d.published, true)
+		eq(d.gameId, id)
+		eq(d.page.name, "Mon obby", "la page publiée")
+		env.core.drafts[1].build = "b2"
+		d = env.hub:Snapshot(1).draft
+		eq(d.published, false, "modifié depuis")
+		eq(d.gameId, id)
+	end)
+
+	T:test("Publier : la nouveauté ne se recharge qu'avec une vraie nouvelle version", function()
+		local env = setup()
+		local p = fakePlayer(1)
+		env.hub:OnJoin(p)
+		env.core.drafts[1] = draft()
+		local _, id = env.hub:Publish(p, PAGE)
+		env.advance(6 * 3600)
+		local before = env.hub:NoveltyOf(1, id)
+		ok(env.hub:Update(p, id))
+		eq(env.hub:NoveltyOf(1, id), before, "même version")
+		env.core.drafts[1] = draft("proj1", { build = "b2", version = 2 })
+		ok(env.hub:Publish(p, PAGE))
+		ok(env.hub:NoveltyOf(1, id) > before + 0.4, "nouvelle version")
+	end)
+
+	T:test("Page proposée : nom, icône du genre et phrase prêts à publier", function()
+		local page =
+			Rules.defaultPage({ title = "La Tour Infinie", recipe = "tower", pitch = "évite le vide jusqu'au sommet" })
+		eq(page.name, "La Tour Infinie")
+		eq(page.icon, Rules.ICONS[table.find(Rules.ICON_NAMES, "trophy")])
+		eq(page.description, "Évite le vide jusqu'au sommet")
+		eq(Rules.pageFactor(page), 1, "rien ne manque")
+		eq(Rules.defaultPage({ title = "" }).name, "Mon jeu")
+		eq(Rules.defaultPage({ title = "ab" }).name, "Mon jeu", "trop court")
+		local long = Rules.defaultPage({ title = ("é"):rep(60), pitch = ("à"):rep(300), recipe = "inconnu" })
+		eq(utf8.len(long.name), Rules.NAME_MAX)
+		eq(utf8.len(long.description), Rules.DESCRIPTION_MAX)
+		ok(Rules.isIcon(long.icon))
+	end)
 
 	T:test("BloxHubService : Publish sans brouillon refusé", function()
 		local env = setup()
@@ -263,7 +383,7 @@ return function()
 		ok(visits > 0, "des visites")
 		local before = env.hub:NoveltyOf(1, id)
 		env.core.drafts[1] =
-			{ projectId = "proj2", title = "Obby v2", qualityScore = 0.9, builtCount = 4, theme = "Ice" }
+			draft("proj2", { title = "Obby v2", qualityScore = 0.9, builtCount = 4, theme = "Ice", build = "b2" })
 		ok(env.hub:Update(p, id), "mise à jour")
 		game = env.hub:Snapshot(1).games[1]
 		eq(game.stats.visits, visits, "visites gardées")

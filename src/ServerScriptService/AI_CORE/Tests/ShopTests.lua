@@ -156,7 +156,15 @@ return function()
 		end
 		local core = {
 			GetLastDraft = function()
-				return { projectId = "proj", title = "Obby", qualityScore = 0.8, builtCount = 3, theme = "Jungle" }
+				return {
+					projectId = "proj",
+					title = "Obby",
+					qualityScore = 0.8,
+					builtCount = 3,
+					theme = "Jungle",
+					build = "b1",
+					finished = true,
+				}
 			end,
 			GetPlotProjectId = function()
 				return nil

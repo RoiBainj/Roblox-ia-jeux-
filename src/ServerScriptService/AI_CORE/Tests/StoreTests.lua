@@ -24,10 +24,12 @@ return function()
 
 	local function fakeCore()
 		local core = { players = {}, builds = 0, cleaned = 0 }
-		function core:GetProjectStructure(_, projectId)
-			return projectId ~= "perdu" and { mechanics = {}, seed = 1, project = projectId } or nil
+		function core:GetProjectStructure(_, projectId, version)
+			self.asked = version
+			return projectId ~= "perdu" and { mechanics = {}, seed = version or 1, project = projectId } or nil
 		end
-		function core:BuildInZone(zoneUserId)
+		function core:BuildInZone(zoneUserId, _, _, title)
+			self.title = title
 			if self.fail then
 				return nil, { message = "construction ratée" }
 			end
@@ -119,6 +121,27 @@ return function()
 		eq(home.featured.name, "Forêt gelée")
 		eq(home.featured.visits, 1)
 		eq(b.store:GetStructure(a.key).project, "p1", "structure rejouable")
+	end)
+
+	T:test("Store : une nouvelle version du même jeu remplace l'ancienne partout", function()
+		local a = played()
+		local g = published("g1", "Forêt gelée")
+		g.build, g.version = "2", 2
+		eq(a.store:SyncGames(a.owner, { g }), 1, "recopié")
+		eq(a.core.asked, 2, "la version publiée, pas la dernière en chantier")
+		eq(a.store:GetStructure(a.key).seed, 2)
+		eq(a.store:SyncGames(a.owner, { g }), 0, "rien de neuf")
+		a.store:Refresh()
+		-- le créateur met à jour depuis un autre serveur
+		local b = setup(a.service)
+		b.store:OnJoin(a.owner)
+		b.store:Refresh()
+		g = table.clone(g)
+		g.build, g.version = "3", 3
+		eq(b.store:SyncGames(a.owner, { g }), 1)
+		b.store:Refresh()
+		a.store:Refresh()
+		eq(a.store:GetStructure(a.key).seed, 3, "premier serveur à jour")
 	end)
 
 	T:test("Store : jeu sans sauvegarde non listé", function()
@@ -295,6 +318,21 @@ return function()
 		end
 		zones:Sweep()
 		eq(#parent:GetChildren(), 0, "tout est nettoyé")
+	end)
+
+	T:test("Zones : une mise à jour ouvre sa propre zone, au nom publié", function()
+		local env = played()
+		local zones = arenas(env, 2)
+		ok(zones:Play(person(50), env.key))
+		eq(env.core.title, "Forêt gelée")
+		local g = published("g1", "Forêt gelée 2")
+		g.build, g.version = "2", 2
+		env.store:SyncGames(env.owner, { g })
+		ok(zones:Play(person(51), env.key))
+		eq(env.core.builds, 2, "la nouvelle version n'est pas celle de la partie en cours")
+		eq(env.core.title, "Forêt gelée 2")
+		ok(zones:Play(person(52), env.key))
+		eq(env.core.builds, 2, "partagée ensuite")
 	end)
 
 	T:test("Zones : construction ratée, la zone redevient libre", function()

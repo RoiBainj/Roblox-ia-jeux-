@@ -97,6 +97,17 @@ local function findGame(profile, gameId)
 	return nil
 end
 
+-- le jeu publié de ce projet (le plus récent : d'anciens profils en ont plusieurs), ou nil
+local function publishedAs(profile, projectId)
+	local found
+	for _, g in ipairs(projectId and profile and profile.games or {}) do
+		if g.projectId == projectId and (not found or g.publishedAt > found.publishedAt) then
+			found = g
+		end
+	end
+	return found
+end
+
 function BloxHubService:_refreshAttributes(userId)
 	local player, profile = self._players[userId], self._loaded[userId]
 	if player and profile then
@@ -211,6 +222,46 @@ end
 
 -- ------------------------------------------------------------------ publier / mettre à jour
 
+-- jeu posé sur le terrain, seulement si son créateur l'a terminé -> brouillon | (nil, raison)
+function BloxHubService:_finishedDraft(userId)
+	local draft = self._core:GetLastDraft(userId)
+	if not draft then
+		return nil, "Crée d'abord un jeu."
+	end
+	if not draft.finished then
+		return nil, "Finis ton jeu pour le publier."
+	end
+	return draft
+end
+
+-- livre la version du brouillon à un jeu déjà publié
+function BloxHubService:_deliver(player, profile, game, draft)
+	-- la nouveauté se recharge un peu, seulement pour une vraie nouvelle version : on rajeunit la
+	-- date de publication pour que la décroissance remonte de UPDATE_RECHARGE (sans dépasser 2)
+	if game.projectId ~= draft.projectId or game.build ~= draft.build then
+		local now = self._clock()
+		local tau = Rules.NOVELTY_HALF_LIFE_MIN
+		local age = math.max(0, (now - game.publishedAt) / 60)
+		local decay = math.min(2, 2 * math.exp(-age / tau) + UPDATE_RECHARGE)
+		game.publishedAt = now - (-tau * math.log(decay / 2)) * 60
+	end
+	game.projectId = draft.projectId
+	game.title = draft.title
+	game.qualityScore = draft.qualityScore
+	game.builtCount = draft.builtCount
+	game.theme = draft.theme
+	game.build = draft.build
+	game.version = draft.version
+	if self._core:GetPlotProjectId(player.UserId) == draft.projectId then
+		profile.onPlotGameId = game.id
+	end
+	self:_saveLater(player.UserId)
+	if self.published then
+		self.published(player)
+	end
+end
+
+-- Publie le jeu du terrain. Déjà publié : la même fiche est mise à jour (jamais de doublon).
 function BloxHubService:Publish(player, page)
 	local userId = player.UserId
 	local profile = self:_profile(userId)
@@ -220,12 +271,9 @@ function BloxHubService:Publish(player, page)
 	if type(page) ~= "table" then
 		return false, "Page invalide."
 	end
-	local draft = self._core:GetLastDraft(userId)
+	local draft, why = self:_finishedDraft(userId)
 	if not draft then
-		return false, "Génère d'abord un jeu dans l'Assistant IA."
-	end
-	if #profile.games >= Rules.MAX_GAMES then
-		return false, ("Tu as déjà %d jeux publiés : mets-en un à jour."):format(Rules.MAX_GAMES)
+		return false, why
 	end
 	if not Rules.isIcon(page.icon) then
 		return false, "Choisis une icône dans la liste."
@@ -238,6 +286,21 @@ function BloxHubService:Publish(player, page)
 	if not description then
 		return false, whyDesc
 	end
+	-- le filtre a pu rendre la main : un autre appui a peut-être publié, ou le jeu a changé.
+	-- À partir d'ici, rien n'attend.
+	draft, why = self:_finishedDraft(userId)
+	if not draft then
+		return false, why
+	end
+	local known = publishedAs(profile, draft.projectId)
+	if known then
+		known.page = { name = name, icon = page.icon, description = description }
+		self:_deliver(player, profile, known, draft)
+		return true, known.id
+	end
+	if #profile.games >= Rules.MAX_GAMES then
+		return false, ("Tu as déjà %d jeux publiés : mets-en un à jour."):format(Rules.MAX_GAMES)
+	end
 	local now = self._clock()
 	self._counter += 1
 	local game = {
@@ -248,6 +311,8 @@ function BloxHubService:Publish(player, page)
 		qualityScore = draft.qualityScore,
 		builtCount = draft.builtCount,
 		theme = draft.theme,
+		build = draft.build,
+		version = draft.version,
 		publishedAt = now,
 		boost = 0,
 		stats = { visits = 0, likes = 0, devbux = 0, realVisits = 0 },
@@ -271,29 +336,11 @@ function BloxHubService:Update(player, gameId)
 	if not game then
 		return false, "Jeu introuvable."
 	end
-	local draft = self._core:GetLastDraft(userId)
+	local draft, why = self:_finishedDraft(userId)
 	if not draft then
-		return false, "Génère d'abord la nouvelle version dans l'Assistant IA."
+		return false, why
 	end
-	game.projectId = draft.projectId
-	game.title = draft.title
-	game.qualityScore = draft.qualityScore
-	game.builtCount = draft.builtCount
-	game.theme = draft.theme
-	-- la nouveauté se recharge un peu : on rajeunit la date de publication pour que la
-	-- décroissance remonte de UPDATE_RECHARGE (sans dépasser le maximum, 2)
-	local now = self._clock()
-	local tau = Rules.NOVELTY_HALF_LIFE_MIN
-	local age = math.max(0, (now - game.publishedAt) / 60)
-	local decay = math.min(2, 2 * math.exp(-age / tau) + UPDATE_RECHARGE)
-	game.publishedAt = now - (-tau * math.log(decay / 2)) * 60
-	if self._core:GetPlotProjectId(userId) == draft.projectId then
-		profile.onPlotGameId = game.id
-	end
-	self:_saveLater(userId)
-	if self.published then
-		self.published(player)
-	end
+	self:_deliver(player, profile, game, draft)
 	return true
 end
 
@@ -308,7 +355,7 @@ function BloxHubService:SetOnPlot(player, gameId)
 	if not game then
 		return false, "Jeu introuvable."
 	end
-	local ok, err = self._core:BuildProjectOnPlot(userId, game.projectId)
+	local ok, err = self._core:BuildProjectOnPlot(userId, game.projectId, game.page.name)
 	if not ok then
 		return false, type(err) == "table" and tostring(err.message) or tostring(err or "Reconstruction impossible.")
 	end
@@ -330,14 +377,7 @@ function BloxHubService:RecordRealVisit(ownerUserId, visitor)
 	if not profile then
 		return false -- propriétaire hors ligne : son jeu n'est plus sur le terrain
 	end
-	-- le jeu publié dont le projet est actuellement sur le terrain
-	local plotProject = self._core:GetPlotProjectId(ownerUserId)
-	local game
-	for _, g in ipairs(profile.games) do
-		if g.projectId == plotProject and (not game or g.publishedAt > game.publishedAt) then
-			game = g
-		end
-	end
+	local game = publishedAs(profile, self._core:GetPlotProjectId(ownerUserId))
 	if not game then
 		return false -- brouillon pas encore publié
 	end
@@ -359,13 +399,7 @@ function BloxHubService:RecordRealVisit(ownerUserId, visitor)
 end
 
 function BloxHubService:PublishedOnPlot(userId)
-	local project = self._core:GetPlotProjectId(userId)
-	local found
-	for _, g in ipairs(project and self._loaded[userId] and self._loaded[userId].games or {}) do
-		if g.projectId == project and (not found or g.publishedAt > found.publishedAt) then
-			found = g
-		end
-	end
+	local found = publishedAs(self._loaded[userId], self._core:GetPlotProjectId(userId))
 	return found and found.id or nil
 end
 
@@ -457,6 +491,7 @@ function BloxHubService:Snapshot(userId)
 	end
 	local level = Rules.levelFor(profile.totalVisits)
 	local draft = self._core:GetLastDraft(userId)
+	local onSale = draft and publishedAs(profile, draft.projectId)
 	local role
 	if self._studios then
 		local _, r = self._studios:RoleOf(userId)
@@ -469,7 +504,15 @@ function BloxHubService:Snapshot(userId)
 		nextLevelAt = Rules.LEVELS[level + 1], -- nil au niveau maximal
 		totalVisits = profile.totalVisits,
 		games = games,
-		draft = draft and { title = draft.title, projectId = draft.projectId } or nil,
+		-- le jeu du terrain ; published : cette version exacte est en ligne ; page prête à publier
+		draft = draft and {
+			title = draft.title,
+			projectId = draft.projectId,
+			finished = draft.finished == true,
+			published = onSale ~= nil and onSale.build == draft.build,
+			gameId = onSale and onSale.id or nil,
+			page = onSale and table.clone(onSale.page) or Rules.defaultPage(draft),
+		} or nil,
 		isOwner = role == "owner",
 		saved = not profile.dirty,
 	}
