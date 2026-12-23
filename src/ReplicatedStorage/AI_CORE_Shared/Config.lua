@@ -16,7 +16,7 @@ local Config = {
 
 	-- Réseau
 	RemoteRateLimit = { Capacity = 5, RefillPerSecond = 0.5 },
-	RestrictToAllowList = true, -- si true : créateur du jeu / Studio / AllowedUserIds seulement
+	RestrictToAllowList = false, -- tout le monde crée ; si true : créateur du jeu / Studio / AllowedUserIds seulement
 	AllowedUserIds = {} :: { number },
 
 	-- Génération

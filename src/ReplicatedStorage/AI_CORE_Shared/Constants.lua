@@ -5,7 +5,7 @@
 
 local Constants = {
 	ENGINE_NAME = "AI_CORE",
-	ENGINE_VERSION = "0.4.0",
+	ENGINE_VERSION = "0.6.0",
 
 	Modes = {
 		CompleteGame = "CompleteGame",

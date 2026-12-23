@@ -17,7 +17,7 @@ function StudioRanking.order(studios: { Studio }): { Ranked }
 	for _, s in ipairs(studios) do
 		table.insert(ordered, { index = s.index, name = s.name, visits = s.visits, place = 0 })
 	end
-	table.sort(ordered, function(a, b)
+	table.sort(ordered, function(a: Ranked, b: Ranked)
 		if a.visits ~= b.visits then
 			return a.visits > b.visits
 		elseif a.name ~= b.name then

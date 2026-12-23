@@ -377,6 +377,26 @@ return function()
 	end)
 
 	-- ----------------------------------------------------------------------------- Réseau
+	h:test("12c. Accès : ouvert à tous d'office, et la liste, si on la remet, refuse un inconnu", function()
+		local Config = require(Shared:WaitForChild("Config"))
+		local RemoteManager = require(script.Parent.Parent.Networking.RemoteManager)
+		h.eq(Config.RestrictToAllowList, false)
+		TestEnv.with(nil, function(env)
+			local config = table.clone(env.config)
+			local rm = RemoteManager.new({
+				config = config,
+				errors = env.errors,
+				core = env.core,
+				isStudio = false, -- comme dans la place publiée
+			})
+			h.eq(rm:CanUse(env.player(3003)), true, "ouvert à tous")
+			config.RestrictToAllowList = true
+			config.AllowedUserIds = { 1001 }
+			h.eq(rm:CanUse(env.player(3003)), false, "inconnu refusé")
+			h.eq(rm:CanUse(env.player(1001)), true, "sur la liste")
+		end)
+	end)
+
 	h:test("12b. RemoteManager : validation, permissions, limitation de fréquence", function()
 		local RemoteManager = require(script.Parent.Parent.Networking.RemoteManager)
 		TestEnv.with(nil, function(env)

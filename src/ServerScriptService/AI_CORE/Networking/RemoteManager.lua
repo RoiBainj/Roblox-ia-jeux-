@@ -66,6 +66,7 @@ function RemoteManager.new(deps)
 		_parent = deps.parent or ReplicatedStorage,
 		_clock = deps.clock or os.clock,
 		_canUse = deps.canUse,
+		_isStudio = deps.isStudio == nil and RunService:IsStudio() or deps.isStudio == true,
 		_buckets = {}, -- [userId] = { tokens, last }
 		_connections = {},
 		_remotes = nil,
@@ -85,7 +86,7 @@ function RemoteManager:CanUse(player)
 	if not self._config.RestrictToAllowList then
 		return true
 	end
-	if RunService:IsStudio() then
+	if self._isStudio then
 		return true
 	end
 	if game.CreatorType == Enum.CreatorType.User and player.UserId == game.CreatorId then

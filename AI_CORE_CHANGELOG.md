@@ -152,3 +152,13 @@
 - Coût : environ 3,5 fois plus de triangles qu'avant (ordinateur, qualité 1 : 0,9 à 1,1 M, contre 0,24 à 0,31 M). iPhone 16 simulé, qualité 1 : 0,8 à 0,9 M.
 - **Non vérifié** : vrai téléphone (fluidité, chauffe), plusieurs joueurs, manette, « Réduire les animations », place publiée.
 - **Publié le 2026-12-23 : version 23** de la place `100553233811972` (`Published`, `rojo build` du commit 1b84641, fichier identique à test94 ; 259 tests réussis sur ce code). Les 37 décors sont autorisés pour l'univers 10792684789 (0 erreur). Pas encore contrôlé en jeu dans la place publiée ; si un décor ne se charge pas, il s'affiche en blocs.
+
+## 0.6.0 — 2026-12-23 — créer un jeu en deux appuis (étape 1)
+- Arrivée : un écran dit le but (« Crée ton jeu. Fais-y jouer les autres et deviens le studio n°1 ! ») et propose **Créer mon jeu** ou **Continuer**. Création en images (6, puis 17 dans « Plus d'idées »), « Surprends-moi » ou une phrase. Le studio est donné d'office ; plus besoin d'aller au PC. L'ancien Assistant est retiré (`AI_CORE_Interface`), « Mes projets » reste au PC.
+- Dans son jeu : une carte annonce le but à chaque entrée (3 s ou un appui), puis une barre **Modifier / Tester / Publier**. Le robot a quatre ordres (plus dur, plus facile, ajoute des pièces, change le décor) et comprend une phrase.
+- Publier : il faut avoir fini son jeu une fois ; la page est déjà remplie, un appui suffit. Vaut aussi pour la mise à jour d'un jeu publié avant cette version.
+- Ville : seuls « Créer mon jeu » et « Jeux » au début, le reste après le premier jeu. Une seule ligne dit quoi faire ensuite (`NextStep`) et agit quand on appuie dessus ; elle montre le rang du studio. Le mur « MEILLEURS STUDIOS » affiche les vrais studios du serveur.
+- **Création ouverte à tous** : `RestrictToAllowList = false`. L'expérience reste privée.
+- Vérifié (Studio) : 315 tests, 0 échec ; stylua, selene 0/0. luau-lsp : aucune erreur de type dans le code du jeu, 2 anciennes alertes ; les fichiers `CreationTests` et `ProgressTests` sont trop gros pour lui. En Play sur ordinateur et iPhone 16 simulé, un joueur : 2 appuis de l'arrivée au jeu, prêt 0,65 s après le deuxième ; les 23 images, « Surprends-moi » et deux phrases donnent un jeu ; robot, publication, nom refusé, autre jeu.
+- **Non vérifié** : vrai téléphone et son clavier, manette, vraie sauvegarde (« Continuer » après être parti), plusieurs vrais joueurs, mur avec plusieurs studios en jeu.
+- **Non publié.** Avant de publier : limite de joueurs ≤ 12.

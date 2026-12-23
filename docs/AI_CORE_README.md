@@ -1,4 +1,4 @@
-# AI CORE — ROBLOX AI STUDIO (v0.4.0)
+# AI CORE — ROBLOX AI STUDIO (v0.6.0)
 
 Noyau central qui reçoit une demande en langage naturel, l'analyse, planifie, construit une aventure
 jouable simple, contrôle le résultat, tente des corrections connues et sauvegarde le projet.
@@ -9,7 +9,7 @@ jouable simple, contrôle le résultat, tente des corrections connues et sauvega
 |---|---|
 | Code du noyau, moteurs, builders, runtime, réseau, stockage | **Implémenté** |
 | Syntaxe Luau (stylua), lint (selene : 0 avertissement), typage (luau-lsp, mode nonstrict : 0 erreur), assemblage Rojo | **Vérifié statiquement** |
-| Suites de tests (146 scénarios, 12 suites) | **Exécutées dans Roblox Studio : 146/146** (22/12/2026, build test39) |
+| Suites de tests (315 scénarios, 21 suites) | **Exécutées dans Roblox Studio : 315/315** (23/12/2026) |
 | Jeu généré jouable (déplacement, sauts, collisions, HUD, victoire, points de contrôle, vies, chrono, Rejouer) | **Testé en Play** (1 joueur) |
 | DataStore réel | **Non vérifié après le correctif 0.2.2** (le premier essai sur place publiée a révélé la limite de 50 caractères des clés) |
 | Multijoueur | **Non testé** (Studio n'a pas pu ouvrir les fenêtres clients) |
@@ -35,10 +35,17 @@ Les tests exigent Studio : ils créent des `Instance`, des tags et un `workspace
 - Les profils GPT/Claude/Gemini/Grok/Nova sont **simulés** (statistiques locales). Aucun modèle n'est appelé.
 - Aucun script n'est généré à partir d'un prompt. Le comportement de jeu vient de `Runtime/AdventureRuntime` (écrit à l'avance, piloté par tags et attributs).
 
+## Créer un jeu (0.6.0)
+
+- Arrivée → **Créer mon jeu** → une image : le jeu est construit et le joueur y est. Une phrase ou « Surprends-moi » marchent aussi. Le studio est donné d'office (`Creation/CreationService`).
+- Dans son jeu : **Modifier** (le robot), **Tester**, **Publier** (possible une fois le jeu fini par son créateur).
+- La prochaine chose à faire est toujours affichée : `AI_CORE_Shared/NextStep`. Le rang vient de `Economy/StudioRanking`.
+- Écrans : `AI_CORE_Start` (arrivée, création, construction), `AI_CORE_Creator` (carte du but, barre, robot), `AI_CORE_CityHUD` (ville). Réseau : `Creation/CreationNet` et `CreationClient`.
+
 ## PC DevOS, BloxHub et DevBux
 
 - **Au PC** : l'invite du bureau de son studio assoit le joueur (le directeur au poste principal) ; la caméra glisse vers l'écran et le bureau **DevOS** s'ouvre : fenêtres, barre des tâches, menu Démarrer (« Éteindre »), solde en DevBux.
-- **Apps** : Assistant IA (l'ancien panneau AI Studio), Mes projets (historique, catalogue), BloxHub (publier, mes jeux), Stats, Boutique.
+- **Apps** : Créer mon jeu (le même écran qu'en ville), Mes projets (historique), BloxHub (publier, mes jeux), Stats, Boutique.
 - **Tester** lance son jeu ; **Retour au PC** (HUD) rassoit au même poste, les fenêtres sont conservées.
 - **BloxHub** : chaque jeu publié reçoit des visites simulées chaque minute (`EconomyTickSeconds`) selon sa qualité, sa page, sa nouveauté, la pub et le PC du studio ; les visites rapportent des **DevBux** (DB) et font monter le niveau du studio (8 paliers). Les vraies visites (dalle « Jouer ») rapportent 10 DB. Hors ligne : rattrapage limité à 8 h. Formules : `AI_CORE_Shared/BloxHubRules`.
 - **Boutique** : décors (Jungle, Glace, Nuit gratuits ; Volcan, Bonbons, Espace à acheter, par niveau), campagnes de pub (×2 10 min, ×3 30 min), matériel (réservé au directeur ; le PC acheté agrandit l'écran 3D du poste et donne +5 % de visites par palier) et outils IA. Un décor non acheté est remplacé par Jungle et l'Assistant le dit.
@@ -52,7 +59,7 @@ Les tests exigent Studio : ils créent des `Instance`, des tags et un `workspace
 2. Dans le dossier du projet : `rojo serve default.project.json`, puis connecter le plugin Rojo dans Studio.
    (Ou `rojo build default.project.json -o RobloxAIStudio.rbxl` et ouvrir le fichier.)
 3. Activer *Game Settings → Security → Enable Studio Access to API Services* uniquement pour tester le vrai DataStore.
-4. Lancer Play : la sortie doit afficher `[AI_CORE] Prêt (version 0.1.0).`
+4. Lancer Play : la sortie doit afficher `[AI_CORE] Prêt (version 0.6.0).`
 
 Arborescence installée :
 
@@ -85,11 +92,10 @@ print(req.state, req.result and req.result.built)
 ```
 
 Depuis un client : `ReplicatedStorage.AI_CORE_Remotes.AI_Request:FireServer("Generate", { prompt = "...", mode = "CompleteGame" })`,
-réponses sur `AI_Update`. Par défaut seuls Studio, le créateur du jeu et `Config.AllowedUserIds` sont autorisés.
-L'interface de saisie est le LocalScript `AI_CORE_Interface` : bouton « AI Studio » en haut à gauche, saisie du prompt, choix du mode, suivi des étapes, annulation et reprise.
+réponses sur `AI_Update`. Tout le monde peut créer ; avec `Config.RestrictToAllowList = true`, seuls Studio, le créateur du jeu et `Config.AllowedUserIds` sont autorisés.
 
 ## Documentation
 
 - `AI_CORE_ARCHITECTURE.md` — architecture, contrats, décisions, limites.
 - `AI_CORE_TESTING.md` — exécution des tests et scénarios manuels.
-- `AI_CORE_CHANGELOG.md` — historique.
+- `../AI_CORE_CHANGELOG.md` — historique depuis la 0.5 (avant : `AI_CORE_CHANGELOG.md` de ce dossier).
