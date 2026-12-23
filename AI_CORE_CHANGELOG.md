@@ -129,3 +129,13 @@
 - Vérifié (pets_8, avec les vrais assets) : 237 tests réussis (256 après la fusion), 0 échec ; selene 0/0 ; en Play : suivi, achat de Zénith, mort et réapparition, icônes du stand, 60 images/s (un joueur, ordinateur).
 - **Non vérifié** : place publiée, vrai téléphone, plusieurs joueurs, boutique du PC, jeu généré.
 - **Publié le 2026-12-23 : version 21** de la place `100553233811972` (`Published`, `rojo build` du commit 0784062 : compagnons IA, menus de la maquette et nouveaux genres de mini-jeux, sans les retouches du commit 22e2a99 ; 256 tests réussis sur ce code). Pas encore contrôlé en jeu dans la place publiée.
+
+## 0.5.23 — 2026-12-23 — quinze nouveaux genres de mini-jeux
+- 23 genres au lieu de 8, reconnus en quelques mots : jeu des couleurs, sol qui s'effondre, pont de verre, 1-2-3 soleil, balai tournant, catastrophes, défense de base, jeu de tir, ferme, simulateur d'animaux, quiz, livraison, infiltration, football, chambres hantées. Spécification : `docs/superpowers/specs/2026-12-22-nouveaux-genres-design.md`.
+- Un genre = un terrain (`Engines/Builders`), des règles côté serveur (`Runtime/Modes`) et son dessin (`AI_CORE_GenreFX`). Difficulté, durée et quantités (« 3 manches », « 5 questions ») s'y appliquent.
+- Genre cité avant « avec » : c'est lui qui compte, la suite est un ajout. Un ajout impossible est refusé et dit au joueur.
+- Œufs d'animaux : payés en pièces du mini-jeu seulement (ni Robux ni DevBux), chances affichées.
+- Retouches après essai : la caméra démarre face au jeu, répit au départ du sol qui s'effondre, visée automatique de près et recul des monstres au tir, vitres et panneaux du quiz lisibles.
+- Vérifié (test71) : 256 tests réussis, 0 échec ; stylua, selene 0/0, luau-lsp sans nouvelle alerte ; les 15 genres lancés un par un en Play (un joueur, ordinateur).
+- **Non vérifié** : partie complète jouée à la main jusqu'à la victoire (simulée dans les tests), téléphone, manette, plusieurs joueurs, sons, place publiée.
+- Les genres sont en ligne depuis la version 21 ; les retouches ci-dessus et la règle « avec » ne sont **pas publiées**.

@@ -416,7 +416,7 @@ local function applyNegations(tokens, catalog)
 			excluded[id] = true
 		end
 	end
-	return text, excluded
+	return text, excluded, kept
 end
 
 -- Fin de la dernière expression reconnue, et longueur de celle-ci (0, 0 si absente).
@@ -453,6 +453,37 @@ local function findRecipe(padded)
 	return nil
 end
 
+-- trop vagues pour fixer le genre : « une aventure avec un parcours » reste un parcours
+local VAGUE = { aventure = true, adventure = true, ["explor*"] = true }
+
+-- « une défense avec un parcours » : le genre est celui d'avant « avec », la suite est un ajout.
+-- Renvoie le texte sans ces ajouts (phrase par phrase, seulement si un genre est cité avant).
+-- `kept` : mots de toute la demande, retraits effacés, dans le même ordre que `prompt`.
+local function withoutExtras(prompt, kept)
+	local out, index = {}, 0
+	for sentence in prompt:gmatch("[^%.!%?\n]+") do
+		local head, extras = {}, {}
+		local seen = false
+		for word in normalize(sentence):gmatch("%S+") do
+			index += 1
+			seen = seen or word == "avec" or word == "with"
+			table.insert(seen and extras or head, kept[index] or "")
+		end
+		local text = " " .. table.concat(head, " ") .. " "
+		table.insert(out, text)
+		local named = false
+		for _, recipe in ipairs(Recipes.List()) do
+			for _, kw in ipairs(recipe.strong) do
+				named = named or (not VAGUE[kw] and lastPosition(text, { kw }) > 0)
+			end
+		end
+		if not named then
+			table.insert(out, table.concat(extras, " "))
+		end
+	end
+	return ((" " .. table.concat(out, " ") .. " "):gsub("%s+", " "))
+end
+
 function PromptEngine:Analyze(prompt, mechanicCatalog)
 	if type(prompt) ~= "string" or prompt:match("^%s*$") then
 		return nil, self._errors:Create(Constants.ErrorCode.InvalidPrompt, "Prompt vide ou invalide.", "PromptEngine")
@@ -466,7 +497,7 @@ function PromptEngine:Analyze(prompt, mechanicCatalog)
 	local tokens = splitTokens(normalized)
 
 	-- Mécaniques demandées
-	local padded, excluded = applyNegations(tokens, mechanicCatalog)
+	local padded, excluded, kept = applyNegations(tokens, mechanicCatalog)
 
 	local mechanics, byId = {}, {}
 	local function addMechanic(id, matched, confidence)
@@ -636,7 +667,7 @@ function PromptEngine:Analyze(prompt, mechanicCatalog)
 		unknownFeatures = unknown,
 		quantities = detectQuantities(tokens),
 		normalizedPrompt = normalized,
-		recipe = findRecipe(padded),
+		recipe = findRecipe(withoutExtras(prompt, kept)),
 		seedText = normalize(prompt:match("^[^%.\n]*") or prompt), -- premier message : stable d'une version à l'autre
 	}
 end

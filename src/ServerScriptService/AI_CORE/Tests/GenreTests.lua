@@ -125,6 +125,12 @@ return function()
 				["obby avec des animaux"] = "obby",
 				["change les couleurs du parcours"] = "obby",
 				["course de voitures"] = "race",
+				["une défense avec un parcours et des pets"] = "defense",
+				["un quiz avec une course"] = "quiz",
+				["un jeu d'aventure avec un parcours"] = "obby",
+				["un jeu avec un labyrinthe"] = "maze",
+				["un quiz avec des pièces. une course avec un labyrinthe"] = "race",
+				["un quiz avec des pièces. fais plutôt un jeu avec un labyrinthe"] = "maze",
 			}) do
 				h.eq(analyze(env, idea).recipe, id, idea)
 			end
