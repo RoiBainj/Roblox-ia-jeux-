@@ -1,6 +1,6 @@
 # Créer un jeu aussi simplement que dans Mario Maker
 
-Date : 2026-12-23 · Statut : **à valider par l'utilisateur**.
+Date : 2026-12-23 · Validé par l'utilisateur (« Oui, valide »).
 
 ## Intention
 
