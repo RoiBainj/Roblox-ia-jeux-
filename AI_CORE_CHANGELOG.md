@@ -127,4 +127,5 @@
 - Serveur : attribut `AIC_Model` (`BloxHubService`), modèles chargés par `World/PetModels.lua` ; modèle absent = robot simplifié.
 - Icônes des 5 IA dans le menu Modèles IA et la boutique du PC (`UITheme.Logos.ia_*`). 5 modèles et 5 images envoyés par Open Cloud, autorisés pour l'univers 10792684789.
 - Vérifié (pets_8, avec les vrais assets) : 237 tests réussis (256 après la fusion), 0 échec ; selene 0/0 ; en Play : suivi, achat de Zénith, mort et réapparition, icônes du stand, 60 images/s (un joueur, ordinateur).
-- **Non vérifié** : place publiée, vrai téléphone, plusieurs joueurs, boutique du PC, jeu généré. **Non publié.**
+- **Non vérifié** : place publiée, vrai téléphone, plusieurs joueurs, boutique du PC, jeu généré.
+- **Publié le 2026-12-23 : version 21** de la place `100553233811972` (`Published`, `rojo build` du commit 0784062 : compagnons IA, menus de la maquette et nouveaux genres de mini-jeux, sans les retouches du commit 22e2a99 ; 256 tests réussis sur ce code). Pas encore contrôlé en jeu dans la place publiée.
