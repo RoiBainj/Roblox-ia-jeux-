@@ -263,8 +263,8 @@ local function mountBloxHub(container)
 		Size = UDim2.fromOffset(140, 42),
 		TextSize = 18,
 	}, { icon = "fusee" })
-	ui.updateButton = UITheme.depthButton(actions, "Mettre à jour…", C.steel, {
-		Size = UDim2.fromOffset(160, 42),
+	ui.updateButton = UITheme.depthButton(actions, "Remplacer un autre jeu…", C.steel, {
+		Size = UDim2.fromOffset(230, 42),
 		TextSize = 16,
 	})
 	ui.message = label(publish, { Size = UDim2.new(1, -8, 0, 20), LayoutOrder = 10, TextColor3 = C.muted })
@@ -280,6 +280,9 @@ local function mountBloxHub(container)
 	ulLayout.Parent = ui.updateList
 
 	ui.publishButton.Activated:Connect(function()
+		if ui.publishButton:GetAttribute("Disabled") then
+			return
+		end
 		ui.message.TextColor3 = C.muted
 		ui.message.Text = "Publication…"
 		send("Publish", { name = ui.name.Text, icon = ui.icon, description = ui.description.Text })
@@ -367,15 +370,27 @@ function bloxhub.render()
 	end
 	ui.publish.Visible = bloxhub.tab == "publish"
 	ui.games.Visible = bloxhub.tab == "games"
-	for id, stroke in pairs(ui.iconButtons) do
-		stroke.Transparency = id == ui.icon and 0 or 1
-	end
 	local draft = state and state.draft
 	ui.draft.Text = draft and ("Jeu à publier : « %s »"):format(draft.title)
 		or "Aucun jeu à publier : crée le tien d'abord."
 	ui.draft.TextColor3 = draft and C.text or C.warn
-	ui.publishButton:SetAttribute("Disabled", draft == nil)
-	ui.updateButton.Visible = draft ~= nil and state ~= nil and #state.games > 0
+	-- la page est déjà remplie ; un nouveau jeu la remplit à nouveau, pas une simple mise à jour de l'état
+	local key = draft and ("%s|%s"):format(draft.projectId, draft.page.name)
+	if key and key ~= ui.filled then
+		ui.filled = key
+		ui.name.Text, ui.description.Text, ui.icon = draft.page.name, draft.page.description or "", draft.page.icon
+	end
+	for id, stroke in pairs(ui.iconButtons) do
+		stroke.Transparency = id == ui.icon and 0 or 1
+	end
+	local ready = draft ~= nil and draft.finished
+	ui.publishButton.Text = draft and not ready and "Finis ton jeu pour le publier"
+		or draft and draft.published and "Mettre à jour la page"
+		or "Publier"
+	ui.publishButton.Size =
+		UDim2.fromOffset(UITheme.textWidth(ui.publishButton.Text, 18, ui.publishButton.Font) + 70, 42)
+	ui.publishButton:SetAttribute("Disabled", not ready)
+	ui.updateButton.Visible = ready and #state.games > (draft.gameId and 1 or 0)
 
 	clear(ui.updateList)
 	if ui.updateList.Visible and state then
@@ -984,9 +999,6 @@ task.spawn(function()
 				if ok then
 					UITheme.burst(ui.games.Parent)
 					ui.updateList.Visible = false
-					if action == "Publish" then
-						ui.name.Text, ui.description.Text = "", ""
-					end
 					bloxhub.tab = "games"
 					bloxhub.render()
 				end

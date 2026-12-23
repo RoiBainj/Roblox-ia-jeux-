@@ -256,9 +256,17 @@ function BloxHubService:_deliver(player, profile, game, draft)
 	if self._core:GetPlotProjectId(player.UserId) == draft.projectId then
 		profile.onPlotGameId = game.id
 	end
+	self:_announce(player)
+end
+
+-- publié ou mis à jour : sauvegarde, prévient, et renvoie l'état (l'étape suivante en dépend)
+function BloxHubService:_announce(player)
 	self:_saveLater(player.UserId)
 	if self.published then
 		self.published(player)
+	end
+	if self.changed then
+		self.changed(player.UserId)
 	end
 end
 
@@ -323,10 +331,7 @@ function BloxHubService:Publish(player, page)
 	if self._core:GetPlotProjectId(userId) == draft.projectId then
 		profile.onPlotGameId = game.id
 	end
-	self:_saveLater(userId)
-	if self.published then
-		self.published(player)
-	end
+	self:_announce(player)
 	return true, game.id
 end
 

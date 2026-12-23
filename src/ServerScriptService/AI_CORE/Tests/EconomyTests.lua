@@ -272,6 +272,24 @@ return function()
 		eq(env.hub:Snapshot(1).games[1].page.name, "Autre nom", "la page suit")
 	end)
 
+	T:test("Publier : l'étape suivante part aussitôt, à la publication comme à la mise à jour", function()
+		local env = setup()
+		local p = fakePlayer(1)
+		env.hub:OnJoin(p)
+		env.core.drafts[1] = draft("proj1")
+		local seen = {}
+		env.hub.changed = function(userId)
+			local d = env.hub:Snapshot(userId).draft
+			table.insert(seen, d and d.published)
+		end
+		local _, id = env.hub:Publish(p, PAGE)
+		eq(#seen, 1, "publié")
+		eq(seen[1], true, "l'état envoyé dit déjà « publié »")
+		env.core.drafts[1] = draft("proj1", { build = "b2", version = 2 })
+		env.hub:Update(p, id)
+		eq(#seen, 2, "mis à jour")
+	end)
+
 	T:test("Publier : avec 20 jeux, on met encore à jour un jeu déjà publié", function()
 		local env = setup()
 		local p = fakePlayer(1)

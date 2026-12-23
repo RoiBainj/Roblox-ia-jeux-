@@ -168,7 +168,7 @@ end
 local banner = Instance.new("TextLabel")
 banner.Name = "ZoneBanner"
 banner.AnchorPoint = Vector2.new(0.5, 0)
-banner.Position = UDim2.fromScale(0.5, 0.1)
+banner.Position = UDim2.new(0.5, 0, 0.1, 18) -- sous la ligne d'objectif (AI_CORE_CityHUD)
 banner.BackgroundColor3 = COLORS.panel
 banner.TextColor3 = COLORS.text
 banner.Font = UITheme.Font
@@ -554,8 +554,6 @@ remote.OnClientEvent:Connect(function(kind, a, b, c)
 		else
 			invitePanel.Visible = false
 		end
-		local mine = a.mine
-		player:SetAttribute("AIC_HasStudio", mine ~= nil) -- local : conseil affiché par CityHUD
 		if window.Visible then
 			refreshPanel()
 		end

@@ -2,7 +2,10 @@
 --[[
 	AI_CORE_CityHUD — écran de jeu en ville.
 
-	  - gros boutons à logo : Boutique et Studios à gauche, Jeux (store), Mes jeux et Progrès à droite ;
+	  - « Créer mon jeu », en bas au centre, et Jeux (store) : les seuls boutons avant le premier jeu ;
+	  - ensuite Boutique et Studios à gauche, Mes jeux et Progrès à droite, et les compteurs ;
+	  - la ligne d'objectif, en haut : une seule chose à faire (NextStep), un appui la fait. Elle reste
+	    affichée quand le joueur modifie son jeu ;
 	  - compteurs : visites et DevBux, en bas à gauche (en haut à gauche au tactile, le joystick
 	    occupe le bas) ;
 	  - Boutique et Mes jeux ouvrent en ville les mêmes applications qu'au PC (AppRegistry). Une
@@ -21,12 +24,15 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("AI_CORE_Shared")
 local UITheme = require(Shared:WaitForChild("UITheme"))
 local Backdrop = require(Shared:WaitForChild("Backdrop"))
+local Constants = require(Shared:WaitForChild("Constants"))
+local CreationClient = require(Shared:WaitForChild("CreationClient"))
 local DevOS = Shared:WaitForChild("DevOS")
 local AppRegistry = require(DevOS:WaitForChild("AppRegistry"))
 local WindowManager = require(DevOS:WaitForChild("WindowManager"))
 
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
+local Attr = Constants.PlayerAttr
 local C = UITheme.Colors
 local MARGIN = 16
 local COLUMN = 116 -- largeur réservée aux boutons de chaque côté
@@ -69,6 +75,14 @@ local studiosButton = UITheme.hudButton(left, "Studios", "studios", UITheme.Tint
 local storeButton = UITheme.hudButton(right, "Jeux", "bloxhub", C.accent, { LayoutOrder = 1 })
 local gamesButton = UITheme.hudButton(right, "Mes jeux", "jeux", UITheme.Tints.projets, { LayoutOrder = 2 })
 local progressButton = UITheme.hudButton(right, "Progrès", "victoire", UITheme.Tints.progres, { LayoutOrder = 3 })
+
+local createButton = UITheme.depthButton(layer, "Créer mon jeu", C.accent, {
+	Name = "Create",
+	AnchorPoint = Vector2.new(0.5, 1),
+	Position = UDim2.new(0.5, 0, 1, -16),
+	Size = UDim2.fromOffset(300, 74),
+	TextSize = 30,
+}, { icon = "baguette", iconSize = 46, radius = 20, depth = 6, outline = 3 })
 
 -- pastille : nombre de récompenses à récupérer
 local badge = Instance.new("TextLabel")
@@ -132,17 +146,49 @@ counter(0, "etincelles", "AIC_Level", Color3.fromRGB(190, 255, 214), "Niveau %s"
 counter(1, "visites", "AIC_TotalVisits", Color3.fromRGB(168, 214, 255))
 counter(2, "devbux", "AIC_DevBux", Color3.fromRGB(255, 214, 92))
 
--- prochaine étape du joueur, tant qu'il n'a encore aucune visite
-local hint = Instance.new("TextLabel")
-hint.Name = "Hint"
-hint.AnchorPoint = Vector2.new(0.5, 0)
-hint.Position = UDim2.fromScale(0.5, 0)
-hint.Size = UDim2.new(1, 0, 0, 38)
-hint.TextSize = 30
-hint.TextColor3 = C.text
-hint.Text = ""
-UITheme.gameText(hint, 3)
-hint.Parent = layer
+-- ------------------------------------------------------------------ ligne d'objectif
+
+-- à part : elle reste affichée quand le joueur modifie son jeu, où le reste de cet écran est masqué
+local stepGui = Instance.new("ScreenGui")
+stepGui.Name = "AI_CORE_Step"
+stepGui.ResetOnSpawn = false
+stepGui.DisplayOrder = 14
+stepGui.Enabled = false
+stepGui.Parent = playerGui
+local stepRow = Instance.new("Frame")
+stepRow.Name = "Row"
+stepRow.BackgroundTransparency = 1
+stepRow.AutomaticSize = Enum.AutomaticSize.XY
+stepRow.Parent = stepGui
+local stepScale = Instance.new("UIScale")
+stepScale.Parent = stepRow
+local stepLayout = Instance.new("UIListLayout")
+stepLayout.FillDirection = Enum.FillDirection.Horizontal
+stepLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+stepLayout.SortOrder = Enum.SortOrder.LayoutOrder
+stepLayout.Padding = UDim.new(0, 12)
+stepLayout.Parent = stepRow
+local stepButton = UITheme.depthButton(stepRow, "", C.steel, {
+	Name = "Step",
+	LayoutOrder = 1,
+	Size = UDim2.fromOffset(300, 48),
+	TextSize = 22,
+}, { icon = "objectif", iconSize = 28, radius = 16 })
+local stepBar, setStepBar = UITheme.progress(stepButton:FindFirstChild("Top"), C.accent2, 8)
+stepBar.AnchorPoint = Vector2.new(0.5, 1)
+stepBar.Position = UDim2.new(0.5, 0, 1, -4)
+stepBar.Size = UDim2.new(1, -32, 0, 8)
+stepBar.ZIndex = stepButton.ZIndex + 4
+stepBar:FindFirstChild("Fill").ZIndex = stepButton.ZIndex + 5
+local rankLabel = Instance.new("TextLabel")
+rankLabel.Name = "Rank"
+rankLabel.LayoutOrder = 2
+rankLabel.AutomaticSize = Enum.AutomaticSize.X
+rankLabel.Size = UDim2.fromOffset(0, 40)
+rankLabel.TextSize = 22
+rankLabel.TextColor3 = C.accent2
+UITheme.gameText(rankLabel)
+rankLabel.Parent = stepRow
 
 -- ------------------------------------------------------------------ fenêtres en ville
 
@@ -182,8 +228,10 @@ end
 
 -- écran bas : la fenêtre passerait sur les compteurs, on les masque tant qu'elle est ouverte
 local function refreshCounters()
-	counters.Visible = screenHeight() >= 500
-		or #desktop:GetChildren() == 0 and not player:GetAttribute("AIC_StudiosOpen")
+	local state = CreationClient.state
+	counters.Visible = state ~= nil
+		and state.hasGame == true
+		and (screenHeight() >= 500 or #desktop:GetChildren() == 0 and not player:GetAttribute("AIC_StudiosOpen"))
 end
 desktop.ChildAdded:Connect(refreshCounters)
 desktop.ChildRemoved:Connect(function()
@@ -191,6 +239,7 @@ desktop.ChildRemoved:Connect(function()
 end)
 
 -- fond animé : celui de la fenêtre au premier plan, sinon celui du panneau Studios
+local refreshStep -- définie plus bas : la ligne laisse la place à une fenêtre ouverte
 local function refreshBackdrop()
 	local id = gui.Enabled and (wm:focused() or player:GetAttribute("AIC_StudiosOpen") and "studios")
 	if id then
@@ -198,7 +247,8 @@ local function refreshBackdrop()
 	else
 		Backdrop.hide()
 	end
-	hint.Visible = not id and player:GetAttribute("AIC_TotalVisits") == 0
+	createButton.Visible = not id
+	refreshStep()
 end
 wm.changed.Event:Connect(refreshBackdrop)
 player:GetAttributeChangedSignal("AIC_StudiosOpen"):Connect(function()
@@ -255,8 +305,21 @@ studiosButton.Activated:Connect(function()
 	studiosPanel("toggle")
 end)
 
+local function openCreate()
+	player:SetAttribute("AIC_StandMenu", nil)
+	closeWindows()
+	studiosPanel("close")
+	local start = playerGui:FindFirstChild("AI_CORE_Start")
+	local event = start and start:FindFirstChild("CreateEvent")
+	if event then
+		event:Fire()
+	end
+end
+createButton.Activated:Connect(openCreate)
+
 -- menu d'un stand ouvert : les autres fenêtres se ferment
 player:GetAttributeChangedSignal("AIC_StandMenu"):Connect(function()
+	refreshStep()
 	if player:GetAttribute("AIC_StandMenu") then
 		closeWindows()
 		studiosPanel("close")
@@ -279,15 +342,116 @@ player:GetAttributeChangedSignal("AIC_AtPC"):Connect(refreshVisible)
 player:GetAttributeChangedSignal("AIC_Objective"):Connect(refreshVisible)
 player:GetAttributeChangedSignal("AIC_StartOpen"):Connect(refreshVisible)
 
-local function refreshHint()
-	refreshBackdrop() -- le conseil laisse la place à une fenêtre ouverte
-	hint.Text = player:GetAttribute("AIC_HasStudio") and "Va créer ton jeu au PC !" or "Fonde ton studio !"
+-- ------------------------------------------------------------------ une seule chose à faire
+
+local PUBLISHING, PUBLISHED = "Publication…", "Publié !"
+local STEP_COLORS = { publish = C.accent, finish = C.go }
+local notice = nil -- « Publication… » puis « Publié ! », jusqu'à l'étape suivante ; la ligne n'agit pas
+
+local function isEditing()
+	return player:GetAttribute(Attr.Editing) == true
 end
-player:GetAttributeChangedSignal("AIC_TotalVisits"):Connect(refreshHint)
-player:GetAttributeChangedSignal("AIC_HasStudio"):Connect(refreshHint)
+
+-- à gauche quand la fenêtre du robot est ouverte ; au tactile, entre les compteurs et « Jeux »
+local function placeStep()
+	local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
+	local x = isEditing() and 0 or touch and 1 or 0.5
+	local offset = x == 0 and MARGIN or x == 1 and -(COLUMN + 4) * scale.Scale or 0
+	stepRow.AnchorPoint = Vector2.new(x, 0)
+	stepRow.Position = UDim2.new(x, offset, 0, touch and 2 or 6)
+	-- petit écran : le rang passe sous la ligne
+	stepLayout.FillDirection = touch and Enum.FillDirection.Vertical or Enum.FillDirection.Horizontal
+	stepLayout.HorizontalAlignment = x == 1 and Enum.HorizontalAlignment.Right or Enum.HorizontalAlignment.Left
+	stepLayout.Padding = UDim.new(0, touch and 0 or 12)
+end
+
+function refreshStep()
+	local state = CreationClient.state
+	local step = state and state.step
+	local editing = isEditing()
+	local free = gui.Enabled
+		and not wm:focused()
+		and not player:GetAttribute("AIC_StudiosOpen")
+		and not player:GetAttribute("AIC_StandMenu")
+	stepGui.Enabled = step ~= nil and (free or editing and player:GetAttribute("AIC_StartOpen") == nil)
+	if not step then
+		return
+	end
+	stepButton.Text = notice or step.text
+	stepButton:SetAttribute("Disabled", notice ~= nil)
+	stepButton.BackgroundColor3 = STEP_COLORS[step.id] or C.steel
+	local width = UITheme.textWidth(stepButton.Text, stepButton.TextSize, stepButton.Font)
+	stepButton.Size = UDim2.fromOffset(width + 72, step.goal and 60 or 48)
+	stepBar.Visible = step.goal ~= nil
+	if step.goal then
+		setStepBar((step.value or 0) / math.max(1, step.goal))
+	end
+	local rank = state.rank
+	rankLabel.Visible = rank ~= nil
+	if rank then
+		rankLabel.Text = ("Studio n°%d sur %d"):format(rank.place, rank.total)
+	end
+	placeStep()
+end
+
+-- avant le premier jeu : créer, ou jouer à ceux des autres ; le reste vient ensuite
+local function refreshButtons()
+	local hasGame = CreationClient.state ~= nil and CreationClient.state.hasGame == true
+	for _, b in ipairs({ shopButton, studiosButton, gamesButton, progressButton }) do
+		b.Visible = hasGame
+	end
+	refreshCounters()
+end
+
+stepButton.Activated:Connect(function()
+	local state = CreationClient.state
+	local id = state and state.step and state.step.id
+	if notice or not id then
+		return
+	elseif id == "create" then
+		openCreate()
+	elseif id == "finish" then
+		if isEditing() then
+			CreationClient.send("Edit", { on = false })
+		else
+			CreationClient.send("Continue")
+		end
+	elseif id == "publish" then
+		if state.draft and CreationClient.publish(state.draft.page) then
+			notice = PUBLISHING
+			refreshStep()
+		end
+	elseif not isEditing() then
+		toggleApp("stats")
+	end
+end)
+CreationClient.on("Published", function(result)
+	if notice == PUBLISHING then
+		notice = result.ok and PUBLISHED or nil
+		refreshStep()
+		if not result.ok or gui.Enabled then -- dans son jeu, AI_CORE_Creator annonce la réussite
+			local text = result.ok and "Publié ! Les autres peuvent y jouer." or tostring(result.text or "Réessaie.")
+			player:SetAttribute(Attr.Toast, text .. "|" .. tostring(os.clock()))
+		end
+		if result.ok then
+			UITheme.play("Success")
+			UITheme.burst(layer, 40) -- pas dans la ligne : sa taille suit son contenu
+		end
+	end
+end)
+CreationClient.on("State", function()
+	if notice == PUBLISHED then
+		notice = nil
+	end
+	refreshButtons()
+	refreshStep()
+end)
+player:GetAttributeChangedSignal(Attr.Editing):Connect(refreshStep)
 
 local function fit()
 	scale.Scale = math.clamp(screenHeight() / 720, 0.6, 1)
+	stepScale.Scale = math.clamp(screenHeight() / 720, 0.75, 1)
+	placeStep()
 	refreshCounters()
 	-- téléphone : la liste des joueurs de Roblox recouvre le bouton « Jeux » et prend ses appuis
 	pcall(function()
@@ -309,5 +473,6 @@ if Workspace.CurrentCamera then
 	Workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
 end
 fit()
-refreshHint()
+refreshButtons()
 refreshVisible()
+refreshBackdrop()

@@ -346,7 +346,9 @@ pages.arrival = function(frame, data)
 			CreationClient.send("Continue")
 		end
 	end)
-	cornerClose(frame, { Position = UDim2.new(1, -20, 0, 84) })
+	local x = cornerClose(frame)
+	local top = (GuiService:GetGuiInset().Y + 6) / scale.Scale + x.Size.Y.Offset / 2 -- sous la barre de Roblox
+	x.Position = UDim2.new(1, -20, 0, math.max(84, top))
 	return { first = main }
 end
 
