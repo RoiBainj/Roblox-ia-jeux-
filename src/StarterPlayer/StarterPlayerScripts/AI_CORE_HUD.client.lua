@@ -13,7 +13,6 @@
 ]]
 
 local CollectionService = game:GetService("CollectionService")
-local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -243,15 +242,6 @@ for tag in pairs(TAKEN_BY_TAG) do
 	end)
 end
 
--- ------------------------------------------------------------------ ambiance du décor (local)
-
-local defaultClock = Lighting.ClockTime
-local AMBIENCE = { Space = 0, Night = 0.5 }
-local function applyTheme()
-	local theme = player:GetAttribute(Attr.Theme)
-	Lighting.ClockTime = AMBIENCE[theme] or defaultClock
-end
-
 -- ------------------------------------------------------------------ messages courts
 
 -- toujours sous les bulles du haut : sur un petit écran, 26 % de la hauteur tombe dessus
@@ -399,8 +389,6 @@ for _, name in pairs(Attr) do
 	player:GetAttributeChangedSignal(name):Connect(function()
 		if name == Attr.Taken or name == Attr.Bonus or name == Attr.PowersTaken then
 			applyTaken()
-		elseif name == Attr.Theme then
-			applyTheme()
 		elseif name == Attr.Toast then
 			showToast()
 		end
@@ -421,4 +409,3 @@ end)
 
 refresh()
 applyTaken()
-applyTheme()

@@ -10,6 +10,9 @@ local HubManager = require(script.Parent.Parent.World.HubManager)
 local City = script.Parent.Parent.World.City
 local Layout = require(City.CityLayout)
 local TransportService = require(City.TransportService)
+local Attractions = require(City.Attractions)
+local Landscape = require(City.Landscape)
+local NeoMeshData = require(City.NeoMeshData)
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("AI_CORE_Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Catalog = require(Shared:WaitForChild("CityCatalog"))
@@ -341,6 +344,70 @@ return function()
 			h.ok(parts < 9000, ("budget de pièces (%d < 9000)"):format(parts))
 			h.ok(lights <= 80, ("budget de lumières (%d <= 80)"):format(lights))
 		end)
+	end)
+
+	h:test("C8. Tremplins, spectacle et visite : décor posé, points de chute dégagés, délai respecté", function()
+		withCity(function(_, folder)
+			local pads = {}
+			for _, d in ipairs(folder.Attractions:GetDescendants()) do
+				if d.Name == "PadPlate" then
+					table.insert(pads, d)
+				end
+			end
+			h.eq(#pads, 12, "tremplins")
+			for _, pad in ipairs(pads) do
+				local goal = pad:GetAttribute("AIC_To")
+				h.eq(typeof(goal), "Vector3", "destination")
+				local free, what = clear(folder, CFrame.new(goal + Vector3.new(0, 3.5, 0)))
+				h.ok(free, "point de chute encombré : " .. what)
+				for _, other in ipairs(pads) do
+					h.ok((other.Position - goal).Magnitude > 7, "un tremplin ne retombe pas sur un autre")
+				end
+			end
+			h.ok(folder.Attractions.ShowKiosk.KioskStem:FindFirstChild("ShowPrompt"), "borne du spectacle")
+			h.ok(folder.Attractions.TourKiosk.KioskStem:FindFirstChild("TourPrompt"), "borne de la visite")
+		end)
+		local lighting = Instance.new("Folder")
+		h.eq((Attractions.trigger(1000, lighting)), true, "premier spectacle")
+		local again, wait = Attractions.trigger(1010, lighting)
+		h.eq(again, false, "spectacle déjà lancé")
+		h.eq(wait, Attractions.SHOW_COOLDOWN - 10, "attente restante")
+		h.eq(lighting:GetAttribute("AIC_ShowStart"), 1000, "départ inchangé")
+		h.eq((Attractions.trigger(1000 + Attractions.SHOW_COOLDOWN, lighting)), true, "spectacle suivant")
+	end)
+
+	h:test("C9. Le relief ne recouvre ni les sols construits ni l'esplanade, et descend vers l'eau", function()
+		withCity(function(_, folder)
+			local dist = Landscape.heights(folder)
+			local checked = 0
+			for _, d in ipairs(folder:GetDescendants()) do
+				if d:IsA("BasePart") and (d.Name == "PlotPath" or d.Name == "Plot" or d.Name == "Promenade") then
+					for _, u in ipairs({ -0.4, 0, 0.4 }) do
+						local at = d.CFrame:PointToWorldSpace(Vector3.new(0, 0, u * d.Size.Z))
+						local y = Landscape.at(dist, at.X, at.Z)
+						if y then
+							checked += 1
+							h.ok(y < 0, ("%s recouvert (%.1f) en %s"):format(d.Name, y, tostring(at)))
+						end
+					end
+				end
+			end
+			h.ok(checked > 60, "sols contrôlés : " .. checked)
+			h.eq(Landscape.at(dist, 0, 100), nil, "vide sous l'esplanade (reflets)")
+			h.ok(Landscape.at(dist, 0, 620 + 70) < Landscape.WATER_Y, "fond marin")
+		end)
+	end)
+
+	h:test("C10. Tous les maillages « Lotus » ont un identifiant et des dimensions", function()
+		local kinds = 0
+		for kind, data in pairs(NeoMeshData) do
+			kinds += 1
+			h.ok(data.id > 0, kind .. " : identifiant")
+			for piece, box in pairs(data.pieces) do
+				h.ok(box.size.Magnitude > 0, piece .. " : taille")
+			end
+		end
+		h.ok(kinds >= 37, "maillages : " .. kinds)
 	end)
 
 	return h

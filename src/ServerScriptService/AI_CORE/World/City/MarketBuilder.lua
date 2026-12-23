@@ -25,6 +25,7 @@ local ThemeScenes = require(Shared:WaitForChild("ThemeScenes"))
 local Kit = require(script.Parent.CityKit)
 local Layout = require(script.Parent.CityLayout)
 local Decor = require(script.Parent.DecorMeshes)
+local Neo = require(script.Parent.NeoMeshes)
 
 local P = Kit.Palette
 local MarketBuilder = {}
@@ -590,15 +591,15 @@ local function wallSegment(parent, k)
 		Enum.Material.Metal
 	)
 	Kit.neon(parent, "AwningGlow", Vector3.new(door * 2 + 6, 0.2, 0.3), cf * CFrame.new(0, 16.5, 8.2), P.Warm)
-	-- pilier d'angle
+	-- pilier d'angle (dissimulé par la colonne arborescente du modèle « MarketShell »)
 	Kit.cylinder(
 		parent,
 		"Pillar",
 		3,
 		H1 + 2,
 		Layout.polar(VERTEX, a + math.rad(15), (H1 + 2) / 2),
-		P.Steel,
-		Enum.Material.Metal
+		P.White,
+		Enum.Material.SmoothPlastic
 	)
 end
 
@@ -654,7 +655,22 @@ local function tower(model)
 	Kit.cylinder(core, "TowerSoffit", 82, 0.8, Vector3.new(0, 53.6, 0), P.Metal, Enum.Material.Metal)
 	Kit.ring(core, "SoffitLight", 30, 0.8, 0.2, 53.1, 24, P.Warm, Enum.Material.Neon)
 
-	for t, tier in ipairs(TIERS) do
+	-- version « Lotus » : tour torsadée et deux couronnes de pétales, ouvertes le jour et refermées
+	-- la nuit (AI_CORE_CityLife) ; sans les modèles, l'ancienne tour à redans est construite
+	local neo = Neo.available("NeoTower") and Neo.available("PetalOuter") and Neo.available("PetalInner")
+	if neo then
+		Neo.place(core, "NeoTower", CFrame.new(0, 54.2, 0))
+		for k = 0, 11 do
+			local petal = Neo.place(core, "PetalOuter", outward(57, math.rad(k * 30 + 15), 53.4), { name = "Petal" })
+			Kit.tag(petal, "AIC_Petal", { AIC_PetalClose = 30, AIC_PetalPhase = k / 12 })
+		end
+		for k = 0, 8 do
+			local petal = Neo.place(core, "PetalInner", outward(47, math.rad(k * 40), 54), { name = "Petal" })
+			Kit.tag(petal, "AIC_Petal", { AIC_PetalClose = 13, AIC_PetalPhase = k / 9 })
+		end
+	end
+
+	for t, tier in ipairs(neo and {} or TIERS) do
 		local side = 2 * tier.r * math.tan(math.rad(15))
 		local h = tier.y1 - tier.y0
 		local floors = math.floor(h / 10)
@@ -707,13 +723,15 @@ local function tower(model)
 			Enum.Material.Neon
 		)
 	end
-	Kit.cylinder(core, "Mast", 2.4, 44, Vector3.new(0, 299, 0), P.MetalLight, Enum.Material.Metal)
-	local tip = Kit.ball(core, "MastLight", 4, Vector3.new(0, 322, 0), P.Cyan, Enum.Material.Neon)
+	if not neo then
+		Kit.cylinder(core, "Mast", 2.4, 44, Vector3.new(0, 299, 0), P.MetalLight, Enum.Material.Metal)
+	end
+	local tip = Kit.ball(core, "MastLight", 4, Vector3.new(0, neo and 357 or 322, 0), P.Cyan, Enum.Material.Neon)
 	Kit.light(tip, P.Cyan, 60, 2)
 
 	-- 4 écrans géants, face aux grandes allées
 	for k = 0, 3 do
-		local cf = outward(42, math.rad(k * 90), 101)
+		local cf = neo and outward(37, math.rad(k * 90), 158) or outward(42, math.rad(k * 90), 101)
 		Kit.part(core, "GiantScreenArm", Vector3.new(30, 3, 9), cf * CFrame.new(0, 0, 5), P.Metal, Enum.Material.Metal)
 		Kit.adScreen(
 			core,
@@ -728,13 +746,14 @@ local function tower(model)
 	end
 
 	-- enseigne au sommet, en rotation lente
+	local logoY = neo and 372 or 290
 	local logo = Kit.model(core, "HoloLogo")
 	for k = 0, 1 do
 		local panel = Kit.deco(
 			logo,
 			"LogoPanel",
 			Vector3.new(44, 9, 0.2),
-			CFrame.new(0, 290, 0) * CFrame.Angles(0, math.rad(k * 90), 0),
+			CFrame.new(0, logoY, 0) * CFrame.Angles(0, math.rad(k * 90), 0),
 			P.Dark,
 			Enum.Material.SmoothPlastic
 		)
@@ -748,7 +767,7 @@ local function tower(model)
 			)
 		end
 	end
-	logo.WorldPivot = CFrame.new(0, 290, 0)
+	logo.WorldPivot = CFrame.new(0, logoY, 0)
 	Kit.tag(logo, "AIC_Spin", { AIC_SpinSpeed = 6 })
 	return core
 end
@@ -758,50 +777,70 @@ end
 local function grandStair(m, a)
 	local LAND = 17
 	local base = outward(104.5, a, 0)
-	-- volée 1 : rampe (r 104,5 → 129), partie haute côté bâtiment
-	Kit.wedge(
-		m,
-		"Stair",
-		Vector3.new(12, LAND - 0.2, 24.5),
-		base * CFrame.new(0, (LAND + 0.2) / 2, -12.25),
-		P.Tile,
-		Enum.Material.Concrete
-	)
-	for k = 1, 11 do
-		local u = k / 12
-		Kit.deco(
-			m,
-			"StairEdge",
-			Vector3.new(11.6, 0.12, 0.4),
-			base * CFrame.new(0, 0.2 + (LAND - 0.2) * (1 - u) + 0.03, -24.5 * u),
-			k % 3 == 0 and P.Gold or P.Stone,
-			Enum.Material.Metal
-		)
+	-- volée 1 : marches flottantes lumineuses (r 104,5 → 129) sur une rampe invisible, pour monter sans à-coups
+	local foot, head = base * CFrame.new(0, 0.2, -24.5), base * CFrame.new(0, LAND, 0)
+	local ramp = Kit.span(m, "Stair", foot.Position, head.Position, 12, 0.6, P.Tile, Enum.Material.SmoothPlastic)
+	ramp.CFrame *= CFrame.new(0, -0.3, 0)
+	ramp.Transparency = 1
+	ramp.CastShadow = false
+	local STEPS = 17
+	for k = 1, STEPS do
+		local u = (k - 0.5) / STEPS
+		local at = base * CFrame.new(0, 0.2 + (LAND - 0.2) * u, -24.5 * (1 - u))
+		Kit.deco(m, "StairTread", Vector3.new(11.8, 0.4, 1.75), at, P.White, Enum.Material.SmoothPlastic)
+		Kit.neon(m, "StairGlow", Vector3.new(11.4, 0.1, 0.12), at * CFrame.new(0, -0.24, -0.8), P.Warm)
 	end
 	for _, s in ipairs({ -1, 1 }) do
-		local lo = (base * CFrame.new(s * 6.3, 2, -24.5)).Position
-		local hi = (base * CFrame.new(s * 6.3, LAND + 1.8, 0)).Position
-		Kit.span(m, "StairRail", lo, hi, 0.5, 3.6, P.Navy, Enum.Material.Metal)
+		local lo = (foot * CFrame.new(s * 6.3, 0, 0)).Position
+		local hi = (head * CFrame.new(s * 6.3, 0, 0)).Position
+		Kit.span(m, "StairStringer", lo, hi, 0.5, 1.1, P.White, Enum.Material.SmoothPlastic)
+		Kit.span(
+			m,
+			"StairGuard",
+			lo + Vector3.new(0, 2.2, 0),
+			hi + Vector3.new(0, 2.2, 0),
+			0.2,
+			3.4,
+			P.Glass,
+			Enum.Material.Glass,
+			{ Transparency = 0.6 }
+		)
 		Kit.span(
 			m,
 			"StairRailTop",
-			lo + Vector3.new(0, 1.95, 0),
-			hi + Vector3.new(0, 1.95, 0),
-			0.7,
+			lo + Vector3.new(0, 4, 0),
+			hi + Vector3.new(0, 4, 0),
+			0.45,
 			0.25,
 			P.White,
 			Enum.Material.Metal
 		)
 	end
-	-- palier
+	-- palier suspendu sur quatre fûts
 	Kit.part(
 		m,
 		"StairLanding",
-		Vector3.new(22, LAND, 9),
-		base * CFrame.new(0, LAND / 2, 4.5),
-		P.Tile,
-		Enum.Material.Concrete
+		Vector3.new(22, 0.8, 9),
+		base * CFrame.new(0, LAND - 0.4, 4.5),
+		P.White,
+		Enum.Material.SmoothPlastic
 	)
+	for _, z in ipairs({ 0.1, 8.9 }) do
+		Kit.neon(m, "StairGlow", Vector3.new(22, 0.14, 0.14), base * CFrame.new(0, LAND - 0.86, z), P.Warm)
+	end
+	for _, x in ipairs({ -9, 9 }) do
+		for _, z in ipairs({ 1.6, 7.4 }) do
+			Kit.cylinder(
+				m,
+				"StairColumn",
+				1.1,
+				LAND - 1,
+				base * CFrame.new(x, (LAND - 1) / 2, z),
+				P.White,
+				Enum.Material.SmoothPlastic
+			)
+		end
+	end
 	-- volées 2 : de part et d'autre
 	for _, s in ipairs({ 1, -1 }) do
 		local face = facing(APOTHEM, a - s * math.rad(15), 0) -- X le long de la façade, +Z vers l'extérieur
@@ -882,7 +921,7 @@ local function gallery(m)
 	for k = 0, 3 do
 		local lamp =
 			Kit.neon(m, "GalleryLamp", Vector3.new(6, 0.2, 2), facing(48, math.rad(30 + k * 90), H2 - 0.6), P.Warm)
-		Kit.light(lamp, P.Warm, 34, 1)
+		Kit.light(lamp, P.Warm, 34, 0.55)
 	end
 
 	-- A. HALL OF FAME (210°) : portraits encadrés ; emplacements libres, aucun faux nom
@@ -1072,16 +1111,19 @@ end
 local function cafe(m, cf, seed)
 	Kit.cylinder(m, "Table", 4, 0.3, cf * CFrame.new(0, 2.7, 0), P.White, Enum.Material.SmoothPlastic)
 	Kit.cylinder(m, "TableFoot", 0.6, 2.6, cf * CFrame.new(0, 1.3, 0), P.Metal, Enum.Material.Metal)
-	Kit.cylinder(
-		m,
-		"Parasol",
-		8,
-		0.4,
-		cf * CFrame.new(0, 9, 0),
-		seed % 2 == 0 and P.Navy or P.White,
-		Enum.Material.Fabric
-	)
-	Kit.cylinder(m, "ParasolPole", 0.35, 6.2, cf * CFrame.new(0, 6, 0), P.MetalLight, Enum.Material.Metal)
+	local bloom = seed % 2 == 0 and { white = Color3.fromRGB(255, 196, 216) } or nil
+	if not Neo.place(m, "Parasol", cf, { tint = bloom }) then
+		Kit.cylinder(
+			m,
+			"Parasol",
+			8,
+			0.4,
+			cf * CFrame.new(0, 9, 0),
+			seed % 2 == 0 and P.Navy or P.White,
+			Enum.Material.Fabric
+		)
+		Kit.cylinder(m, "ParasolPole", 0.35, 6.2, cf * CFrame.new(0, 6, 0), P.MetalLight, Enum.Material.Metal)
+	end
 	for _, s in ipairs({ -1, 1 }) do
 		Kit.part(m, "Stool", Vector3.new(1.6, 1.9, 1.6), cf * CFrame.new(s * 3, 0.95, 0), P.Metal, Enum.Material.Metal)
 	end
@@ -1371,7 +1413,13 @@ local function plaza(m)
 			Enum.Material.WoodPlanks
 		)
 		Kit.part(s, "StandBack", Vector3.new(26, 11, 0.6), cf * CFrame.new(0, 5.7, 6), P.Navy, Enum.Material.Metal)
-		for _, x in ipairs({ -12.4, 12.4 }) do
+		local sail = Neo.place(
+			s,
+			"Canopy",
+			cf * CFrame.new(0, -0.6, 0.4) * CFrame.Angles(0, math.pi, 0),
+			{ name = "StandRoof", scale = 0.94, tint = { glow = stand.color } }
+		)
+		for _, x in ipairs(sail and {} or { -12.4, 12.4 }) do
 			Kit.part(
 				s,
 				"StandPost",
@@ -1381,14 +1429,16 @@ local function plaza(m)
 				Enum.Material.Metal
 			)
 		end
-		Kit.part(
-			s,
-			"StandRoof",
-			Vector3.new(29, 0.7, 15),
-			cf * CFrame.new(0, 11.8, 0) * CFrame.Angles(math.rad(4), 0, 0),
-			P.White,
-			Enum.Material.Metal
-		)
+		if not sail then
+			Kit.part(
+				s,
+				"StandRoof",
+				Vector3.new(29, 0.7, 15),
+				cf * CFrame.new(0, 11.8, 0) * CFrame.Angles(math.rad(4), 0, 0),
+				P.White,
+				Enum.Material.Metal
+			)
+		end
 		Kit.neon(s, "StandLight", Vector3.new(24, 0.15, 0.6), cf * CFrame.new(0, 11, 0), P.Warm)
 		local sign = Kit.part(
 			s,
@@ -1426,7 +1476,11 @@ local function plaza(m)
 		Kit.planter(m, cf, 22, 8, 2.2)
 		for _, x in ipairs({ -7, 0, 7 }) do
 			local pos = (cf * CFrame.new(x, 1, 0)).Position
-			if not Decor.place(m, "Tree", CFrame.new(pos), 1) then
+			local sakura = { leaves = Color3.fromRGB(255, 168, 200) }
+			if
+				not Neo.place(m, "TreeRound", CFrame.new(pos) * CFrame.Angles(0, x, 0), { tint = sakura })
+				and not Decor.place(m, "Tree", CFrame.new(pos), 1)
+			then
 				Kit.cylinder(
 					m,
 					"Trunk",
@@ -1454,6 +1508,10 @@ local function plaza(m)
 	for k = 0, 7 do
 		local b = Kit.model(m, "Searchlight")
 		local pos = Layout.polar(126, math.rad(k * 45 + 22.5), 0.25)
+		if Neo.place(b, "Pylon", CFrame.new(pos), { scale = 0.72, tint = { glow = P.Warm } }) then
+			Kit.cylinder(b, "LampBase", 2, 9, pos + Vector3.new(0, 4.5, 0), P.White, nil, { Transparency = 1 })
+			continue
+		end
 		Kit.cylinder(b, "LampBase", 2.4, 1, pos + Vector3.new(0, 0.5, 0), P.Stone, Enum.Material.Concrete)
 		Kit.part(
 			b,
@@ -1478,9 +1536,11 @@ function MarketBuilder.build(folder, count)
 		APOTHEM * 2 + 2,
 		0.4,
 		Vector3.new(0, 0.3, 0),
-		Color3.fromRGB(30, 33, 44),
-		Enum.Material.Marble
+		Color3.fromRGB(212, 216, 224),
+		Enum.Material.Marble,
+		{ Reflectance = 0.06 }
 	)
+	Neo.place(exterior, "MarketShell", CFrame.new())
 	Kit.ring(exterior, "FloorInlay", 30, 1, 0.1, 0.52, 48, P.Gold, Enum.Material.Metal)
 	Kit.ring(exterior, "FloorInlay", 52, 0.6, 0.1, 0.52, 48, P.Steel, Enum.Material.Metal)
 
@@ -1560,8 +1620,8 @@ function MarketBuilder.build(folder, count)
 			"CrownRoof",
 			Vector3.new(2 * CROWN * math.tan(math.rad(15)) + 2, 1, CROWN - 34 + 1),
 			cf,
-			Color3.fromRGB(46, 50, 64),
-			Enum.Material.Metal
+			P.Concrete,
+			Enum.Material.SmoothPlastic
 		)
 	end
 
@@ -1677,7 +1737,9 @@ function MarketBuilder.build(folder, count)
 			Layout.polar(70, Layout.departmentAngle(d), H1 - 0.6),
 			Color3.fromRGB(230, 240, 255)
 		)
-		Kit.light(p, Color3.fromRGB(230, 240, 255), 40, 1.2)
+		-- vers le bas : une PointLight traverse le plafond et blanchit la base des pétales
+		local lamp = Kit.light(p, Color3.fromRGB(230, 240, 255), 40, 1.6, "SpotLight")
+		lamp.Face, lamp.Angle = Enum.NormalId.Bottom, 150
 	end
 
 	return { model = model, departments = departments, hubPads = hubPads, hubSigns = hubSigns, screens = boards }

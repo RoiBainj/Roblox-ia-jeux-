@@ -75,6 +75,18 @@
         },
         "AI_CORE_DevOSApps": {
           "$path": "src/StarterPlayer/StarterPlayerScripts/AI_CORE_DevOSApps.client.lua"
+        },
+        "AI_CORE_Sky": {
+          "$path": "src/StarterPlayer/StarterPlayerScripts/AI_CORE_Sky.client.lua"
+        },
+        "AI_CORE_CityLife": {
+          "$path": "src/StarterPlayer/StarterPlayerScripts/AI_CORE_CityLife.client.lua"
+        },
+        "AI_CORE_CityPlay": {
+          "$path": "src/StarterPlayer/StarterPlayerScripts/AI_CORE_CityPlay.client.lua"
+        },
+        "AI_CORE_Mirror": {
+          "$path": "src/StarterPlayer/StarterPlayerScripts/AI_CORE_Mirror.client.lua"
         }
       }
     },
@@ -82,6 +94,28 @@
       "$className": "Workspace",
       "$properties": {
         "StreamingEnabled": true
+      },
+      "Terrain": {
+        "$className": "Terrain",
+        "$properties": {
+          "Decoration": true,
+          "GrassLength": 0.22
+        }
+      }
+    },
+    "Lighting": {
+      "$className": "Lighting",
+      "$properties": {
+        "LightingStyle": "Realistic",
+        "PrioritizeLightingQuality": true,
+        "ClockTime": 17.3,
+        "GeographicLatitude": 28.0,
+        "Brightness": 2.3,
+        "GlobalShadows": true,
+        "EnvironmentDiffuseScale": 1.0,
+        "EnvironmentSpecularScale": 1.0,
+        "ShadowSoftness": 0.2,
+        "Technology": "Future"
       }
     }
   }

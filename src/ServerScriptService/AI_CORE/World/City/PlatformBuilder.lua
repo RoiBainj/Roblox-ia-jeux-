@@ -9,14 +9,29 @@
 local Kit = require(script.Parent.CityKit)
 local Layout = require(script.Parent.CityLayout)
 local Decor = require(script.Parent.DecorMeshes)
+local Neo = require(script.Parent.NeoMeshes)
 
 local P = Kit.Palette
 local PlatformBuilder = {}
 
+-- Assise invisible : le joueur s'assoit en marchant dessus, tourné vers -Z.
+function PlatformBuilder.seat(parent, cf)
+	local seat = Instance.new("Seat")
+	seat.Name = "SitSpot"
+	seat.Size = Vector3.new(2.4, 0.4, 2)
+	seat.CFrame = cf
+	seat.Anchored = true
+	seat.Transparency = 1
+	seat.CastShadow = false
+	seat.Parent = parent
+	return seat
+end
+
 -- Décors : version Blender (DecorMeshes) si les modèles sont importés, sinon blocs ci-dessous.
 local function streetLight(parent, pos, facing, color, withLight)
 	local base = CFrame.lookAt(pos, Vector3.new(facing.X, pos.Y, facing.Z))
-	local mesh = Decor.place(parent, "StreetLight", base, 1, color)
+	local mesh = Neo.place(parent, "LampNeo", base, { name = "StreetLight", tint = { glow = color } })
+		or Decor.place(parent, "StreetLight", base, 1, color)
 	if mesh then
 		if withLight then
 			local anchor = Kit.deco(mesh, "LightAnchor", Vector3.new(0.2, 0.2, 0.2), base * CFrame.new(Decor.LAMP_LENS))
@@ -36,11 +51,28 @@ local function streetLight(parent, pos, facing, color, withLight)
 	return m
 end
 
+-- essences de la ville : feuillus, pins parasols, cyprès, cerisiers en fleur
+local SAKURA = Color3.fromRGB(255, 168, 200)
+local NEO_TREES = {
+	{ kind = "TreeRound", scale = 1.05 },
+	{ kind = "TreeRound", scale = 1, tint = { leaves = SAKURA } },
+	{ kind = "TreeUmbrella", scale = 1.1 },
+	{ kind = "TreeRound", scale = 1.2, tint = { leaves = Color3.fromRGB(150, 190, 76) } },
+	{ kind = "TreeUmbrella", scale = 1, tint = { leaves = SAKURA } },
+	{ kind = "TreeSpire", scale = 1.1 },
+}
+
 local function tree(parent, pos, scale)
 	scale = scale or 1
 	-- feuillus et conifères en alternance, orientation variée (déterministe : même ville à chaque fois)
 	local h = math.floor(pos.X * 7 + pos.Z * 13) % 5
 	local cf = CFrame.new(pos) * CFrame.Angles(0, math.rad(h * 72), 0)
+	local species = NEO_TREES[math.floor(pos.X * 3 - pos.Z * 5) % #NEO_TREES + 1]
+	local neo =
+		Neo.place(parent, species.kind, cf, { name = "Tree", scale = scale * species.scale, tint = species.tint })
+	if neo then
+		return neo
+	end
 	local mesh = Decor.place(parent, h < 2 and "Pine" or "Tree", cf, scale * (h < 2 and 1.15 or 1))
 	if mesh then
 		return mesh
@@ -77,6 +109,9 @@ end
 local function bench(parent, cf)
 	local mesh = Decor.place(parent, "Bench", cf, 1, Kit.soft(P.Warm))
 	if mesh then
+		for _, x in ipairs({ -1.5, 1.5 }) do
+			PlatformBuilder.seat(mesh, cf * CFrame.new(x, 1.9, 0))
+		end
 		return mesh
 	end
 	local m = Kit.model(parent, "Bench")
@@ -164,15 +199,24 @@ local function station(parent, index, angle)
 	for _, x in ipairs({ -15.4, -7.5, 0, 7.5, 15.4 }) do
 		Kit.glass(m, "PlatformScreen", Vector3.new(x == 0 and 3 or 3.2, 6, 0.3), cf * CFrame.new(x, 5, 4.2))
 	end
-	Kit.part(m, "Shelter", Vector3.new(38, 0.7, 11), cf * CFrame.new(0, 12.3, -0.6), P.Navy, Enum.Material.Metal)
-	Kit.deco(
-		m,
-		"ShelterEdge",
-		Vector3.new(38.4, 0.3, 11.4),
-		cf * CFrame.new(0, 12.8, -0.6),
-		P.MetalLight,
-		Enum.Material.Metal
-	)
+	if
+		not Neo.place(
+			m,
+			"Canopy",
+			cf * CFrame.new(0, -0.4, -3.4) * CFrame.Angles(0, math.pi, 0),
+			{ scale = 1.14, name = "Shelter" }
+		)
+	then
+		Kit.part(m, "Shelter", Vector3.new(38, 0.7, 11), cf * CFrame.new(0, 12.3, -0.6), P.Navy, Enum.Material.Metal)
+		Kit.deco(
+			m,
+			"ShelterEdge",
+			Vector3.new(38.4, 0.3, 11.4),
+			cf * CFrame.new(0, 12.8, -0.6),
+			P.MetalLight,
+			Enum.Material.Metal
+		)
+	end
 	local strip = Kit.neon(m, "ShelterLight", Vector3.new(30, 0.15, 0.6), cf * CFrame.new(0, 11.8, 0), P.Warm)
 	Kit.light(strip, P.Warm, 26, 1.1)
 	local sign = Kit.part(
@@ -208,7 +252,10 @@ local function station(parent, index, angle)
 	Kit.person(m, cf * CFrame.new(-9.4, 2, -1.9) * CFrame.Angles(0, math.pi, 0), "sit", index)
 	Kit.person(m, cf * CFrame.new(5, 2, 0) * CFrame.Angles(0, math.rad(160), 0), "phone", index + 1)
 	Kit.person(m, cf * CFrame.new(13, 2, 1) * CFrame.Angles(0, math.rad(200), 0), "idle", index + 2)
-	train(m, angle)
+	-- la rame roule côté client (AI_CORE_CityLife) ; sans les modèles, elle reste à quai
+	if not Neo.available("TrainCar") then
+		train(m, angle)
+	end
 end
 
 -- Rail suspendu circulaire du métro.
@@ -267,6 +314,14 @@ local function park(parent, index, count)
 	for k, spot in ipairs({ Vector3.new(19, 0, 7), Vector3.new(-19, 0, -7) }) do
 		Decor.place(m, "Rock", cf * CFrame.new(spot) * CFrame.Angles(0, math.rad(k * 140), 0))
 	end
+	-- salon de jardin en croissant, assises utilisables (Seat)
+	local lounge = cf * CFrame.new(18, 0.1, -19) * CFrame.Angles(0, math.rad(140), 0)
+	if not stationHere and Neo.place(m, "Lounge", lounge) then
+		Kit.cylinder(m, "LoungeBlock", 10.4, 3.2, lounge * CFrame.new(0, 1.6, 0), P.White, nil, { Transparency = 1 })
+		for i = -2, 2 do
+			PlatformBuilder.seat(m, lounge * CFrame.Angles(0, math.rad(i * 36), 0) * CFrame.new(0, 1.8, -6.9))
+		end
+	end
 	-- haies le long de la promenade
 	for _, sx in ipairs({ -1, 1 }) do
 		Kit.part(
@@ -314,16 +369,18 @@ local function park(parent, index, count)
 		for _, x in ipairs({ -10, 0, 10 }) do
 			local t = cf * CFrame.new(x, 0.35, 25)
 			Kit.cylinder(m, "Table", 4, 0.3, t * CFrame.new(0, 2.6, 0), P.White, Enum.Material.SmoothPlastic)
-			Kit.cylinder(m, "ParasolPole", 0.4, 9, t * CFrame.new(0, 4.5, 0), P.MetalLight, Enum.Material.Metal)
-			Kit.cylinder(
-				m,
-				"Parasol",
-				8,
-				0.4,
-				t * CFrame.new(0, 9, 0),
-				x == 0 and P.Navy or P.White,
-				Enum.Material.Fabric
-			)
+			if not Neo.place(m, "Parasol", t, { tint = { white = x == 0 and SAKURA or nil } }) then
+				Kit.cylinder(m, "ParasolPole", 0.4, 9, t * CFrame.new(0, 4.5, 0), P.MetalLight, Enum.Material.Metal)
+				Kit.cylinder(
+					m,
+					"Parasol",
+					8,
+					0.4,
+					t * CFrame.new(0, 9, 0),
+					x == 0 and P.Navy or P.White,
+					Enum.Material.Fabric
+				)
+			end
 			for _, sx in ipairs({ -1, 1 }) do
 				Kit.part(
 					m,
@@ -337,7 +394,7 @@ local function park(parent, index, count)
 		end
 		Kit.person(m, cf * CFrame.new(-7, 0.1, 25) * CFrame.Angles(0, math.rad(90), 0), "sit", index)
 		Kit.person(m, cf * CFrame.new(7, 0.1, 25) * CFrame.Angles(0, math.rad(-90), 0), "sit", index + 3)
-	else
+	elseif not Neo.place(m, "Pergola", cf * CFrame.new(0, 0, 24), { scale = 1.05 }) then
 		-- pergola : portiques blancs au-dessus de la promenade
 		for k = 0, 4 do
 			local z = 16 + k * 3.4
@@ -380,19 +437,33 @@ function PlatformBuilder.build(folder, count)
 
 	local R = Layout.ISLAND_RADIUS
 	-- île : dalle de 8 studs, dessus à y = 0 ; bordure en pierre et « falaise » métallique
-	Kit.cylinder(root, "Island", R * 2, 8, Vector3.new(0, -4, 0), Color3.fromRGB(62, 66, 78), Enum.Material.Concrete)
-	Kit.cylinder(
+	local island = Kit.cylinder(
 		root,
-		"IslandLawn",
-		(R - 6) * 2,
-		0.2,
-		Vector3.new(0, 0.02, 0),
-		Color3.fromRGB(46, 92, 60),
-		Enum.Material.Grass,
-		{
-			CanCollide = false,
-		}
+		"Island",
+		R * 2,
+		8,
+		Vector3.new(0, -4, 0),
+		Color3.fromRGB(150, 150, 146),
+		Enum.Material.Concrete
 	)
+	local disc = Neo.place(
+		root,
+		"IslandDisc",
+		CFrame.new(0, 0.12, 0),
+		{ name = "IslandLawn", tint = { green = Color3.fromRGB(150, 206, 100) } }
+	)
+	if disc then
+		for _, part in ipairs(disc:GetChildren()) do
+			part.Material = Enum.Material.Grass
+		end
+		-- l'île ne sert plus que de collision : sous l'esplanade, le vide accueille les reflets
+		island.Transparency = 1
+		island.CastShadow = false
+	else
+		Kit.cylinder(root, "IslandLawn", (R - 6) * 2, 0.2, Vector3.new(0, 0.02, 0), P.Grass, Enum.Material.Grass, {
+			CanCollide = false,
+		})
+	end
 	Kit.ring(root, "Rim", R - 1, 2, 1.2, 0.5, 96, P.Stone, Enum.Material.Concrete)
 	Kit.ring(root, "Cliff", R + 2, 4, 6, -3.5, 96, P.Metal, Enum.Material.DiamondPlate)
 	local sea = Kit.part(
@@ -408,11 +479,30 @@ function PlatformBuilder.build(folder, count)
 	sea.CastShadow = false
 
 	-- esplanade du Market
-	Kit.cylinder(root, "Plaza", Layout.PLAZA_RADIUS * 2, 0.3, Vector3.new(0, 0.1, 0), P.Tile, Enum.Material.Pavement)
+	local plaza = Kit.cylinder(
+		root,
+		"Plaza",
+		Layout.PLAZA_RADIUS * 2,
+		0.3,
+		Vector3.new(0, 0.1, 0),
+		P.Tile,
+		Enum.Material.Pavement
+	)
+	local inlay =
+		Neo.place(root, "PlazaInlay", CFrame.new(0, 0.26, 0), { tint = { metal = Color3.fromRGB(196, 176, 132) } })
+	if disc and inlay then
+		-- pierre polie : opaque par défaut, AI_CORE_Mirror la rend translucide sur ordinateur
+		plaza.Material = Enum.Material.SmoothPlastic
+		plaza.Color = Color3.fromRGB(196, 203, 216)
+		plaza.Reflectance = 0.12
+		plaza:SetAttribute("AIC_Polished", true)
+	end
 	Kit.ring(root, "PlazaEdge", Layout.PLAZA_RADIUS - 0.5, 3, 0.3, 0.2, 64, P.Stone, Enum.Material.Concrete)
-	-- calepinage : un cercle et des joints rayonnants
-	Kit.ring(root, "PlazaInlay", 124, 0.6, 0.04, 0.26, 48, P.Steel, Enum.Material.Metal, { CanCollide = false })
-	for i = 0, 23 do
+	-- calepinage sans modèle : un cercle et des joints rayonnants
+	if not inlay then
+		Kit.ring(root, "PlazaInlay", 124, 0.6, 0.04, 0.26, 48, P.Steel, Enum.Material.Metal, { CanCollide = false })
+	end
+	for i = 0, inlay and -1 or 23 do
 		local a = math.rad(i * 15 + 7.5)
 		Kit.span(
 			root,
@@ -595,6 +685,12 @@ function PlatformBuilder.build(folder, count)
 		end
 	end
 
+	-- palmiers du front de mer, entre les zones de jeux
+	for i = 0, 59 do
+		local a = math.rad(i * 6 + 3)
+		local pos = Layout.polar(604 + i % 3 * 3, a)
+		Neo.place(root, "TreePalm", CFrame.new(pos) * CFrame.Angles(0, i * 2.4, 0), { scale = 1 + i % 4 * 0.12 })
+	end
 	-- arbres d'ornement entre les zones de jeux (hors des zones, vérifié dans CityLayout)
 	for i = 1, count do
 		local a = Layout.parkAngle(i, count)
@@ -624,8 +720,8 @@ function PlatformBuilder.buildPlot(parent, index, count, plotSize)
 		"Plot",
 		Vector3.new(plotSize, 0.2, plotSize),
 		center + Vector3.new(0, 0.05, 0),
-		Color3.fromRGB(40, 45, 56),
-		Enum.Material.Slate
+		Color3.fromRGB(150, 157, 172),
+		Enum.Material.SmoothPlastic
 	)
 
 	-- damier 4×4 et grille lumineuse
@@ -634,8 +730,8 @@ function PlatformBuilder.buildPlot(parent, index, count, plotSize)
 	for ix = 0, tiles - 1 do
 		for iz = 0, tiles - 1 do
 			local pos = center + Vector3.new(-h + tile * (ix + 0.5), 0.17, -h + tile * (iz + 0.5))
-			local shade = (ix + iz) % 2 == 0 and Color3.fromRGB(52, 58, 72) or Color3.fromRGB(44, 49, 62)
-			Kit.deco(zone, "Tile", Vector3.new(tile - 0.6, 0.05, tile - 0.6), pos, shade, Enum.Material.Slate)
+			local shade = (ix + iz) % 2 == 0 and Color3.fromRGB(190, 196, 208) or Color3.fromRGB(176, 183, 197)
+			Kit.deco(zone, "Tile", Vector3.new(tile - 0.6, 0.05, tile - 0.6), pos, shade, Enum.Material.SmoothPlastic)
 		end
 	end
 	for k = 1, tiles - 1 do
@@ -670,8 +766,8 @@ function PlatformBuilder.buildPlot(parent, index, count, plotSize)
 		28,
 		0.06,
 		center + Vector3.new(0, 0.24, 0),
-		Color3.fromRGB(30, 34, 44),
-		Enum.Material.Slate,
+		Color3.fromRGB(206, 211, 221),
+		Enum.Material.SmoothPlastic,
 		{
 			CanCollide = false,
 			CanQuery = false,
@@ -729,7 +825,8 @@ function PlatformBuilder.buildPlot(parent, index, count, plotSize)
 	-- portique d'entrée (face au centre-ville)
 	local gate = center + entrance * inset
 	local along = Vector3.new(entrance.Z, 0, entrance.X)
-	for _, s in ipairs({ -1, 1 }) do
+	local arch = Neo.place(zone, "Gate", CFrame.lookAt(gate, gate + entrance), { tint = { glow = color } })
+	for _, s in ipairs(arch and {} or { -1, 1 }) do
 		local p = gate + along * s * (gap / 2 + 0.8)
 		Kit.part(
 			zone,
@@ -774,6 +871,9 @@ function PlatformBuilder.buildPlot(parent, index, count, plotSize)
 	for _, cx in ipairs({ -1, 1 }) do
 		for _, cz in ipairs({ -1, 1 }) do
 			local p = center + Vector3.new(cx * (h + 2), 0, cz * (h + 2))
+			if Neo.place(zone, "Pylon", CFrame.new(p), { scale = 1.25, tint = { glow = color } }) then
+				continue
+			end
 			Kit.part(
 				zone,
 				"CornerTower",

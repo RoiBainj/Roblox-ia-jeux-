@@ -12,26 +12,28 @@
 
 local CollectionService = game:GetService("CollectionService")
 
+local Neo = require(script.Parent.NeoMeshes)
+
 local Kit = {}
 
 Kit.Palette = {
-	Metal = Color3.fromRGB(46, 52, 68),
-	MetalLight = Color3.fromRGB(158, 165, 180),
-	Steel = Color3.fromRGB(92, 100, 118),
+	Metal = Color3.fromRGB(104, 112, 130),
+	MetalLight = Color3.fromRGB(202, 208, 220),
+	Steel = Color3.fromRGB(164, 173, 190),
 	Dark = Color3.fromRGB(18, 22, 34),
-	Navy = Color3.fromRGB(44, 58, 96),
-	Glass = Color3.fromRGB(130, 178, 220),
-	Concrete = Color3.fromRGB(138, 143, 154),
-	Stone = Color3.fromRGB(104, 110, 124),
-	Tile = Color3.fromRGB(168, 173, 184),
-	Road = Color3.fromRGB(36, 38, 46),
-	Grass = Color3.fromRGB(58, 112, 72),
-	Hedge = Color3.fromRGB(38, 86, 56),
-	White = Color3.fromRGB(226, 230, 238),
+	Navy = Color3.fromRGB(98, 103, 120), -- ardoise
+	Glass = Color3.fromRGB(150, 200, 235),
+	Concrete = Color3.fromRGB(192, 196, 205),
+	Stone = Color3.fromRGB(184, 189, 199),
+	Tile = Color3.fromRGB(202, 206, 215),
+	Road = Color3.fromRGB(62, 66, 78),
+	Grass = Color3.fromRGB(116, 164, 76),
+	Hedge = Color3.fromRGB(78, 128, 60),
+	White = Color3.fromRGB(216, 220, 230),
 	Warm = Color3.fromRGB(255, 220, 170),
 	Gold = Color3.fromRGB(214, 172, 88),
-	Cyan = Color3.fromRGB(64, 178, 226),
-	Magenta = Color3.fromRGB(122, 108, 206), -- violet discret
+	Cyan = Color3.fromRGB(72, 196, 246),
+	Magenta = Color3.fromRGB(150, 118, 236), -- violet discret
 }
 
 -- Couleur d'accent assourdie : les néons soulignent, ils ne dominent pas.
@@ -94,6 +96,13 @@ end
 
 function Kit.neon(parent, name, size, at, color, props)
 	return Kit.deco(parent, name, size, at, color, Enum.Material.Neon, props)
+end
+
+-- Baie vitrée éclairée la nuit (AI_CORE_Sky l'éteint en journée).
+function Kit.window(parent, name, size, at, color, props)
+	local p = Kit.neon(parent, name, size, at, color, props)
+	CollectionService:AddTag(p, "AIC_NightWindow")
+	return p
 end
 
 function Kit.glass(parent, name, size, at, props)
@@ -345,7 +354,7 @@ function Kit.tower(parent, name, cf, size, opts)
 	local fh = h / floors
 	for k = 1, floors do
 		for _, s in ipairs({ -1, 1 }) do
-			Kit.neon(
+			Kit.window(
 				parent,
 				"Windows",
 				Vector3.new(w / 2 + 0.05, fh * 0.55, d + 0.2),
@@ -453,6 +462,20 @@ function Kit.planter(parent, cf, w, d, h)
 		Kit.Palette.Stone,
 		Enum.Material.Concrete
 	)
+	-- massif fleuri au-dessus d'une haie basse ; haie seule si le modèle manque
+	local flowers = d >= 2.4 and math.max(1, math.floor(w / 7)) or 0
+	for i = 1, flowers do
+		local x = (i - (flowers + 1) / 2) * w / flowers
+		if
+			not Neo.place(parent, "Flowers", cf * CFrame.new(x, 1.5, 0), { scale = math.min(1, d / 5), shadow = false })
+		then
+			flowers = 0
+			break
+		end
+	end
+	if flowers > 0 then
+		h = 0.5
+	end
 	Kit.deco(
 		parent,
 		"Hedge",

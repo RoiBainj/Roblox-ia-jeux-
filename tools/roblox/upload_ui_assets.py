@@ -62,7 +62,8 @@ def call(key, method, url, body=None, headers=None):
         raise RuntimeError(f"{method} {url} -> {e.code} {e.read().decode(errors='replace')[:400]}")
 
 
-def upload(key, creator, ctype, path, asset_type, content_type, description):
+def upload(key, creator, ctype, path, asset_type, content_type, description, asset_id=None):
+    """Crée un asset, ou ajoute une version à `asset_id` (FBX seulement) ; renvoie l'identifiant."""
     name = os.path.splitext(os.path.basename(path))[0]
     request = {
         "assetType": asset_type,
@@ -70,6 +71,8 @@ def upload(key, creator, ctype, path, asset_type, content_type, description):
         "description": description,
         "creationContext": {"creator": {("groupId" if ctype == "group" else "userId"): str(creator)}},
     }
+    if asset_id:
+        request = {k: request[k] for k in ("assetType", "creationContext")} | {"assetId": str(asset_id)}
     boundary = uuid.uuid4().hex
     with open(path, "rb") as f:
         data = f.read()
@@ -79,7 +82,8 @@ def upload(key, creator, ctype, path, asset_type, content_type, description):
         f"--{boundary}\r\nContent-Disposition: form-data; name=\"fileContent\"; filename=\"{os.path.basename(path)}\"\r\n"
         f"Content-Type: {content_type}\r\n\r\n"
     ).encode() + data + f"\r\n--{boundary}--\r\n".encode()
-    op = call(key, "POST", f"{API}/assets", body, {"Content-Type": f"multipart/form-data; boundary={boundary}"})
+    method, url = ("PATCH", f"{API}/assets/{asset_id}") if asset_id else ("POST", f"{API}/assets")
+    op = call(key, method, url, body, {"Content-Type": f"multipart/form-data; boundary={boundary}"})
     op_id = op.get("operationId") or op.get("path", "").split("/")[-1]
     for _ in range(60):
         if op.get("done"):
@@ -90,7 +94,7 @@ def upload(key, creator, ctype, path, asset_type, content_type, description):
         raise RuntimeError(f"{name} : opération {op_id} non terminée après 2 min")
     if "error" in op:
         raise RuntimeError(f"{name} : {op['error']}")
-    return str(op["response"]["assetId"])
+    return str(op["response"].get("assetId") or asset_id)
 
 
 def jobs(groups):

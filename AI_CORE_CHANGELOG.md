@@ -139,3 +139,16 @@
 - Vérifié (test71) : 256 tests réussis, 0 échec ; stylua, selene 0/0, luau-lsp sans nouvelle alerte ; les 15 genres lancés un par un en Play (un joueur, ordinateur).
 - **Non vérifié** : partie complète jouée à la main jusqu'à la victoire (simulée dans les tests), téléphone, manette, plusieurs joueurs, sons, place publiée.
 - **Publié le 2026-12-23 : version 22** de la place `100553233811972` (`Published`, `rojo build` du commit 3fe7238). La version 21 contenait déjà les genres, sans les retouches ni la règle « avec ». Expérience toujours privée. Pas encore contrôlé en jeu dans la place publiée.
+
+## 0.5.24 — 2026-12-23 — refonte visuelle : la ville du Lotus
+- Ville redessinée : 37 décors Blender courbes (`tools/blender/neo_city.py`, `neo_kit.py` → `assets/meshes/neo/`) : Developer Tower torsadée dans un lotus géant (pétales ouverts le jour, refermés la nuit), 6 couronnes et 3 types de façades pour les studios, tramway, voitures volantes, arbres, palmiers, kiosques. Si un modèle manque, l'ancienne version en blocs est construite.
+- Île en terrain Roblox (`Landscape`) : plages, eau, herbe haute, montagnes ; villes lointaines dessinées côté joueur.
+- Lumière (`AI_CORE_Sky`) : `LightingStyle.Realistic`, cycle de 16 min commun à tous (jour, heure dorée, coucher, nuit, aube), fenêtres et lampes allumées la nuit. Une ambiance par thème de jeu généré (Lave, Glace, Jungle, Espace, Bonbon, Nuit), en fondu.
+- Reflets (`AI_CORE_Mirror`) : Roblox ne propose pas de ray tracing ; une copie de la ville renversée sous le sol poli de la place donne de vrais reflets. Ordinateur seulement, coupés en qualité graphique basse.
+- Interactions (`Attractions`, `AI_CORE_CityPlay`) : 12 tremplins, visite aérienne avec « Passer », spectacle lumineux, dalles qui s'allument sous les pas, cercles d'arrivée animés. Vie (`AI_CORE_CityLife`) : tramway, trafic aérien, passants, oiseaux, baleine holographique, 100 % côté joueur.
+- `upload_neo.py` n'envoie que les pièces modifiées et met à jour les assets existants sans changer leur numéro. `grant_universe.py --neo` prépare l'autorisation des décors.
+- Corrigé en route : modèles aux faces retournées (vitres du tramway invisibles), deux étiquettes en conflit (`AIC_Spin` → `AIC_RingSweep`, `AIC_JumpPad` → `AIC_CityPad`), ambiance Lave trop sombre.
+- Vérifié (test94) : 259 tests réussis, 0 échec ; stylua, selene 0/0. luau-lsp : aucune alerte sur les fichiers modifiés. En Play sur ordinateur, un joueur (test88 à test94) : tremplins, visite, spectacle, escalier, ascenseur, jeu généré avec ses trampolines, les 6 ambiances, retour en ville ; console propre ; 58 à 61 images/s sur trois points de vue.
+- Coût : environ 3,5 fois plus de triangles qu'avant (ordinateur, qualité 1 : 0,9 à 1,1 M, contre 0,24 à 0,31 M). iPhone 16 simulé, qualité 1 : 0,8 à 0,9 M.
+- **Non vérifié** : vrai téléphone (fluidité, chauffe), plusieurs joueurs, manette, « Réduire les animations », place publiée.
+- **Non publié.** Les 37 décors sont en ligne en privé sur le compte ; il reste à les autoriser pour l'univers 10792684789 avant de publier, sinon la ville s'affiche en blocs.

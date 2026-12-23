@@ -20,6 +20,7 @@
 
 local Kit = require(script.Parent.CityKit)
 local Decor = require(script.Parent.DecorMeshes)
+local Neo = require(script.Parent.NeoMeshes)
 local Layout = require(script.Parent.CityLayout)
 
 local P = Kit.Palette
@@ -168,7 +169,7 @@ local function building(model, cf, accent, index, prompts)
 		"Floor",
 		Vector3.new(W * 2, 0.6, depth),
 		at(0, 0.3, midZ),
-		Color3.fromRGB(34, 38, 48),
+		Color3.fromRGB(206, 210, 219),
 		Enum.Material.Marble
 	)
 	Kit.neon(model, "FloorTrim", Vector3.new(W * 2, 0.2, 0.4), at(0, 0.62, D0 + 0.3), glow)
@@ -185,7 +186,7 @@ local function building(model, cf, accent, index, prompts)
 		)
 		-- fenêtres éclairées sur deux niveaux, séparées par des trumeaux
 		for k, y in ipairs({ 7, FLOOR2 + 7 }) do
-			Kit.neon(
+			Kit.window(
 				model,
 				"SideWindow",
 				Vector3.new(1.1, 6, depth - 8),
@@ -238,8 +239,17 @@ local function building(model, cf, accent, index, prompts)
 		)
 	end
 	-- auvent d'entrée
-	Kit.part(model, "Canopy", Vector3.new(20, 0.8, 8), at(0, doorH + 3, D0 - 4), style.trim, Enum.Material.Metal)
-	Kit.neon(model, "CanopyGlow", Vector3.new(20, 0.2, 0.3), at(0, doorH + 2.5, D0 - 7.8), P.Warm)
+	if
+		not Neo.place(
+			model,
+			"Canopy",
+			at(0, 0.2, D0 - 9.5) * CFrame.Angles(0, math.pi, 0),
+			{ scale = 0.88, tint = { glow = glow } }
+		)
+	then
+		Kit.part(model, "Canopy", Vector3.new(20, 0.8, 8), at(0, doorH + 3, D0 - 4), style.trim, Enum.Material.Metal)
+		Kit.neon(model, "CanopyGlow", Vector3.new(20, 0.2, 0.3), at(0, doorH + 2.5, D0 - 7.8), P.Warm)
+	end
 
 	-- toit + couronne lumineuse + équipements techniques
 	Kit.part(
@@ -247,8 +257,8 @@ local function building(model, cf, accent, index, prompts)
 		"Roof",
 		Vector3.new(W * 2 + 2, 1, depth + 2),
 		at(0, H + 0.5, midZ),
-		Color3.fromRGB(44, 48, 60),
-		Enum.Material.Metal
+		P.Concrete,
+		Enum.Material.SmoothPlastic
 	)
 	Kit.neon(model, "RoofCrown", Vector3.new(W * 2 + 2.2, 0.5, 0.5), at(0, H + 1.1, D0 - 1), glow)
 	Kit.deco(
@@ -267,7 +277,7 @@ local function building(model, cf, accent, index, prompts)
 		"Mezzanine",
 		Vector3.new(W * 2 - 2, 1, D1 - mz0 - 1),
 		at(0, FLOOR2, (mz0 + D1 - 1) / 2),
-		Color3.fromRGB(40, 44, 56),
+		Color3.fromRGB(196, 201, 212),
 		Enum.Material.Marble
 	)
 	Kit.glass(model, "Railing", Vector3.new(W * 2 - 16, 3.5, 0.3), at(6, FLOOR2 + 2.25, mz0 + 0.2))
@@ -358,6 +368,8 @@ local function building(model, cf, accent, index, prompts)
 	)
 end
 
+local WRAPS = { "WrapWave", "WrapFlow", "WrapArch" }
+
 -- Habillage extérieur de la façade principale (l'entrée, |x| < 11, reste dégagée).
 local function dressFacade(model, cf, accent, index)
 	local style = look(index)
@@ -366,7 +378,10 @@ local function dressFacade(model, cf, accent, index)
 		local c = cf * CFrame.new(x, y, z)
 		return Kit.deco(model, name, size, rot and c * rot or c, trim, Enum.Material.Metal)
 	end
-	for _, s in ipairs({ -1, 1 }) do
+	-- enveloppe courbe autour du bâtiment ; sans le modèle, habillage en lames droites
+	local wrap =
+		Neo.place(model, WRAPS[(index - 1) % #WRAPS + 1], cf, { name = "Wrap", tint = { glow = Kit.soft(accent) } })
+	for _, s in ipairs(wrap and {} or { -1, 1 }) do
 		if style.facade == "Fins" then
 			for k = 0, 4 do
 				deco("FacadeFin", Vector3.new(0.7, H, 2.2), s * (13 + k * 4.6), H / 2, D0 - 1.3)
@@ -429,7 +444,7 @@ local function dressFacade(model, cf, accent, index)
 			end
 		end
 	end
-	if style.facade == "Portal" then
+	if style.facade == "Portal" and not wrap then
 		deco("PortalLintel", Vector3.new(66, 3, 4.4), 0, H - 1, D0 - 1.8)
 	end
 	-- support de logo au-dessus de l'entrée
@@ -765,15 +780,52 @@ local ROOFTOPS = {
 	end,
 }
 
+-- Couronnes « Lotus » : { modèle, x, z, échelle, rotation }… une composition par studio.
+local CROWNS = {
+	{ { "CrownTwist", 0, 19, 1, 0 } },
+	{ { "CrownDiscs", 0, 19, 1.12, 0 } },
+	{ { "CrownHelix", -13, 20, 0.92, 0 }, { "CrownHelix", 12, 20, 0.7, 180 } },
+	{ { "CrownSail", 0, 20, 1, 0 } },
+	{ { "CrownHalo", 0, 20, 1.1, 0 } },
+	{ { "CrownCocoon", 0, 20, 1.05, 0 } },
+	{ { "CrownDiscs", -12, 20, 0.86, 40 }, { "CrownTwist", 13, 21, 0.68, 30 } },
+	{ { "CrownHelix", 0, 20, 1.08, 90 } },
+	{ { "CrownCocoon", -13, 20, 0.86, 0 }, { "CrownCocoon", 12, 21, 0.62, 45 } },
+	{ { "CrownTwist", 0, 20, 1.15, 45 } },
+	{ { "CrownHalo", 0, 20, 1, 0 } },
+	{ { "CrownSail", 0, 20, 0.92, 180 } },
+}
+
+local function crown(model, cf, accent, index)
+	local list = CROWNS[(index - 1) % #CROWNS + 1]
+	for _, c in ipairs(list) do
+		if not Neo.available(c[1]) then
+			return false
+		end
+	end
+	local group = Kit.model(model, "Rooftop")
+	for _, c in ipairs(list) do
+		local at = cf * CFrame.new(c[2], H + 1, c[3]) * CFrame.Angles(0, math.rad(c[5]), 0)
+		Neo.place(group, c[1], at, { scale = c[4], tint = { glow = accent } })
+	end
+	-- jardin de toit de part et d'autre
+	for _, s in ipairs({ -1, 1 }) do
+		Neo.place(group, "TreeUmbrella", cf * CFrame.new(s * 25, H + 1, 12), { scale = 0.62, name = "RoofTree" })
+	end
+	return true
+end
+
 local function rooftop(model, cf, accent, index)
 	local function at(x, y, z)
 		return cf * CFrame.new(x, y, z)
 	end
-	ROOFTOPS[(index - 1) % #ROOFTOPS + 1](Kit.model(model, "Rooftop"), at, H + 1, Kit.soft(accent), look(index), index)
-	-- mobilier de la terrasse, à l'avant
 	for _, s in ipairs({ -1, 1 }) do
 		Kit.planter(model, at(s * 26, H + 1, -5), 8, 2.4)
 	end
+	if crown(model, cf, accent, index) then
+		return
+	end
+	ROOFTOPS[(index - 1) % #ROOFTOPS + 1](Kit.model(model, "Rooftop"), at, H + 1, Kit.soft(accent), look(index), index)
 end
 
 function StudioBuilder.build(parent, index, count)

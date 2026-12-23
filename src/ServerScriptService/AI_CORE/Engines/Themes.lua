@@ -5,7 +5,7 @@
 	Un thème ne change jamais la géométrie ni les règles : les contrôles de jouabilité restent
 	valables. Les zones dangereuses gardent une couleur vive et du Neon pour rester lisibles, et
 	aucune plateforme ne reçoit un matériau glissant (Ice/Glacier).
-	L'ambiance (heure du jour) est appliquée côté CLIENT par le HUD à partir de AIC_Theme :
+	L'ambiance (heure, ciel, couleurs) est appliquée côté CLIENT par AI_CORE_Sky à partir de AIC_Theme :
 	le serveur ne modifie pas Lighting.
 
 	API :

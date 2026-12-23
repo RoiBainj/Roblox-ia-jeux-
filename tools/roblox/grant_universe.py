@@ -3,7 +3,7 @@ Autorise une expérience (univers) à utiliser les assets envoyés par upload_me
 (API Asset Permissions d'Open Cloud : sujet = Universe, action = Use).
 
 Variables d'environnement : ROBLOX_API_KEY (système `asset-permissions`, opération write).
-Usage : python tools/roblox/grant_universe.py <universeId> [--logos | --logos3d | --pets | piece ...]   (sans pièce : toutes)
+Usage : python tools/roblox/grant_universe.py <universeId> [--logos | --logos3d | --pets | --neo | piece ...]   (sans pièce : toutes)
 """
 
 import json
@@ -27,6 +27,10 @@ if sys.argv[2:] in (["--logos"], ["--logos3d"]):  # logos d'interface (assets/up
     pieces = list(ids)
 elif sys.argv[2:] == ["--pets"]:  # compagnons IA (upload_pets.py)
     ids = json.load(open(os.path.join(ROOT, "assets", "pets", "uploaded.json"), encoding="utf-8"))
+    pieces = list(ids)
+elif sys.argv[2:] == ["--neo"]:  # architecture « Lotus » de la ville (upload_neo.py)
+    neo = json.load(open(os.path.join(ROOT, "assets", "meshes", "neo", "uploaded.json"), encoding="utf-8"))
+    ids = {k: v["id"] for k, v in neo.items()}
     pieces = list(ids)
 else:
     ids = json.load(open(IDS, encoding="utf-8"))
