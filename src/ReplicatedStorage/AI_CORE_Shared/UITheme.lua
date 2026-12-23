@@ -25,6 +25,7 @@ local RunService = game:GetService("RunService")
 local SoundService = game:GetService("SoundService")
 local TextService = game:GetService("TextService")
 local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
 
 local UITheme = {}
 
@@ -1128,6 +1129,39 @@ function UITheme.closeButton(parent, size, props)
 	return b
 end
 
+-- À la manette seulement : place la sélection sur `button`.
+function UITheme.selectOnGamepad(button)
+	if button and UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
+		GuiService.SelectedObject = button
+	end
+end
+
+-- Au doigt : pendant la saisie dans `box`, `panel` monte pour que le clavier de l'appareil ne
+-- cache pas le champ ; il redescend ensuite.
+function UITheme.raiseOnFocus(box, panel)
+	local home = nil
+	box.Focused:Connect(function()
+		if home or UserInputService.PreferredInput ~= Enum.PreferredInput.Touch then
+			return
+		end
+		local scale, parent = 1, panel.Parent
+		while parent and parent:IsA("GuiBase2d") do
+			local s = parent:FindFirstChildOfClass("UIScale")
+			scale *= s and s.Scale or 1
+			parent = parent.Parent
+		end
+		home = panel.Position
+		local up = math.max(0, box.AbsolutePosition.Y - 20) / scale
+		panel.Position = home - UDim2.fromOffset(0, up)
+	end)
+	box.FocusLost:Connect(function()
+		if home then
+			panel.Position = home
+			home = nil
+		end
+	end)
+end
+
 -- Barre de progression arrondie ; renvoie (piste, set(proportion 0..1)).
 function UITheme.progress(parent, color, height)
 	local track = Instance.new("Frame")
@@ -1452,7 +1486,7 @@ function UITheme.depthButton(parent, text, color, props, options)
 	end
 	face:GetPropertyChangedSignal("TextBounds"):Connect(placeIcon)
 	root:GetAttributeChangedSignal("Disabled"):Connect(function()
-		paint()
+		paint(true) -- animé : remplace une animation en cours, qui remettrait l'ancienne couleur
 	end)
 
 	local function setPressed(value)

@@ -4,8 +4,10 @@
 	écrans (arrivée, projets, robot, ville). Le client demande, le serveur décide (CreationNet).
 
 		CreationClient.send(action, payload?)     "Create", "Continue", "Open", "Modify", "Ready", "Edit"…
+		CreationClient.publish(page)              page = { name, icon, description } ; un envoi à la fois
 		CreationClient.on(kind, fn)               "State", "Projects", "Building", "Built", "Result",
-		                                          "Status" (étapes de la construction, AI_Update)
+		                                          "Status" (étapes de la construction, AI_Update),
+		                                          "Published" { ok, text? } (réponse à publish)
 		                                          "State" est rejoué tout de suite s'il est déjà connu
 		CreationClient.state                      dernier état reçu, ou nil
 		CreationClient.connected                  le serveur est prêt (une demande faite avant attend son tour)
@@ -51,6 +53,49 @@ function CreationClient.send(action, payload)
 		table.insert(waiting, { action, payload })
 	end
 end
+
+-- ------------------------------------------------------------------ publier
+
+local PUBLISH_TIMEOUT = 12 -- secondes : passé ce délai, le joueur peut réessayer
+local economy = nil
+local publishing = false
+local attempt = 0
+
+local function published(ok, text)
+	publishing = false
+	emit("Published", { ok = ok, text = text })
+end
+
+-- renvoie true si une publication est en cours ; "Published" répond toujours
+function CreationClient.publish(page)
+	if not publishing and type(page) == "table" then
+		publishing = true
+		attempt += 1
+		local mine = attempt
+		if economy then
+			economy:FireServer("Publish", { name = page.name, icon = page.icon, description = page.description })
+		end
+		task.delay(PUBLISH_TIMEOUT, function()
+			if publishing and attempt == mine then
+				published(false, "Pas de réponse. Réessaie.")
+			end
+		end)
+	end
+	return publishing
+end
+
+task.spawn(function()
+	economy = ReplicatedStorage:WaitForChild("AI_CORE_Economy", 60)
+	if economy then
+		economy.OnClientEvent:Connect(function(kind, action, ok, text)
+			if kind == "Result" and action == "Publish" then
+				published(ok == true, text)
+			end
+		end)
+	end
+end)
+
+-- ------------------------------------------------------------------ réseau
 
 task.spawn(function()
 	remote = ReplicatedStorage:WaitForChild("AI_CORE_Creation", 60)

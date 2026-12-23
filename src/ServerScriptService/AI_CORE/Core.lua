@@ -42,6 +42,7 @@ local ModuleRegistryClass = require(script.Parent.CoreSystems.ModuleRegistry)
 local DependencyManagerClass = require(script.Parent.CoreSystems.DependencyManager)
 local ThemeGate = require(script.Parent.Economy.ThemeGate)
 local ModelBoost = require(script.Parent.Engines.ModelBoost)
+local Recipes = require(script.Parent.Engines.Recipes)
 local Catalog = require(game:GetService("ReplicatedStorage"):WaitForChild("AI_CORE_Shared"):WaitForChild("CityCatalog"))
 
 local Code = Constants.ErrorCode
@@ -1035,6 +1036,10 @@ function Core:_installHandlers()
 			if locked then
 				plan.theme = theme
 				request.data.lockedTheme = locked
+				local recipe = plan.recipe and Recipes.Get(plan.recipe)
+				if recipe then -- le nom cite le décor posé, pas celui demandé
+					plan.title = Recipes.Title(recipe, theme, request.data.analysis.seedText)
+				end
 			end
 		end
 		-- modèle IA équipé (stand AI Tools) : enrichit le plan avant la construction

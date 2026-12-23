@@ -255,11 +255,16 @@ toastGui:GetPropertyChangedSignal("AbsoluteSize"):Connect(placeToast)
 placeToast()
 
 local toastToken = 0
+local toastWaiting = false -- reçu pendant la carte du but
 local function showToast()
 	local raw = player:GetAttribute(Attr.Toast)
 	if type(raw) ~= "string" then
 		toastLabel.Visible = false
 		return
+	end
+	toastWaiting = player:GetAttribute(Attr.Brief) ~= nil
+	if toastWaiting then
+		return -- la carte du but d'abord : le message vient quand elle se ferme
 	end
 	local text = raw:match("^(.*)|[%d%.]+$") or raw -- suffixe : compteur ou horloge (os.clock)
 	toastToken += 1
@@ -336,6 +341,9 @@ local function refresh()
 	if not gui.Enabled then
 		return
 	end
+	local editing = player:GetAttribute(Attr.Editing) == true -- le créateur modifie : ni but ni compteurs
+	top.Visible = not editing and player:GetAttribute(Attr.Won) ~= true -- l'écran de fin prend la place
+	replayButton.Visible = not editing
 	local required = player:GetAttribute(Attr.Required) or 0
 	local collected = player:GetAttribute(Attr.Collected) or 0
 	objectiveLabel.Text = objective
@@ -389,7 +397,7 @@ for _, name in pairs(Attr) do
 	player:GetAttributeChangedSignal(name):Connect(function()
 		if name == Attr.Taken or name == Attr.Bonus or name == Attr.PowersTaken then
 			applyTaken()
-		elseif name == Attr.Toast then
+		elseif name == Attr.Toast or (name == Attr.Brief and toastWaiting) then
 			showToast()
 		end
 		refresh()

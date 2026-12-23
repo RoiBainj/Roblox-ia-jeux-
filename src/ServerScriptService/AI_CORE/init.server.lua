@@ -101,10 +101,12 @@ if hub then
 	local progressNet = ProgressNet.new({ progress = progress })
 	progressNet:Init()
 	AdventureRuntime.onWin = function(player, run)
-		if run.ownerUserId == player.UserId then
-			core:MarkFinished(player.UserId, run.requestId) -- son jeu se termine : il peut le publier
+		local own = run.ownerUserId == player.UserId and core:MarkFinished(player.UserId, run.requestId)
+		local summary = progress:Win(player, run)
+		if summary then
+			summary.own = own or nil -- son jeu se termine : l'écran de fin propose de le publier
 		end
-		progressNet:SendWin(player, progress:Win(player, run))
+		progressNet:SendWin(player, summary)
 	end
 	-- Studio seulement : ServerStorage.AI_CORE_DebugGrant:Invoke(userId, devbux, visites) crédite
 	-- un profil pour tester la Boutique en Play sans attendre des dizaines de ticks

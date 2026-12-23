@@ -17,7 +17,6 @@ local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("AI_CORE_Shared")
@@ -103,12 +102,6 @@ local current = nil -- { name, frame, screen?, closable }
 local pages = {} -- [nom] = (frame, data) -> { screen?, first? }
 local token = 0
 
-local function selectFirst(first)
-	if first and UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
-		GuiService.SelectedObject = first
-	end
-end
-
 local function clear()
 	token += 1
 	if current then
@@ -163,7 +156,7 @@ local function open(name, data)
 	player:SetAttribute("AIC_StartOpen", true)
 	local page = pages[name](frame, data or {})
 	current.screen = page.screen
-	selectFirst(page.first)
+	UITheme.selectOnGamepad(page.first)
 end
 
 closeAction.Pressed:Connect(function()
@@ -394,6 +387,7 @@ pages.create = function(frame, data)
 	})
 	local screen
 	screen = CreateScreen.mount(content, {
+		panel = panel,
 		onPick = pickFrom(function()
 			return screen
 		end),

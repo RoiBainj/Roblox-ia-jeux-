@@ -91,6 +91,21 @@ return function()
 		end
 	end)
 
+	T:test("UITheme.depthButton : grisé puis rendu aussitôt, il reprend sa couleur", function()
+		local frame = Instance.new("Frame")
+		local color = Color3.fromRGB(200, 60, 20)
+		local b = UITheme.depthButton(frame, "Publier", color, {})
+		local plate = b:FindFirstChild("Plate", true)
+		b:SetAttribute("Disabled", true)
+		b.BackgroundColor3 = color:Lerp(Color3.new(), 0.01) -- une animation vers le gris est en cours
+		task.wait()
+		b:SetAttribute("Disabled", false)
+		task.wait(0.4)
+		local seen, want = plate.BackgroundColor3, b.BackgroundColor3
+		ok(math.abs(seen.R - want.R) + math.abs(seen.G - want.G) + math.abs(seen.B - want.B) < 0.02, tostring(seen))
+		frame:Destroy()
+	end)
+
 	T:test("WindowManager : open deux fois → une fenêtre", function()
 		local wm, desktop, mounts = setup()
 		local w1 = wm:open("a")

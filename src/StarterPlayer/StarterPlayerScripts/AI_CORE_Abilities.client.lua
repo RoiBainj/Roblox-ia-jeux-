@@ -67,7 +67,10 @@ end
 
 local function refresh()
 	local inGame = type(player:GetAttribute(Constants.PlayerAttr.Objective)) == "string"
-	local usable = inGame and unlocked() and player:GetAttribute(Constants.PlayerAttr.Won) ~= true
+	local usable = inGame
+		and unlocked()
+		and player:GetAttribute(Constants.PlayerAttr.Won) ~= true
+		and player:GetAttribute(Constants.PlayerAttr.Editing) ~= true
 	gui.Enabled = usable
 	context.Enabled = usable
 	local input = UserInputService.PreferredInput
@@ -79,7 +82,13 @@ local function refresh()
 	local lift = math.min(size.X, size.Y) <= 500 and 104 or 226
 	button.Position = input == Enum.PreferredInput.Touch and UDim2.new(1, -24, 1, -lift) or UDim2.new(1, -16, 1, -16)
 end
-for _, name in ipairs({ Constants.PlayerAttr.Objective, Constants.PlayerAttr.Won, "AIC_Level" }) do
+local WATCHED = {
+	Constants.PlayerAttr.Objective,
+	Constants.PlayerAttr.Won,
+	Constants.PlayerAttr.Editing,
+	"AIC_Level",
+}
+for _, name in ipairs(WATCHED) do
 	player:GetAttributeChangedSignal(name):Connect(refresh)
 end
 UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(refresh)

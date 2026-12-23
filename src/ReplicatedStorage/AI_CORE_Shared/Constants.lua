@@ -116,6 +116,7 @@ local Constants = {
 		Theme = "AIC_Theme",
 		Title = "AIC_Title", -- nom du jeu en cours
 		Brief = "AIC_Brief", -- carte du but : heure du serveur où elle se ferme seule (absent = fermée)
+		Own = "AIC_Own", -- true : ce joueur est le créateur du jeu en cours
 		Editing = "AIC_Editing", -- true : le créateur modifie son jeu, il est à l'abri au départ
 		Score = "AIC_Score",
 		Combo = "AIC_Combo", -- multiplicateur en cours (1 = aucun)

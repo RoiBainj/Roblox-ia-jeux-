@@ -426,6 +426,7 @@ function AdventureRuntime.Start(container)
 		player:SetAttribute(Attr.BestTime, nil)
 		player:SetAttribute(Attr.Theme, theme)
 		player:SetAttribute(Attr.Title, container:GetAttribute("AIC_Title"))
+		player:SetAttribute(Attr.Own, container:GetAttribute("AIC_UserId") == player.UserId or nil)
 		if isRealPlayer(player) then
 			table.insert(
 				s.connections,

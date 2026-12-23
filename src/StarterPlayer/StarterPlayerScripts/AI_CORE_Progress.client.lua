@@ -2,7 +2,8 @@
 --[[
 	AI_CORE_Progress — progression du joueur à l'écran :
 	  - application « Progrès » (en ville et au PC) : niveau, cadeau du jour, quêtes, capacités, traînées ;
-	  - écran de fin de partie : étoiles, score, XP, niveau gagné, Rejouer / Quitter ;
+	  - écran de fin de partie : étoiles, score, XP, niveau gagné, Rejouer / Quitter ; pour le créateur
+	    qui vient de finir son jeu, « Publier » en un appui (nom et icône déjà remplis) ;
 	  - message après chaque récompense récupérée.
 	Tout est décidé par le serveur (RemoteEvent AI_CORE_Progress, ProgressService).
 ]]
@@ -15,6 +16,8 @@ local Constants = require(Shared:WaitForChild("Constants"))
 local Rules = require(Shared:WaitForChild("ProgressRules"))
 local UITheme = require(Shared:WaitForChild("UITheme"))
 local Backdrop = require(Shared:WaitForChild("Backdrop"))
+local BloxHubRules = require(Shared:WaitForChild("BloxHubRules"))
+local CreationClient = require(Shared:WaitForChild("CreationClient"))
 local AppRegistry = require(Shared:WaitForChild("DevOS"):WaitForChild("AppRegistry"))
 
 local player = Players.LocalPlayer
@@ -385,8 +388,119 @@ local function request(action)
 	closeResults()
 end
 
+-- Le créateur vient de finir son jeu : nom et icône déjà remplis, un gros bouton.
+local onPublished = nil -- réponse attendue par l'écran de fin affiché
+CreationClient.on("Published", function(result)
+	if onPublished then
+		onPublished(result)
+	end
+end)
+
+local function publishBlock(panel, holder, page)
+	page = { name = page.name, icon = page.icon, description = page.description }
+	local tile
+	local pick = Instance.new("TextButton")
+	pick.Name = "Icon"
+	pick.BackgroundTransparency = 1
+	pick.Text = ""
+	pick.Position = UDim2.fromOffset(28, 258)
+	pick.Size = UDim2.fromOffset(58, 58)
+	pick.Parent = panel
+	local function drawIcon()
+		if tile then
+			tile:Destroy()
+		end
+		tile = UITheme.tile(pick, {
+			color = UITheme.Tints.bloxhub,
+			size = 58,
+			image = page.icon,
+			letter = page.name:sub(1, 1):upper(),
+		})
+		tile.Active = false
+	end
+	drawIcon()
+	local name = Instance.new("TextBox")
+	name.Name = "GameName"
+	name.Position = UDim2.fromOffset(96, 262)
+	name.Size = UDim2.new(1, -124, 0, 50)
+	name.ClearTextOnFocus = false
+	name.Font = UITheme.Font
+	name.PlaceholderText = "Nom de ton jeu"
+	name.PlaceholderColor3 = C.muted
+	name.Text = page.name
+	name.TextColor3 = C.text
+	name.TextSize = 20
+	name.TextTruncate = Enum.TextTruncate.AtEnd
+	name.TextXAlignment = Enum.TextXAlignment.Left
+	UITheme.styleField(name, 12)
+	local pad = Instance.new("UIPadding")
+	pad.PaddingLeft, pad.PaddingRight = UDim.new(0, 12), UDim.new(0, 12)
+	pad.Parent = name
+	name.Parent = panel
+	UITheme.raiseOnFocus(name, holder)
+	local note = label(panel, {
+		Name = "PublishNote",
+		Position = UDim2.fromOffset(20, 318),
+		Size = UDim2.new(1, -40, 0, 24),
+		Font = UITheme.MediumFont,
+		TextColor3 = C.muted,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		Text = "Touche l'icône ou le nom pour les changer.",
+	})
+	local publish = UITheme.depthButton(panel, "Publier", C.accent, {
+		Name = "Publish",
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 348),
+		Size = UDim2.fromOffset(368, 62),
+		TextSize = 28,
+	}, { icon = "fusee", iconSize = 34, depth = 6, sound = false })
+
+	pick.Activated:Connect(function()
+		if publish:GetAttribute("Disabled") then
+			return
+		end
+		local icons = BloxHubRules.ICONS
+		page.icon = icons[(table.find(icons, page.icon) or 0) % #icons + 1]
+		drawIcon()
+		UITheme.pop(pick, 0.85)
+		UITheme.play("Press")
+	end)
+	publish.Activated:Connect(function()
+		if publish:GetAttribute("Disabled") then
+			return
+		end
+		UITheme.play("Press")
+		page.name = name.Text
+		publish:SetAttribute("Disabled", true)
+		publish.Text = "Publication…"
+		name.TextEditable = false
+		CreationClient.publish(page)
+	end)
+	onPublished = function(result)
+		if not publish.Parent then
+			return
+		end
+		note.Text = result.ok and "Les autres peuvent y jouer maintenant !" or tostring(result.text or "Réessaie.")
+		note.TextColor3 = result.ok and C.ok or C.warn
+		publish.Text = result.ok and "Publié !" or "Publier"
+		if result.ok then
+			UITheme.burst(panel, 40)
+		else
+			publish:SetAttribute("Disabled", false)
+			name.TextEditable = true
+		end
+	end
+	UITheme.selectOnGamepad(publish)
+end
+
 local function showResults(win)
 	closeResults()
+	onPublished = nil
+	-- sa version du terrain n'est pas encore en ligne : c'est le moment de la publier
+	local draft = win.own and CreationClient.state and CreationClient.state.draft
+	local toPublish = draft and not draft.published and draft.page or nil
+	local height = toPublish and 484 or 430
 	local token = resultToken
 	local function alive()
 		return token == resultToken
@@ -398,10 +512,10 @@ local function showResults(win)
 	local holder = Instance.new("Frame")
 	holder.AnchorPoint = Vector2.new(0.5, 0.5)
 	holder.Position = UDim2.fromScale(0.5, 0.5)
-	holder.Size = UDim2.fromOffset(440, 430)
+	holder.Size = UDim2.fromOffset(440, height)
 	holder.BackgroundTransparency = 1
 	local fit = Instance.new("UIScale")
-	fit.Scale = math.clamp(math.min((view.Y - 70) / 430, (view.X - 24) / 440), 0.5, 1)
+	fit.Scale = math.clamp(math.min((view.Y - 70) / height, (view.X - 24) / 440), 0.5, 1)
 	fit.Parent = holder
 	holder.Parent = winGui
 	local panel = Instance.new("Frame")
@@ -419,7 +533,7 @@ local function showResults(win)
 		TextXAlignment = Enum.TextXAlignment.Center,
 		Font = UITheme.Font,
 		TextSize = 30,
-		Text = win.stars == 3 and "Parfait !" or "Jeu terminé !",
+		Text = toPublish and "Bravo, ton jeu se termine !" or win.stars == 3 and "Parfait !" or "Jeu terminé !",
 	})
 
 	-- trois étoiles, une par objectif, qui tombent l'une après l'autre
@@ -548,11 +662,17 @@ local function showResults(win)
 			UITheme.burst(panel, 30)
 		end
 		set(win.ratioAfter)
-		newsLabel.Visible = true
+		newsLabel.Visible = toPublish == nil
 	end)
 
+	if toPublish then
+		publishBlock(panel, holder, toPublish)
+		if win.levelAfter > win.levelBefore then
+			showNotice(news[1], true)
+		end
+	end
 	for i, entry in ipairs({
-		{ "Rejouer", C.go, "replay", "Restart" },
+		{ "Rejouer", toPublish and C.steel or C.go, "replay", "Restart" },
 		{ "Quitter", C.steel, "exit", "LeaveGame" },
 	}) do
 		local b = UITheme.depthButton(panel, entry[1], entry[2], {

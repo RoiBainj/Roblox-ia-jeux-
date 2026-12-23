@@ -73,6 +73,17 @@ return function()
 		eq(Rules.levelFor(10 ^ 9), 8, "10^9")
 	end)
 
+	T:test("BloxHubRules : le nom d'office suit le jeu, un nom choisi reste", function()
+		local before =
+			{ title = "Tour — Édition Glaciale", page = { name = "Tour — Édition Glaciale", icon = "i" } }
+		local now = { title = "Tour — Édition Nocturne", recipe = "tower" }
+		eq(Rules.updatedPage(before, now).name, "Tour — Édition Nocturne")
+		eq(Rules.updatedPage(before, now).icon, "i", "l'icône ne bouge pas")
+		eq(before.page.name, "Tour — Édition Glaciale", "la page en ligne n'est pas touchée")
+		before.page.name = "Ma tour à moi"
+		eq(Rules.updatedPage(before, now).name, "Ma tour à moi")
+	end)
+
 	T:test("BloxHubRules : le carry ne perd jamais de fraction sur 60 ticks de 1 min", function()
 		-- 60 ticks d'une minute == un tick de 60 minutes (nouveauté intégrée sur l'intervalle)
 		local small = newGame({ qualityScore = 0.37, builtCount = 1 })

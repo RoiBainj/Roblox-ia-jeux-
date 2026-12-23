@@ -3,7 +3,8 @@
 	CreateScreen — « quel jeu veux-tu créer ? » : six grandes images, une surprise, une phrase libre.
 	Le même écran sert à l'arrivée, en ville et au PC.
 
-		CreateScreen.mount(parent, { onPick = (wish) -> () }) -> screen
+		CreateScreen.mount(parent, { onPick = (wish) -> (), panel? }) -> screen
+			panel : ce qui monte quand on écrit au doigt (l'écran seul, sinon)
 			wish = { id } | { surprise = true } | { text }      (envoyé tel quel à CreationNet "Create")
 			screen.setBusy(on)       bloque tout pendant l'envoi
 			screen.message(text?)    une ligne en haut (nil : rien)
@@ -275,6 +276,7 @@ function CreateScreen.mount(parent, options)
 	UITheme.styleField(input, 12)
 	make("UIPadding", input, { PaddingLeft = UDim.new(0, 14), PaddingRight = UDim.new(0, 14) })
 	make("UIFlexItem", input, { FlexMode = Enum.UIFlexMode.Fill })
+	UITheme.raiseOnFocus(input, options.panel or holder)
 	local go = track(UITheme.depthButton(row, "Créer", C.accent, {
 		Name = "Go",
 		LayoutOrder = 3,

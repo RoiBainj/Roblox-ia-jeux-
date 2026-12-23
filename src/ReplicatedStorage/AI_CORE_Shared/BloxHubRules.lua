@@ -91,6 +91,16 @@ function Rules.defaultPage(draft)
 	}
 end
 
+-- page à proposer pour la version modifiée d'un jeu déjà publié : celle en ligne, mais le nom donné
+-- d'office suit le jeu (« Édition Glaciale » devenu « Édition Nocturne ») ; un nom choisi reste
+function Rules.updatedPage(game, draft)
+	local page = table.clone(game.page)
+	if page.name == Rules.defaultPage(game).name then
+		page.name = Rules.defaultPage(draft).name
+	end
+	return page
+end
+
 local function filled(v)
 	return type(v) == "string" and v:match("%S") ~= nil
 end

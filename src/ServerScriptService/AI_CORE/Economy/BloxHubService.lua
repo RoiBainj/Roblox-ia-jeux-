@@ -518,7 +518,7 @@ function BloxHubService:Snapshot(userId)
 			finished = draft.finished == true,
 			published = onSale ~= nil and onSale.build == draft.build,
 			gameId = onSale and onSale.id or nil,
-			page = onSale and table.clone(onSale.page) or Rules.defaultPage(draft),
+			page = onSale and Rules.updatedPage(onSale, draft) or Rules.defaultPage(draft),
 		} or nil,
 		isOwner = role == "owner",
 		saved = not profile.dirty,
