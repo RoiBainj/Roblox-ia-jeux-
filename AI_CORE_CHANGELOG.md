@@ -151,4 +151,4 @@
 - Vérifié (test94) : 259 tests réussis, 0 échec ; stylua, selene 0/0. luau-lsp : aucune alerte sur les fichiers modifiés. En Play sur ordinateur, un joueur (test88 à test94) : tremplins, visite, spectacle, escalier, ascenseur, jeu généré avec ses trampolines, les 6 ambiances, retour en ville ; console propre ; 58 à 61 images/s sur trois points de vue.
 - Coût : environ 3,5 fois plus de triangles qu'avant (ordinateur, qualité 1 : 0,9 à 1,1 M, contre 0,24 à 0,31 M). iPhone 16 simulé, qualité 1 : 0,8 à 0,9 M.
 - **Non vérifié** : vrai téléphone (fluidité, chauffe), plusieurs joueurs, manette, « Réduire les animations », place publiée.
-- **Non publié.** Les 37 décors sont en ligne en privé sur le compte ; il reste à les autoriser pour l'univers 10792684789 avant de publier, sinon la ville s'affiche en blocs.
+- **Publié le 2026-12-23 : version 23** de la place `100553233811972` (`Published`, `rojo build` du commit 1b84641, fichier identique à test94 ; 259 tests réussis sur ce code). Les 37 décors sont autorisés pour l'univers 10792684789 (0 erreur). Pas encore contrôlé en jeu dans la place publiée ; si un décor ne se charge pas, il s'affiche en blocs.
