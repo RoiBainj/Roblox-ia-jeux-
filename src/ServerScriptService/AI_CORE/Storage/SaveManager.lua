@@ -6,7 +6,7 @@
 	Instances : le jeu se reconstruit à partir de la structure.
 
 	Clés (par propriétaire, donc un joueur ne peut pas lire le projet d'un autre) :
-		U_<userId>                  index : { schema, projects = { [projectId] = { latest, versions, name, updatedAt, finished? } } }
+		U_<userId>                  index : { schema, projects = { [projectId] = { latest, versions, name, updatedAt, finished?, theme? } } }
 		                            finished = version que son créateur a terminée : une nouvelle version n'est donc pas finie
 		P_<userId>_<projectId>_<n>  enregistrement de la version n
 
@@ -22,7 +22,7 @@
 		:SaveProject(userId, projectId, data, name?) -> (version) | (nil, ErrorRecord)
 		:LoadProject(userId, projectId, version?)     -> (record) | (nil, ErrorRecord)
 		                                                 record.finished : cette version a été terminée par son créateur
-		:ListProjects(userId)                         -> ({ {projectId, name, latest, updatedAt, finished} }) | (nil, ErrorRecord)
+		:ListProjects(userId)                         -> ({ {projectId, name, latest, updatedAt, finished, theme?} }) | (nil, ErrorRecord)
 		:MarkFinished(userId, projectId, version)     -> (true) | (nil, ErrorRecord)
 		:RestoreVersion(userId, projectId, version)   -> (newVersion) | (nil, ErrorRecord)
 ]]
@@ -190,6 +190,7 @@ function SaveManager:SaveProject(userId, projectId, data, name)
 			end
 			entry.name = type(name) == "string" and name:sub(1, 80) or entry.name or projectId
 			entry.updatedAt = self._clock()
+			entry.theme = type(data.structure) == "table" and data.structure.theme or entry.theme
 			index.projects[projectId] = entry
 			newVersion = entry.latest
 			return index
@@ -322,6 +323,7 @@ function SaveManager:ListProjects(userId)
 				latest = entry.latest,
 				updatedAt = entry.updatedAt,
 				finished = entry.finished == entry.latest,
+				theme = entry.theme,
 			})
 		end
 	end

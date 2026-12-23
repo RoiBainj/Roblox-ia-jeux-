@@ -4,6 +4,7 @@
 local TestHarness = require(script.Parent.TestHarness)
 local TestEnv = require(script.Parent.TestEnv)
 local AdventureRuntime = require(script.Parent.Parent.Runtime.AdventureRuntime)
+local StudioRanking = require(script.Parent.Parent.Economy.StudioRanking)
 local ThemeGate = require(script.Parent.Parent.Economy.ThemeGate)
 local CreationNet = require(script.Parent.Parent.Creation.CreationNet)
 local CreationService = require(script.Parent.Parent.Creation.CreationService)
@@ -15,6 +16,7 @@ local Shared = game:GetService("ReplicatedStorage"):WaitForChild("AI_CORE_Shared
 local Config = require(Shared:WaitForChild("Config"))
 local Constants = require(Shared:WaitForChild("Constants"))
 local Ideas = require(Shared:WaitForChild("CreateIdeas"))
+local NextStep = require(Shared:WaitForChild("NextStep"))
 
 local Attr, Tags = Constants.PlayerAttr, Constants.Tags
 
@@ -94,8 +96,17 @@ local function withCreation(fn, service)
 				PublishedName = function(_, _, projectId)
 					return env.published[projectId]
 				end,
-				Snapshot = function()
-					return nil
+				Snapshot = function(_, userId)
+					local profile, draft = env.profiles[userId], env.core:GetLastDraft(userId)
+					return profile
+						and {
+							totalVisits = profile.totalVisits,
+							level = 1,
+							levelAt = 0,
+							nextLevelAt = 200,
+							games = {},
+							draft = draft and { finished = draft.finished, published = false },
+						}
 				end,
 			},
 		})
@@ -114,7 +125,7 @@ local function withCreation(fn, service)
 			local p = fakePlayer(id)
 			p.DisplayName = "Joueur" .. id
 			online[id] = p
-			env.profiles[id] = { purchases = {} }
+			env.profiles[id] = { purchases = {}, totalVisits = 0 }
 			env.creation:OnJoin(p)
 			return p
 		end
@@ -697,6 +708,7 @@ return function()
 			end
 			withCreation(function(env, creation)
 				local p = env.join(1)
+				h.eq(creation:State(1).latest.theme, before.theme, "décor gardé dans la liste")
 				h.ok(creation:Continue(p))
 				h.eq(select(2, creation:Modify(p, { order = "harder" })), "Ton jeu est déjà au plus dur.")
 				h.ok(creation:Modify(p, { order = "easier" }))
@@ -707,6 +719,112 @@ return function()
 				h.eq(draft.recipe, "tower")
 			end, service)
 		end
+	end)
+
+	-- ------------------------------------------------------------ prochaine étape, classement
+
+	h:test("Prochaine étape : toujours une, dans l'ordre créer, finir, publier, visites, niveau", function()
+		local function onSale(more)
+			more.hasGame, more.current = true, { finished = true, published = true }
+			return NextStep.of(more)
+		end
+		h.eq(NextStep.of({ hasGame = false }).text, "Crée ton premier jeu")
+		h.eq(NextStep.of({ hasGame = false }).id, "create")
+		h.eq(NextStep.of({ hasGame = true, current = { finished = false } }).text, "Finis ton jeu pour le publier")
+		h.eq(NextStep.of({ hasGame = true, current = { finished = true, published = false } }).text, "Publie ton jeu")
+		local s = onSale({ visits = 3 })
+		h.eq(s.text, "Attire 10 visites (3 / 10)")
+		h.eq(s.value, 3)
+		h.eq(s.goal, 10)
+		h.eq(onSale({}).text, "Attire 10 visites (0 / 10)")
+		s = onSale({ visits = 10, level = 1, levelAt = 0, nextLevelAt = 200 })
+		h.eq(s.text, "Studio niveau 2 : 10 / 200 visites")
+		s = onSale({ visits = 250, level = 2, levelAt = 200, nextLevelAt = 800 })
+		h.eq(s.text, "Studio niveau 3 : 250 / 800 visites")
+		h.eq(s.value, 50, "la barre part du niveau actuel")
+		h.eq(s.goal, 600)
+		s = onSale({ visits = 60000, level = 8, levelAt = 50000 })
+		h.eq(s.text, "Studio au niveau maximum")
+		h.eq(s.goal, nil, "pas de barre")
+		-- aucun jeu ouvert : ce qu'il a déjà publié compte
+		s = NextStep.of({ hasGame = true, visits = 3, publishedCount = 1 })
+		h.eq(s.text, "Attire 10 visites (3 / 10)")
+		h.eq(NextStep.of({ hasGame = true, visits = 0, publishedCount = 0 }).text, "Finis ton jeu pour le publier")
+	end)
+
+	h:test("Classement : par visites, ex æquo au même rang, cinq lignes sur le mur", function()
+		local studios = {}
+		for i, visits in ipairs({ 5, 90, 90, 1 }) do
+			studios[i] = { index = i, name = ({ "Delta", "Alpha", "Beta", "Omega" })[i], visits = visits }
+		end
+		local ordered = StudioRanking.order(studios)
+		local places = {}
+		for _, s in ipairs(ordered) do
+			table.insert(places, ("%d:%d"):format(s.visits, s.place))
+		end
+		h.eq(table.concat(places, " "), "90:1 90:1 5:3 1:4")
+		h.eq(studios[1].visits, 5, "la liste reçue ne change pas")
+		local lines = StudioRanking.lines(ordered, 5)
+		h.eq(#lines, 5)
+		h.eq(lines[1], "1.   Alpha — 90 visites")
+		h.eq(lines[2], "1.   Beta — 90 visites")
+		h.eq(lines[4], "4.   Omega — 1 visite")
+		h.eq(lines[5], "5.   —")
+		h.eq(#StudioRanking.lines({}, 5), 5)
+	end)
+
+	h:test("État du joueur : prochaine étape, dernier jeu, rang seulement avec un studio et des visites", function()
+		withCreation(function(env, creation)
+			local p, other = env.join(1), env.join(2)
+			local state = creation:State(1)
+			h.eq(state.step.text, "Crée ton premier jeu")
+			h.eq(state.rank, nil)
+			h.eq(state.latest, nil)
+			h.eq(#creation:Ranking(), 0)
+			h.ok(creation:Create(p, { id = "tower" }))
+			h.ok(creation:Create(other, { id = "race" }))
+			state = creation:State(1)
+			h.eq(state.step.text, "Finis ton jeu pour le publier")
+			h.eq(state.draft.finished, false)
+			h.eq(state.latest.theme, "Night")
+			h.eq(state.rank, nil, "aucune visite : pas de rang")
+			env.profiles[1].totalVisits = 40
+			env.profiles[2].totalVisits = 70
+			h.eq(creation:State(1).rank.place, 2)
+			h.eq(creation:State(1).rank.total, 2)
+			h.eq(creation:State(2).rank.place, 1)
+			env.profiles[2] = nil
+			h.eq(creation:State(1).rank.place, 1, "profil pas chargé : absent du classement")
+			h.eq(creation:State(1).rank.total, 1)
+			env.published[env.core:GetLastDraft(1).projectId] = "Ma tour"
+			h.eq(creation:State(1).latest.name, "Ma tour", "nom publié")
+			env.leave(p)
+			h.eq(#creation:Ranking(), 0)
+		end)
+	end)
+
+	h:test("État renvoyé : regroupé, une fois par seconde au plus", function()
+		withCreation(function(env, creation)
+			env.join(1)
+			env.join(2)
+			table.clear(env.pushed)
+			local walls, waiting = 0, {}
+			creation.onRanking = function()
+				walls += 1
+			end
+			creation._later = function(_, fn)
+				table.insert(waiting, fn)
+			end
+			for _ = 1, 10 do
+				creation:Refresh()
+			end
+			h.eq(#waiting, 1, "un seul envoi prévu")
+			waiting[1]()
+			h.eq(#env.pushed, 2, "un état par joueur")
+			h.eq(walls, 1)
+			creation:Refresh()
+			h.eq(#waiting, 2, "le suivant est de nouveau possible")
+		end)
 	end)
 
 	h:test("Réseau : demandes invalides ou trop nombreuses refusées", function()

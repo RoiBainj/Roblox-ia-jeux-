@@ -914,6 +914,7 @@ local function roomSign(m, a, text)
 end
 
 -- Galerie de la tour (couronne vitrée, r 36 → 59, sol à TERRACE).
+-- -> les lignes du mur MEILLEURS STUDIOS
 local function gallery(m)
 	Kit.ring(m, "AtriumRail", 36, 0.3, 3.4, TERRACE + 1.7, 24, P.Glass, Enum.Material.Glass, { Transparency = 0.55 })
 	Kit.ring(m, "AtriumRailTop", 36, 0.6, 0.25, TERRACE + 3.5, 24, P.White, Enum.Material.Metal)
@@ -1061,6 +1062,7 @@ local function gallery(m)
 	}) do
 		Kit.person(m, outward(v[1], math.rad(v[2]), TERRACE), v[3], i + 2)
 	end
+	return lines
 end
 
 -- Maquettes des cinq niveaux de prestige d'un studio (réduites).
@@ -1627,7 +1629,7 @@ function MarketBuilder.build(folder, count)
 
 	-- esplanade, galerie, terrasse
 	plaza(Kit.model(model, "PlazaFX"))
-	gallery(Kit.model(model, "TowerGallery"))
+	local leaderboard = gallery(Kit.model(model, "TowerGallery"))
 	terrace(Kit.model(model, "TowerTerrace"))
 	for _, a in ipairs({ 165, 345 }) do
 		grandStair(Kit.model(model, "GrandStair"), math.rad(a))
@@ -1742,7 +1744,14 @@ function MarketBuilder.build(folder, count)
 		lamp.Face, lamp.Angle = Enum.NormalId.Bottom, 150
 	end
 
-	return { model = model, departments = departments, hubPads = hubPads, hubSigns = hubSigns, screens = boards }
+	return {
+		model = model,
+		departments = departments,
+		hubPads = hubPads,
+		hubSigns = hubSigns,
+		screens = boards,
+		leaderboard = leaderboard, -- { TextLabel } : une ligne par studio
+	}
 end
 
 return MarketBuilder

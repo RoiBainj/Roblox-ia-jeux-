@@ -20,6 +20,7 @@ local PCNet = require(script.World.PC.PCNet)
 local PlayerProfile = require(script.Economy.PlayerProfile)
 local BloxHubService = require(script.Economy.BloxHubService)
 local EconomyNet = require(script.Economy.EconomyNet)
+local StudioRanking = require(script.Economy.StudioRanking)
 local ProgressService = require(script.Economy.ProgressService)
 local ProgressNet = require(script.Economy.ProgressNet)
 local AdventureRuntime = require(script.Runtime.AdventureRuntime)
@@ -200,6 +201,22 @@ if hub then
 			return remotes:CanUse(player)
 		end,
 	}):Init()
+	creation.onRanking = function(ordered)
+		local labels = hub.market and hub.market.leaderboard or {}
+		for i, line in ipairs(StudioRanking.lines(ordered, #labels)) do
+			labels[i].Text = line
+		end
+	end
+	-- solde, visites, studios : l'état de création suit, sans prendre la place des rappels déjà posés
+	for _, source in ipairs({ bloxhub, hub.studios }) do
+		local previous = source.changed
+		source.changed = function(...)
+			if previous then
+				previous(...)
+			end
+			creation:Refresh()
+		end
+	end
 	local function onJoin(player)
 		task.spawn(function()
 			bloxhub:OnJoin(player)

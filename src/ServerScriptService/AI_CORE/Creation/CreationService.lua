@@ -15,7 +15,12 @@
 		:Open(player, projectId, leave?)    -> (ok, raison?, code?)
 		:Projects(userId)                   -> { { projectId, name, updatedAt, finished } }   récent d'abord
 		:Modify(player, { order = "harder" | "easier" | "add" | "theme" } | { text })  -> (ok, phrase)   le robot
-		:State(userId)                      -> { ready, busy, hasGame, latest? } | nil (joueur parti)
+		:State(userId)                      -> { ready, busy, hasGame, latest?, draft?, step, rank? } | nil (parti)
+			latest = { projectId, name, theme? }   draft = celui de BloxHubService:Snapshot
+			step = NextStep.of(...)                rank = { place, total }, avec un studio et des visites
+		:Ranking()                          -> studios occupés, du plus visité au moins visité (StudioRanking)
+		:Refresh()                          renvoie l'état à tous, une fois par seconde au plus
+		.onRanking(ordered)                 facultatif : le classement vient d'être recalculé (mur du Market)
 		.push(userId, kind, data)           posé par CreationNet : "Building" { origin }, "Built" { ok, text? }
 ]]
 
@@ -23,7 +28,9 @@ local Shared = game:GetService("ReplicatedStorage"):WaitForChild("AI_CORE_Shared
 local Constants = require(Shared:WaitForChild("Constants"))
 local Ideas = require(Shared:WaitForChild("CreateIdeas"))
 local Catalog = require(Shared:WaitForChild("CityCatalog"))
+local NextStep = require(Shared:WaitForChild("NextStep"))
 local Recipes = require(script.Parent.Parent.Engines.Recipes)
+local StudioRanking = require(script.Parent.Parent.Economy.StudioRanking)
 local ThemeGate = require(script.Parent.Parent.Economy.ThemeGate)
 
 local MAX_IDEA = 200 -- caractères
@@ -76,7 +83,10 @@ function CreationService.new(deps)
 		_random = deps.random or Random.new(),
 		_clock = deps.clock or os.time,
 		_sessions = {}, -- [userId] = { player, projects, ready, unreadable, busy }
+		_later = task.delay,
+		_refreshing = false,
 		push = function() end,
+		onRanking = nil,
 	}, CreationService)
 end
 
@@ -111,10 +121,13 @@ function CreationService:_load(s)
 	end)
 	for _, p in ipairs(list or {}) do
 		if not known[p.projectId] then
-			table.insert(
-				s.projects,
-				{ projectId = p.projectId, name = p.name, updatedAt = p.updatedAt, finished = p.finished }
-			)
+			table.insert(s.projects, {
+				projectId = p.projectId,
+				name = p.name,
+				updatedAt = p.updatedAt,
+				finished = p.finished,
+				theme = p.theme,
+			})
 		end
 	end
 end
@@ -151,11 +164,13 @@ function CreationService:_touch(s, draft)
 	if at then
 		table.remove(s.projects, at)
 	end
-	table.insert(
-		s.projects,
-		1,
-		{ projectId = draft.projectId, name = draft.title, updatedAt = self._clock(), finished = draft.finished }
-	)
+	table.insert(s.projects, 1, {
+		projectId = draft.projectId,
+		name = draft.title,
+		updatedAt = self._clock(),
+		finished = draft.finished,
+		theme = draft.theme,
+	})
 end
 
 function CreationService:Projects(userId)
@@ -184,12 +199,73 @@ function CreationService:State(userId)
 		return nil
 	end
 	local latest = s.projects[1]
+	local snapshot = self._bloxhub:Snapshot(userId) or {}
+	local published = snapshot.games and #snapshot.games or 0
+	local hasGame = latest ~= nil or published > 0
 	return {
 		ready = s.ready,
 		busy = s.busy,
-		hasGame = latest ~= nil,
-		latest = latest and { projectId = latest.projectId, name = latest.name },
+		hasGame = hasGame,
+		latest = latest and {
+			projectId = latest.projectId,
+			name = self._bloxhub:PublishedName(userId, latest.projectId) or latest.name,
+			theme = latest.theme,
+		},
+		draft = snapshot.draft,
+		step = NextStep.of({
+			hasGame = hasGame,
+			current = snapshot.draft,
+			publishedCount = published,
+			visits = snapshot.totalVisits,
+			level = snapshot.level,
+			levelAt = snapshot.levelAt,
+			nextLevelAt = snapshot.nextLevelAt,
+		}),
+		rank = self:_rank(userId),
 	}
+end
+
+-- Visites d'un studio = celles de son directeur ; profil pas encore chargé : studio absent.
+function CreationService:Ranking()
+	local studios = {}
+	for index = 1, self._hub:GetStudioCount() do
+		local owner = self._hub:GetOwner(index)
+		local profile = owner and self._bloxhub:GetProfile(owner)
+		if profile then
+			table.insert(
+				studios,
+				{ index = index, name = self._hub:GetStudioName(index), visits = profile.totalVisits or 0 }
+			)
+		end
+	end
+	return StudioRanking.order(studios)
+end
+
+function CreationService:_rank(userId)
+	local mine = self._studios:RoleOf(userId)
+	local ordered = mine and self:Ranking() or {}
+	for _, s in ipairs(ordered) do
+		if s.index == mine and s.visits > 0 then
+			return { place = s.place, total = #ordered }
+		end
+	end
+	return nil
+end
+
+function CreationService:Refresh()
+	if self._refreshing then
+		return
+	end
+	self._refreshing = true
+	self._later(1, function()
+		self._refreshing = false
+		for userId in pairs(self._sessions) do
+			self:_pushState(userId)
+		end
+		if self.onRanking then
+			self.onRanking(self:Ranking())
+		end
+	end)
 end
 
 function CreationService:_pushState(userId)

@@ -288,7 +288,8 @@ return function()
 		local folder = Instance.new("Folder")
 		folder.Parent = workspace
 		local built, err = pcall(function()
-			MarketBuilder.build(folder, 12)
+			local market = MarketBuilder.build(folder, 12)
+			eq(#market.leaderboard, 5, "lignes du mur des studios")
 			local outside, vendors, menus = 0, 0, {}
 			for _, d in ipairs(folder:GetDescendants()) do
 				if d:IsA("ProximityPrompt") and d:GetAttribute("AIC_Action") == "Stand" then
