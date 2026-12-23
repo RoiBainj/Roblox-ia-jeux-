@@ -72,6 +72,34 @@ local function currentGame()
 	return cachedGame
 end
 
+-- ------------------------------------------------------------------ caméra au départ
+
+-- la caméra se place derrière le personnage, donc face au jeu, quand il y entre
+player:GetAttributeChangedSignal(Attr.Game):Connect(function()
+	local id = player:GetAttribute(Attr.Game)
+	if type(id) ~= "string" then
+		return
+	end
+	local container
+	for _ = 1, 20 do -- le personnage est posé sur le départ juste après l'attribut
+		task.wait(0.1)
+		container = currentGame()
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		local spawn = container and container:FindFirstChildOfClass("SpawnLocation")
+		if root and spawn and (root.Position - spawn.Position).Magnitude < 12 then
+			if player:GetAttribute(Attr.Game) ~= id then
+				return
+			end
+			local look = spawn.CFrame.LookVector
+			local head = root.Position + Vector3.new(0, 1.5, 0)
+			local distance = (workspace.CurrentCamera.CFrame.Position - head).Magnitude
+			local back = head - look * math.clamp(distance, 0.5, 20) + Vector3.new(0, 4, 0)
+			workspace.CurrentCamera.CFrame = CFrame.lookAt(back, head)
+			return
+		end
+	end
+end)
+
 -- ------------------------------------------------------------------ tirs
 
 local shooters = {}

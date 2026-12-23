@@ -39,7 +39,7 @@ return function(ctx)
 	end
 
 	function mode.status(player)
-		return ("🪟 %d / %d"):format(best[player] or 0, rows)
+		return ("🧊 %d / %d"):format(best[player] or 0, rows)
 	end
 
 	function mode.isSafe(index) -- tests

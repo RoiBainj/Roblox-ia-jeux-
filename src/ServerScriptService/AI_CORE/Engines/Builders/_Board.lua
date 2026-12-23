@@ -73,6 +73,7 @@ function Board.label(part, text, height)
 	gui.Name = "Label"
 	gui.Size = UDim2.fromScale(12, 4)
 	gui.StudsOffsetWorldSpace = Vector3.new(0, height or 6, 0)
+	gui.StudsOffset = Vector3.new(0, 0, 2.5) -- devant la pièce, vu de la caméra
 	gui.LightInfluence = 0
 	gui.MaxDistance = 160
 	local label = Instance.new("TextLabel")
