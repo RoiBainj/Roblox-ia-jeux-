@@ -118,7 +118,8 @@
 - Téléphone : la liste des joueurs de Roblox recouvrait le bouton « Jeux » et bloquait ses appuis ; elle est masquée sur petit écran.
 - Stands : l'article visé garde son cadre doré et s'affiche en entier.
 - Vérifié : 233 tests, 0 échec ; stylua, selene 0/0, sur une copie du commit 2e4ad15 avec ces seuls changements. Play avec les images intégrées : les 5 fenêtres, stand Matériel, achat d'un décor, studio fondé, bureau du PC, iPhone 13 simulé.
-- **Non vérifié** : place publiée, vrai téléphone, les autres stands un par un, écran de fin de partie, avec les nouveaux genres en cours dans l'autre session. **Non publié.**
+- **Non vérifié** : place publiée, vrai téléphone, les autres stands un par un, écran de fin de partie, avec les nouveaux genres en cours dans l'autre session.
+- **Publié le 2026-12-23 : version 20** de la place `100553233811972` (`Published`, commit 2e4ad15 + les fichiers de menus du commit 59147c5, sans les nouveaux genres ni les compagnons IA ; 233 tests réussis sur ce code). Expérience toujours privée. Pas encore contrôlé en jeu dans la place publiée.
 
 ## 0.5.22 — 2026-12-23 — compagnons IA
 - L'IA équipée suit chaque joueur en 3D (`AI_CORE_Pets.client.lua`, affichage local) : Pixie, Nova, Atlas, Orion, Zénith, modélisés d'après les images de l'utilisateur (`tools/blender/ai_pets.py` → `assets/pets/*.fbx`, `AIPetParts`). Elle flotte à droite derrière lui, regarde devant en marche et vers la caméra à l'arrêt ; flammes, globe, anneau et ailes animés.
