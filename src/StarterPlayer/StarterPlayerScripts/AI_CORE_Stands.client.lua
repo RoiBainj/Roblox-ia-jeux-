@@ -15,6 +15,7 @@
 ]]
 
 local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
@@ -47,7 +48,6 @@ local LOOK = {
 
 local state = nil -- dernier instantané reçu du serveur
 local menu, prompt, focus, gameId = nil, nil, nil, nil
-local scrolled = false -- on ne défile vers l'article visé qu'à l'ouverture
 
 -- ------------------------------------------------------------------ fenêtre
 
@@ -233,20 +233,9 @@ local function items(kind, build)
 		if it.kind == kind then
 			local card = build(i, it)
 			if it.id == focus then
-				-- article du présentoir : cadre doré, et on défile jusqu'à lui
+				-- article du présentoir : cadre doré
 				card:FindFirstChildOfClass("UIStroke").Color = C.accent2
-				if scrolled then
-					continue
-				end
-				scrolled = true
-				task.defer(function()
-					if card.Parent then
-						-- échelle réelle : écran × animation d'ouverture
-						local shown = body.AbsoluteSize.X / (panel.Size.X.Offset + body.Size.X.Offset)
-						body.CanvasPosition = body.CanvasPosition
-							+ Vector2.new(0, (card.AbsolutePosition.Y - body.AbsolutePosition.Y) / shown - 8)
-					end
-				end)
+				card.Name = "Focus" -- open() défile jusqu'à elle
 			end
 		end
 	end
@@ -413,7 +402,6 @@ end
 local function open(id, from, item)
 	local stand, look = Catalog.Stands[id], LOOK[id]
 	menu, prompt, focus = id, from, item
-	scrolled = false
 	player:SetAttribute("AIC_StandMenu", id)
 	head.setLook(look.color, look.icon)
 	title.Text = stand.title
@@ -425,6 +413,16 @@ local function open(id, from, item)
 	panel.Visible = true
 	UITheme.play("Open")
 	remote:FireServer("GetState")
+	if item then
+		-- après l'animation d'ouverture et l'arrivée de l'état, qui reconstruit la liste
+		task.delay(0.5, function()
+			local card = menu == id and focus == item and body:FindFirstChild("Focus", true)
+			if card then
+				local y = body.CanvasPosition.Y + (card.AbsolutePosition.Y - body.AbsolutePosition.Y) / scale.Scale - 8
+				TweenService:Create(body, TweenInfo.new(0.3), { CanvasPosition = Vector2.new(0, y) }):Play()
+			end
+		end)
+	end
 end
 
 closeButton.Activated:Connect(close)

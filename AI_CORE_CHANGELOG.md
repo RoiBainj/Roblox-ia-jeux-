@@ -111,3 +111,11 @@
 - Vérifié : 233 tests, 0 échec ; stylua, selene 0/0. Play sur une copie avec les images intégrées : les 5 fenêtres, achat, cadeau, marche, fermeture, iPhone 13 simulé, animations réduites (forcées dans la copie).
 - **Non vérifié** : chargement des images envoyées dans la place publiée, vrai téléphone, fenêtres du PC en jeu.
 - **Publié le 2026-12-22 : version 19** de la place `100553233811972` (`Published`, `rojo build` du commit 7229955 ; 233 tests réussis sur ce fichier). Expérience toujours privée. Pas encore contrôlé en jeu dans la place publiée.
+
+## 0.5.21 — 2026-12-23 — les menus au style de la maquette
+- Fenêtres de la ville (Boutique, Jeux, Mes jeux, Progrès, Studios) et menus des stands : en-tête coloré à pois avec le logo 3D qui dépasse, contour épais, croix rouge, cartes de couleur, titres cernés, boutons en relief, prix sur bouton vert (gris si trop cher). Pièces communes dans `UITheme` et `WindowManager` (option `big`) ; les fenêtres du PC en héritent, en plus compact.
+- Boutique : bandeau « À la une » (prochain décor à acheter), onglets à logo à droite, articles en grille. Studios : vraie fenêtre avec une croix, les compteurs restent visibles.
+- Téléphone : la liste des joueurs de Roblox recouvrait le bouton « Jeux » et bloquait ses appuis ; elle est masquée sur petit écran.
+- Stands : l'article visé garde son cadre doré et s'affiche en entier.
+- Vérifié : 233 tests, 0 échec ; stylua, selene 0/0, sur une copie du commit 2e4ad15 avec ces seuls changements. Play avec les images intégrées : les 5 fenêtres, stand Matériel, achat d'un décor, studio fondé, bureau du PC, iPhone 13 simulé.
+- **Non vérifié** : place publiée, vrai téléphone, les autres stands un par un, écran de fin de partie, avec les nouveaux genres en cours dans l'autre session. **Non publié.**
