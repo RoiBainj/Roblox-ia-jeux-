@@ -45,6 +45,14 @@ local LOOKS = {
 	dark = { rgb(34, 38, 50), M.SmoothPlastic, 0, 0.1, false },
 	holo = { rgb(90, 180, 255), M.ForceField, 0, 0, false },
 	rock = { rgb(214, 214, 224), M.Rock, 0, 0, false },
+	-- intérieur des studios : neon prend la couleur du studio, beam garde ses couleurs de sommets
+	copper = { rgb(204, 124, 84), M.Metal, 0, 0.15, false },
+	screen = { rgb(12, 16, 28), M.SmoothPlastic, 0, 0.12, false },
+	crystal = { rgb(170, 214, 255), M.SmoothPlastic, 0, 0.3, false },
+	clear = { rgb(206, 230, 250), M.SmoothPlastic, 0.74, 0.12, false }, -- pas Glass : il masquerait les autres pièces transparentes
+	fabric = { rgb(74, 80, 104), M.Fabric, 0, 0, false },
+	neon = { rgb(96, 208, 255), M.Neon, 0, 0, false },
+	beam = { rgb(255, 255, 255), M.Neon, 0, 0, false },
 }
 NeoMeshes.LOOKS = LOOKS
 

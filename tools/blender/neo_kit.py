@@ -379,6 +379,14 @@ LOOK = {
     "holo": ((0.15, 0.6, 1.0), 0.5, 0.0, 1.5),
     "rock": ((0.6, 0.6, 0.62), 0.9, 0.0, 0),
     "wood": ((0.45, 0.25, 0.12), 0.5, 0.0, 0),
+    # intérieur des studios (studio_interior.py)
+    "copper": ((0.75, 0.36, 0.2), 0.3, 0.9, 0),
+    "clear": ((0.75, 0.88, 1.0), 0.05, 0.0, 0),
+    "screen": ((0.02, 0.03, 0.06), 0.15, 0.3, 0),
+    "crystal": ((0.45, 0.75, 1.0), 0.05, 0.1, 0.6),
+    "fabric": ((0.2, 0.22, 0.3), 0.9, 0.0, 0),
+    "neon": ((0.1, 0.75, 1.0), 0.5, 0.0, 4),
+    "beam": ((1.0, 1.0, 1.0), 0.5, 0.0, 1.2),
 }
 
 
@@ -400,8 +408,11 @@ def paint(ob):
     bsdf.inputs["Roughness"].default_value = rough
     bsdf.inputs["Metallic"].default_value = metal
     if emit:
-        bsdf.inputs["Emission Color"].default_value = (*color, 1)
+        nt.links.new(mul.outputs[0], bsdf.inputs["Emission Color"])
         bsdf.inputs["Emission Strength"].default_value = emit
+    if suffix == "clear":
+        bsdf.inputs["Alpha"].default_value = 0.22
+        m.surface_render_method = "BLENDED"
     ob.data.materials.clear()
     ob.data.materials.append(m)
 

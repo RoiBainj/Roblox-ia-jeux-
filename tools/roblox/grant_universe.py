@@ -36,19 +36,22 @@ else:
     ids = json.load(open(IDS, encoding="utf-8"))
     pieces = sys.argv[2:] or list(ids)
 
-body = {
-    "subjectType": "Universe",
-    "subjectId": universe,
-    "action": "Use",
-    "requests": [{"assetId": int(ids[p]), "grantToDependencies": True} for p in pieces],
-}
-req = urllib.request.Request(
-    URL, data=json.dumps(body).encode(), method="PATCH",
-    headers={"x-api-key": key, "Content-Type": "application/json"},
-)
-try:
-    with urllib.request.urlopen(req, timeout=60) as r:
-        print(r.status, r.read().decode(errors="replace")[:800])
-except urllib.error.HTTPError as e:
-    print(e.code, e.read().decode(errors="replace")[:800])
-    sys.exit(1)
+# Roblox accepte 50 assets au plus par demande
+for start in range(0, len(pieces), 50):
+    body = {
+        "subjectType": "Universe",
+        "subjectId": universe,
+        "action": "Use",
+        "requests": [{"assetId": int(ids[p]), "grantToDependencies": True} for p in pieces[start:start + 50]],
+    }
+    req = urllib.request.Request(
+        URL, data=json.dumps(body).encode(), method="PATCH",
+        headers={"x-api-key": key, "Content-Type": "application/json"},
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=60) as r:
+            answer = json.loads(r.read())
+            print(r.status, len(answer.get("successAssetIds", [])), "autorisés, erreurs :", answer.get("errors", []))
+    except urllib.error.HTTPError as e:
+        print(e.code, e.read().decode(errors="replace")[:800])
+        sys.exit(1)

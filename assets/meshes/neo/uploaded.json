@@ -7,6 +7,54 @@
   "id": "93959398190236",
   "sha": "d0b090a4a19c"
  },
+ "CoreByteTitans": {
+  "id": "90990058987904",
+  "sha": "3d782887840b"
+ },
+ "CoreCyberNest": {
+  "id": "109784814397041",
+  "sha": "740c16f86899"
+ },
+ "CoreEchoLabs": {
+  "id": "94957010549951",
+  "sha": "c6513b773d53"
+ },
+ "CoreLumenWorks": {
+  "id": "133879174687373",
+  "sha": "a28263202aa4"
+ },
+ "CoreNeonArcade": {
+  "id": "75778969477592",
+  "sha": "fbefcec96a84"
+ },
+ "CoreNovaForge": {
+  "id": "126195085428031",
+  "sha": "6ad149523578"
+ },
+ "CoreOrbitStudio": {
+  "id": "98840482204740",
+  "sha": "e66199704fed"
+ },
+ "CorePixelHorizon": {
+  "id": "98696856032892",
+  "sha": "facbdeb091cb"
+ },
+ "CorePrismInteractive": {
+  "id": "113582654538079",
+  "sha": "d2fb9b62848a"
+ },
+ "CoreQuantumBricks": {
+  "id": "99874841135060",
+  "sha": "34607cf0ee82"
+ },
+ "CoreSkylineGames": {
+  "id": "92595177009696",
+  "sha": "44dde628b8de"
+ },
+ "CoreVertexDynamics": {
+  "id": "103177333101924",
+  "sha": "a449b74d4e77"
+ },
  "CrownCocoon": {
   "id": "73666465202264",
   "sha": "192bf3aaf63d"
@@ -42,6 +90,70 @@
  "Gate": {
   "id": "70959371371604",
   "sha": "2f559699feb1"
+ },
+ "GearCPU": {
+  "id": "126192148672284",
+  "sha": "013875805b3c"
+ },
+ "GearCPUColumn": {
+  "id": "81509844963614",
+  "sha": "e9d32b5c2208"
+ },
+ "GearCooling": {
+  "id": "120510918606619",
+  "sha": "9d612f686712"
+ },
+ "GearCoolingTank": {
+  "id": "94062657263341",
+  "sha": "95bf4e9b1822"
+ },
+ "GearGPU": {
+  "id": "73166134588072",
+  "sha": "938e02282237"
+ },
+ "GearKeyboard": {
+  "id": "99746879647188",
+  "sha": "11e464af374d"
+ },
+ "GearMouse": {
+  "id": "72679121404170",
+  "sha": "4ef9192da816"
+ },
+ "GearPC1": {
+  "id": "140704494063068",
+  "sha": "2f824002ebea"
+ },
+ "GearPC2": {
+  "id": "138362696090524",
+  "sha": "ef5dd2617f07"
+ },
+ "GearPC3": {
+  "id": "133876610203990",
+  "sha": "f5e6a4261379"
+ },
+ "GearPC4": {
+  "id": "132729297131932",
+  "sha": "598751db610a"
+ },
+ "GearPC5": {
+  "id": "72566041555036",
+  "sha": "91a6fa7560c7"
+ },
+ "GearScreen": {
+  "id": "97856736208777",
+  "sha": "a24a228142a5"
+ },
+ "GearScreen4K": {
+  "id": "86536449815857",
+  "sha": "e526f83a6085"
+ },
+ "GearServer": {
+  "id": "140714080178719",
+  "sha": "cf939800faea"
+ },
+ "HeartPlinth": {
+  "id": "94231350976744",
+  "sha": "89c74a092491"
  },
  "HoverCar": {
   "id": "126717929811221",
@@ -103,9 +215,49 @@
   "id": "134901251714458",
   "sha": "30dc9725bdd6"
  },
+ "RoomRib": {
+  "id": "94502507121848",
+  "sha": "ad2dbc8a2beb"
+ },
+ "RoomRing": {
+  "id": "81052458611304",
+  "sha": "561a07b69c9e"
+ },
+ "ServerGlass": {
+  "id": "82502550211595",
+  "sha": "78493efef0ea"
+ },
  "SkyCluster": {
   "id": "85008151421699",
   "sha": "455152548223"
+ },
+ "StudioArcade": {
+  "id": "132576082784118",
+  "sha": "4d2a1485a631"
+ },
+ "StudioChair": {
+  "id": "131359497159218",
+  "sha": "80e92b13d4e6"
+ },
+ "StudioDesk": {
+  "id": "109422153400848",
+  "sha": "1c4acff8a65c"
+ },
+ "StudioShelf": {
+  "id": "111547119143051",
+  "sha": "940ebd4dc6aa"
+ },
+ "StudioSofa": {
+  "id": "103906676656848",
+  "sha": "ebc076b203bb"
+ },
+ "StudioTable": {
+  "id": "138047141350409",
+  "sha": "185f6f0e4600"
+ },
+ "StudioVending": {
+  "id": "118072773998572",
+  "sha": "9088af3d6275"
  },
  "TrainCar": {
   "id": "83533085054573",

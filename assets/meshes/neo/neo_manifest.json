@@ -1906,5 +1906,2965 @@
    "tris": 2192,
    "hash": "fce1e621fcbf"
   }
+ },
+ "GearPC1": {
+  "gearpc1_white": {
+   "size": [
+    1.7275,
+    2.9,
+    2.3228
+   ],
+   "center": [
+    0.0,
+    1.45,
+    0.0006
+   ],
+   "tris": 244,
+   "hash": "8d701640b067"
+  },
+  "gearpc1_dark": {
+   "size": [
+    1.5,
+    2.375,
+    2.18
+   ],
+   "center": [
+    0.0,
+    1.3125,
+    -0.09
+   ],
+   "tris": 108,
+   "hash": "8d64a9a992d3"
+  },
+  "gearpc1_clear": {
+   "size": [
+    1.46,
+    2.0,
+    0.04
+   ],
+   "center": [
+    0.0,
+    1.5,
+    -1.09
+   ],
+   "tris": 12,
+   "hash": "1ca611c7f13f"
+  },
+  "gearpc1_metal": {
+   "size": [
+    1.05,
+    1.7,
+    0.06
+   ],
+   "center": [
+    0.0,
+    1.5,
+    0.73
+   ],
+   "tris": 60,
+   "hash": "57bba2dc8fe9"
+  },
+  "gearpc1_neon": {
+   "size": [
+    0.14,
+    0.1331,
+    0.05
+   ],
+   "center": [
+    0.6,
+    0.25,
+    -1.185
+   ],
+   "tris": 36,
+   "hash": "7800f046e8a5"
+  }
+ },
+ "GearPC2": {
+  "gearpc2_white": {
+   "size": [
+    1.7762,
+    3.2,
+    2.4208
+   ],
+   "center": [
+    0.0,
+    1.6,
+    0.0006
+   ],
+   "tris": 308,
+   "hash": "8d80bdba16c7"
+  },
+  "gearpc2_dark": {
+   "size": [
+    1.55,
+    2.725,
+    1.69
+   ],
+   "center": [
+    0.0,
+    1.8625,
+    0.205
+   ],
+   "tris": 120,
+   "hash": "e8f086e77d90"
+  },
+  "gearpc2_clear": {
+   "size": [
+    1.31,
+    2.0,
+    0.04
+   ],
+   "center": [
+    0.0,
+    1.5,
+    -1.14
+   ],
+   "tris": 12,
+   "hash": "211f3ceb78e5"
+  },
+  "gearpc2_metal": {
+   "size": [
+    1.05,
+    1.7,
+    0.06
+   ],
+   "center": [
+    0.0,
+    1.5,
+    0.78
+   ],
+   "tris": 60,
+   "hash": "5e652e2ed7bf"
+  },
+  "gearpc2_neon": {
+   "size": [
+    1.41,
+    2.2,
+    0.05
+   ],
+   "center": [
+    0.0,
+    1.5,
+    -1.2
+   ],
+   "tris": 24,
+   "hash": "84fe11bdd30b"
+  }
+ },
+ "GearPC3": {
+  "gearpc3_white": {
+   "size": [
+    1.825,
+    3.5,
+    2.5188
+   ],
+   "center": [
+    0.0,
+    1.75,
+    0.0006
+   ],
+   "tris": 308,
+   "hash": "d7aa526b1c98"
+  },
+  "gearpc3_dark": {
+   "size": [
+    1.6,
+    3.06,
+    1.55
+   ],
+   "center": [
+    0.0,
+    2.03,
+    0.325
+   ],
+   "tris": 136,
+   "hash": "c102238841ec"
+  },
+  "gearpc3_clear": {
+   "size": [
+    1.28,
+    2.0,
+    0.04
+   ],
+   "center": [
+    0.0,
+    1.5,
+    -1.19
+   ],
+   "tris": 12,
+   "hash": "5ba644e014ea"
+  },
+  "gearpc3_metal": {
+   "size": [
+    1.22,
+    3.2,
+    2.2
+   ],
+   "center": [
+    0.0,
+    2.25,
+    -0.0
+   ],
+   "tris": 180,
+   "hash": "3e0d75d360d0"
+  },
+  "gearpc3_neon": {
+   "size": [
+    1.4456,
+    3.458,
+    1.995
+   ],
+   "center": [
+    0.0,
+    1.879,
+    -0.2975
+   ],
+   "tris": 312,
+   "hash": "a51b5f06fae9"
+  }
+ },
+ "GearPC4": {
+  "gearpc4_white": {
+   "size": [
+    2.0725,
+    4.6137,
+    2.6168
+   ],
+   "center": [
+    0.0,
+    2.3068,
+    0.0006
+   ],
+   "tris": 420,
+   "hash": "54c8d540f16d"
+  },
+  "gearpc4_dark": {
+   "size": [
+    1.6,
+    2.0,
+    0.41
+   ],
+   "center": [
+    0.0,
+    1.5,
+    0.945
+   ],
+   "tris": 60,
+   "hash": "909ae04117db"
+  },
+  "gearpc4_clear": {
+   "size": [
+    1.24,
+    2.0,
+    0.04
+   ],
+   "center": [
+    0.0,
+    1.5,
+    -1.24
+   ],
+   "tris": 12,
+   "hash": "9dd977e5f3c6"
+  },
+  "gearpc4_metal": {
+   "size": [
+    1.05,
+    1.7,
+    0.06
+   ],
+   "center": [
+    0.0,
+    1.5,
+    0.88
+   ],
+   "tris": 60,
+   "hash": "6ae346ebdc64"
+  },
+  "gearpc4_neon": {
+   "size": [
+    1.87,
+    4.4717,
+    1.7666
+   ],
+   "center": [
+    0.0,
+    2.4358,
+    -0.4517
+   ],
+   "tris": 160,
+   "hash": "ca75d8dcb962"
+  },
+  "gearpc4_crystal": {
+   "size": [
+    0.48,
+    1.1,
+    0.4157
+   ],
+   "center": [
+    0.0,
+    4.1,
+    -0.2
+   ],
+   "tris": 44,
+   "hash": "1fbfe4e24103"
+  }
+ },
+ "GearPC5": {
+  "gearpc5_white": {
+   "size": [
+    1.9,
+    5.39,
+    2.6168
+   ],
+   "center": [
+    0.0,
+    2.695,
+    0.0006
+   ],
+   "tris": 684,
+   "hash": "95dc7a87bb7d"
+  },
+  "gearpc5_dark": {
+   "size": [
+    1.6,
+    2.0,
+    0.41
+   ],
+   "center": [
+    0.0,
+    1.5,
+    0.945
+   ],
+   "tris": 60,
+   "hash": "909ae04117db"
+  },
+  "gearpc5_clear": {
+   "size": [
+    1.44,
+    4.6,
+    1.98
+   ],
+   "center": [
+    0.0,
+    2.8,
+    -0.27
+   ],
+   "tris": 168,
+   "hash": "396e0b664b65"
+  },
+  "gearpc5_metal": {
+   "size": [
+    1.05,
+    1.7,
+    0.06
+   ],
+   "center": [
+    0.0,
+    1.5,
+    0.88
+   ],
+   "tris": 60,
+   "hash": "6ae346ebdc64"
+  },
+  "gearpc5_crystal": {
+   "size": [
+    0.68,
+    1.6,
+    0.5889
+   ],
+   "center": [
+    0.0,
+    4.1,
+    -0.0
+   ],
+   "tris": 44,
+   "hash": "29dcf536d6a1"
+  },
+  "gearpc5_neon": {
+   "size": [
+    1.68,
+    4.4936,
+    2.1342
+   ],
+   "center": [
+    0.0,
+    2.6468,
+    -0.2579
+   ],
+   "tris": 348,
+   "hash": "6720c4c87db3"
+  }
+ },
+ "GearScreen": {
+  "gearscreen_white": {
+   "size": [
+    2.9,
+    1.75,
+    0.14
+   ],
+   "center": [
+    0.0,
+    1.725,
+    -0.0
+   ],
+   "tris": 12,
+   "hash": "20f52593fc1a"
+  },
+  "gearscreen_screen": {
+   "size": [
+    2.72,
+    1.57,
+    0.0
+   ],
+   "center": [
+    0.0,
+    1.725,
+    -0.085
+   ],
+   "tris": 2,
+   "hash": "9b34f8ba0641"
+  },
+  "gearscreen_neon": {
+   "size": [
+    1.3226,
+    1.2817,
+    0.0
+   ],
+   "center": [
+    0.5787,
+    1.7611,
+    -0.1
+   ],
+   "tris": 24,
+   "hash": "3f7da66f8a49"
+  },
+  "gearscreen_beam": {
+   "size": [
+    0.7395,
+    0.945,
+    0.0
+   ],
+   "center": [
+    -0.8918,
+    1.5325,
+    -0.1
+   ],
+   "tris": 12,
+   "hash": "a8c7be0e222f"
+  },
+  "gearscreen_metal": {
+   "size": [
+    1.16,
+    1.5881,
+    0.8
+   ],
+   "center": [
+    0.0,
+    0.794,
+    0.15
+   ],
+   "tris": 124,
+   "hash": "6c20748099fe"
+  }
+ },
+ "GearScreen4K": {
+  "gearscreen4k_white": {
+   "size": [
+    5.447,
+    2.3,
+    0.6859
+   ],
+   "center": [
+    0.0,
+    2.0,
+    -0.273
+   ],
+   "tris": 68,
+   "hash": "3b1f638cd408"
+  },
+  "gearscreen4k_screen": {
+   "size": [
+    5.22,
+    2.12,
+    0.5139
+   ],
+   "center": [
+    0.0,
+    2.0,
+    -0.342
+   ],
+   "tris": 16,
+   "hash": "4a628522efd7"
+  },
+  "gearscreen4k_neon": {
+   "size": [
+    5.226,
+    2.1967,
+    0.7078
+   ],
+   "center": [
+    0.0,
+    1.8583,
+    -0.2139
+   ],
+   "tris": 132,
+   "hash": "126ed1333e2b"
+  },
+  "gearscreen4k_beam": {
+   "size": [
+    1.377,
+    1.242,
+    0.345
+   ],
+   "center": [
+    -1.6605,
+    1.681,
+    -0.3438
+   ],
+   "tris": 12,
+   "hash": "d11377e79855"
+  },
+  "gearscreen4k_metal": {
+   "size": [
+    1.5,
+    1.7991,
+    0.8
+   ],
+   "center": [
+    0.0,
+    0.8995,
+    0.15
+   ],
+   "tris": 124,
+   "hash": "5ac530769ea7"
+  }
+ },
+ "GearMouse": {
+  "gearmouse_dark": {
+   "size": [
+    1.5,
+    0.05,
+    1.2
+   ],
+   "center": [
+    0.0,
+    0.025,
+    -0.0
+   ],
+   "tris": 92,
+   "hash": "884cf42c4ae9"
+  },
+  "gearmouse_neon": {
+   "size": [
+    1.56,
+    0.29,
+    1.26
+   ],
+   "center": [
+    0.0,
+    0.165,
+    -0.0
+   ],
+   "tris": 172,
+   "hash": "983128f490fd"
+  },
+  "gearmouse_white": {
+   "size": [
+    0.3804,
+    0.34,
+    0.68
+   ],
+   "center": [
+    0.0,
+    0.12,
+    -0.0
+   ],
+   "tris": 80,
+   "hash": "04b63c06f78a"
+  }
+ },
+ "GearKeyboard": {
+  "gearkeyboard_metal": {
+   "size": [
+    2.7,
+    0.1973,
+    0.9972
+   ],
+   "center": [
+    0.0,
+    0.0996,
+    -0.0087
+   ],
+   "tris": 60,
+   "hash": "dee13c4d2b8b"
+  },
+  "gearkeyboard_white": {
+   "size": [
+    2.45,
+    0.1685,
+    0.7957
+   ],
+   "center": [
+    0.0,
+    0.2287,
+    -0.025
+   ],
+   "tris": 528,
+   "hash": "53642642889c"
+  },
+  "gearkeyboard_neon": {
+   "size": [
+    2.6,
+    0.106,
+    0.8968
+   ],
+   "center": [
+    0.0,
+    0.1743,
+    -0.0153
+   ],
+   "tris": 60,
+   "hash": "da1549cef51e"
+  }
+ },
+ "GearCooling": {
+  "gearcooling_neon": {
+   "size": [
+    1.3232,
+    1.2573,
+    0.3924
+   ],
+   "center": [
+    0.0084,
+    1.1687,
+    -0.5165
+   ],
+   "tris": 148,
+   "hash": "376c817f6802"
+  },
+  "gearcooling_clear": {
+   "size": [
+    0.3,
+    0.6,
+    0.3
+   ],
+   "center": [
+    0.56,
+    0.8,
+    -0.5
+   ],
+   "tris": 44,
+   "hash": "a7347dd99983"
+  },
+  "gearcooling_metal": {
+   "size": [
+    0.42,
+    0.5,
+    0.3
+   ],
+   "center": [
+    -0.52,
+    0.72,
+    -0.5
+   ],
+   "tris": 60,
+   "hash": "0f8b0f83a1bd"
+  },
+  "gearcooling_dark": {
+   "size": [
+    0.36,
+    0.4,
+    0.04
+   ],
+   "center": [
+    -0.52,
+    0.72,
+    -0.66
+   ],
+   "tris": 60,
+   "hash": "bcc368546733"
+  }
+ },
+ "GearCPU": {
+  "gearcpu_copper": {
+   "size": [
+    0.5,
+    0.5,
+    0.1
+   ],
+   "center": [
+    0.0,
+    1.72,
+    0.35
+   ],
+   "tris": 60,
+   "hash": "79edd7b375b7"
+  },
+  "gearcpu_crystal": {
+   "size": [
+    0.3,
+    0.2598,
+    0.55
+   ],
+   "center": [
+    0.0,
+    1.72,
+    0.025
+   ],
+   "tris": 44,
+   "hash": "107117f92c3a"
+  },
+  "gearcpu_beam": {
+   "size": [
+    0.49,
+    0.49,
+    0.05
+   ],
+   "center": [
+    0.0,
+    1.72,
+    0.25
+   ],
+   "tris": 160,
+   "hash": "5b7e0db237a7"
+  },
+  "gearcpu_clear": {
+   "size": [
+    0.48,
+    0.48,
+    0.64
+   ],
+   "center": [
+    0.0,
+    1.72,
+    -0.03
+   ],
+   "tris": 92,
+   "hash": "9bbc9723d564"
+  }
+ },
+ "GearGPU": {
+  "geargpu_dark": {
+   "size": [
+    1.24,
+    0.58,
+    0.2
+   ],
+   "center": [
+    0.0,
+    1.0,
+    -0.35
+   ],
+   "tris": 60,
+   "hash": "66bf60fe2db1"
+  },
+  "geargpu_white": {
+   "size": [
+    1.3,
+    0.69,
+    0.12
+   ],
+   "center": [
+    0.0,
+    1.005,
+    -0.42
+   ],
+   "tris": 120,
+   "hash": "6d8fcec11b7f"
+  },
+  "geargpu_neon": {
+   "size": [
+    1.18,
+    0.56,
+    0.06
+   ],
+   "center": [
+    0.0,
+    1.0,
+    -0.47
+   ],
+   "tris": 320,
+   "hash": "d2d069a43195"
+  },
+  "geargpu_metal": {
+   "size": [
+    1.0443,
+    0.4352,
+    0.06
+   ],
+   "center": [
+    0.0028,
+    1.0,
+    -0.47
+   ],
+   "tris": 240,
+   "hash": "b113ea857df2"
+  }
+ },
+ "GearCoolingTank": {
+  "gearcoolingtank_white": {
+   "size": [
+    3.6,
+    8.4,
+    3.6
+   ],
+   "center": [
+    0.0,
+    4.2,
+    -0.0
+   ],
+   "tris": 376,
+   "hash": "6fcb26dd8b0c"
+  },
+  "gearcoolingtank_clear": {
+   "size": [
+    2.7,
+    6.5,
+    2.7
+   ],
+   "center": [
+    0.0,
+    4.2,
+    -0.0
+   ],
+   "tris": 76,
+   "hash": "c8ca7544d399"
+  },
+  "gearcoolingtank_neon": {
+   "size": [
+    3.36,
+    6.4955,
+    3.3416
+   ],
+   "center": [
+    0.0,
+    4.0477,
+    -0.0
+   ],
+   "tris": 716,
+   "hash": "93448b7fbcfb"
+  },
+  "gearcoolingtank_beam": {
+   "size": [
+    0.8861,
+    4.4867,
+    1.0219
+   ],
+   "center": [
+    0.0961,
+    4.3381,
+    -0.0133
+   ],
+   "tris": 220,
+   "hash": "c69ff3a85aa8"
+  },
+  "gearcoolingtank_metal": {
+   "size": [
+    4.2075,
+    7.447,
+    0.24
+   ],
+   "center": [
+    0.0,
+    4.15,
+    -0.0
+   ],
+   "tris": 88,
+   "hash": "a870f4d0471d"
+  }
+ },
+ "GearCPUColumn": {
+  "gearcpucolumn_white": {
+   "size": [
+    3.8,
+    8.3,
+    3.7613
+   ],
+   "center": [
+    0.0,
+    4.15,
+    -0.0
+   ],
+   "tris": 388,
+   "hash": "ac7b511cff83"
+  },
+  "gearcpucolumn_crystal": {
+   "size": [
+    2.7527,
+    5.9515,
+    2.8097
+   ],
+   "center": [
+    0.0,
+    4.1243,
+    -0.0
+   ],
+   "tris": 212,
+   "hash": "705cfc254a98"
+  },
+  "gearcpucolumn_copper": {
+   "size": [
+    2.8322,
+    3.346,
+    2.7738
+   ],
+   "center": [
+    0.0,
+    4.3,
+    -0.0
+   ],
+   "tris": 432,
+   "hash": "2fa98c7bc42a"
+  },
+  "gearcpucolumn_neon": {
+   "size": [
+    3.0896,
+    3.3231,
+    3.0259
+   ],
+   "center": [
+    0.0,
+    4.3,
+    -0.0
+   ],
+   "tris": 324,
+   "hash": "1bc9a76e4097"
+  },
+  "gearcpucolumn_metal": {
+   "size": [
+    3.1635,
+    7.6197,
+    2.7866
+   ],
+   "center": [
+    0.0206,
+    4.1028,
+    0.4128
+   ],
+   "tris": 108,
+   "hash": "d57c8e66bae7"
+  }
+ },
+ "GearServer": {
+  "gearserver_white": {
+   "size": [
+    3.4,
+    7.6,
+    2.4
+   ],
+   "center": [
+    0.0,
+    3.8,
+    -0.0
+   ],
+   "tris": 304,
+   "hash": "14a4948e5534"
+  },
+  "gearserver_neon": {
+   "size": [
+    2.9,
+    6.6,
+    0.315
+   ],
+   "center": [
+    0.0,
+    3.8,
+    -0.9725
+   ],
+   "tris": 132,
+   "hash": "ec8841333010"
+  },
+  "gearserver_dark": {
+   "size": [
+    2.9,
+    6.9,
+    1.91
+   ],
+   "center": [
+    0.0,
+    3.8,
+    0.095
+   ],
+   "tris": 168,
+   "hash": "6563fd13e01e"
+  },
+  "gearserver_metal": {
+   "size": [
+    2.7,
+    6.32,
+    0.2
+   ],
+   "center": [
+    0.0,
+    3.73,
+    -0.72
+   ],
+   "tris": 108,
+   "hash": "c44b72f569ad"
+  },
+  "gearserver_beam": {
+   "size": [
+    0.92,
+    5.85,
+    0.05
+   ],
+   "center": [
+    -0.75,
+    3.83,
+    -0.84
+   ],
+   "tris": 480,
+   "hash": "6a254480a3d0"
+  }
+ },
+ "StudioDesk": {
+  "studiodesk_white": {
+   "size": [
+    7.0,
+    3.5576,
+    3.2
+   ],
+   "center": [
+    0.0,
+    1.8212,
+    -0.0
+   ],
+   "tris": 508,
+   "hash": "4780c9f366c6"
+  },
+  "studiodesk_neon": {
+   "size": [
+    7.0003,
+    0.09,
+    0.84
+   ],
+   "center": [
+    0.0,
+    3.33,
+    -1.205
+   ],
+   "tris": 148,
+   "hash": "b845345c6c3e"
+  },
+  "studiodesk_metal": {
+   "size": [
+    6.5,
+    0.14,
+    2.7
+   ],
+   "center": [
+    0.0,
+    0.07,
+    -0.0
+   ],
+   "tris": 184,
+   "hash": "baeaa30b2d14"
+  },
+  "studiodesk_wood": {
+   "size": [
+    5.0,
+    1.5,
+    0.12
+   ],
+   "center": [
+    0.0,
+    2.4,
+    1.1
+   ],
+   "tris": 60,
+   "hash": "d15259aedb7a"
+  },
+  "studiodesk_dark": {
+   "size": [
+    2.9,
+    0.03,
+    1.0
+   ],
+   "center": [
+    0.0,
+    3.61,
+    -0.35
+   ],
+   "tris": 60,
+   "hash": "72d6312890f6"
+  }
+ },
+ "StudioChair": {
+  "studiochair_fabric": {
+   "size": [
+    2.0,
+    3.2423,
+    2.3589
+   ],
+   "center": [
+    0.0,
+    3.0712,
+    0.1795
+   ],
+   "tris": 412,
+   "hash": "efbd3628f887"
+  },
+  "studiochair_white": {
+   "size": [
+    2.7012,
+    3.1545,
+    1.9411
+   ],
+   "center": [
+    0.0,
+    3.2355,
+    0.5585
+   ],
+   "tris": 384,
+   "hash": "231f6a91d1f8"
+  },
+  "studiochair_neon": {
+   "size": [
+    2.176,
+    3.1368,
+    0.8893
+   ],
+   "center": [
+    -0.002,
+    3.262,
+    1.0351
+   ],
+   "tris": 148,
+   "hash": "ccc359daff71"
+  },
+  "studiochair_metal": {
+   "size": [
+    1.8576,
+    1.3644,
+    1.7833
+   ],
+   "center": [
+    0.0014,
+    0.8178,
+    -0.0749
+   ],
+   "tris": 116,
+   "hash": "8a1cf318d46b"
+  },
+  "studiochair_dark": {
+   "size": [
+    2.0394,
+    0.26,
+    1.9475
+   ],
+   "center": [
+    0.0042,
+    0.13,
+    -0.0868
+   ],
+   "tris": 100,
+   "hash": "a098d40a0c8d"
+  }
+ },
+ "StudioSofa": {
+  "studiosofa_white": {
+   "size": [
+    9.1804,
+    3.1,
+    3.912
+   ],
+   "center": [
+    0.0,
+    1.7,
+    -0.256
+   ],
+   "tris": 474,
+   "hash": "f83ed7dc435c"
+  },
+  "studiosofa_fabric": {
+   "size": [
+    8.7736,
+    2.35,
+    3.6841
+   ],
+   "center": [
+    0.0,
+    1.975,
+    -0.492
+   ],
+   "tris": 370,
+   "hash": "6d616f1fe439"
+  },
+  "studiosofa_neon": {
+   "size": [
+    5.8078,
+    0.1,
+    1.0129
+   ],
+   "center": [
+    0.0,
+    0.1,
+    -1.7064
+   ],
+   "tris": 100,
+   "hash": "ab2ee42e28a4"
+  }
+ },
+ "StudioArcade": {
+  "studioarcade_dark": {
+   "size": [
+    2.84,
+    6.5,
+    2.95
+   ],
+   "center": [
+    0.0,
+    3.25,
+    -0.075
+   ],
+   "tris": 72,
+   "hash": "2a2352456250"
+  },
+  "studioarcade_neon": {
+   "size": [
+    2.94,
+    6.5838,
+    3.0352
+   ],
+   "center": [
+    0.0,
+    3.2559,
+    -0.0678
+   ],
+   "tris": 180,
+   "hash": "ab518bb3e021"
+  },
+  "studioarcade_white": {
+   "size": [
+    2.5,
+    6.305,
+    2.773
+   ],
+   "center": [
+    0.0,
+    3.2662,
+    -0.0882
+   ],
+   "tris": 36,
+   "hash": "43f6f0f8fffe"
+  },
+  "studioarcade_screen": {
+   "size": [
+    2.1,
+    1.5953,
+    0.471
+   ],
+   "center": [
+    0.0,
+    4.25,
+    -0.42
+   ],
+   "tris": 60,
+   "hash": "cab79964ff92"
+  },
+  "studioarcade_beam": {
+   "size": [
+    2.2,
+    3.18,
+    0.9749
+   ],
+   "center": [
+    0.0,
+    4.61,
+    -0.8076
+   ],
+   "tris": 276,
+   "hash": "76d518f3d415"
+  },
+  "studioarcade_metal": {
+   "size": [
+    1.05,
+    2.6,
+    0.28
+   ],
+   "center": [
+    -0.125,
+    2.15,
+    -1.19
+   ],
+   "tris": 88,
+   "hash": "694d24849e6c"
+  }
+ },
+ "StudioVending": {
+  "studiovending_white": {
+   "size": [
+    3.2,
+    6.5,
+    2.65
+   ],
+   "center": [
+    0.0,
+    3.25,
+    0.025
+   ],
+   "tris": 1276,
+   "hash": "26359c9725c7"
+  },
+  "studiovending_clear": {
+   "size": [
+    2.8,
+    4.5,
+    0.08
+   ],
+   "center": [
+    0.0,
+    3.65,
+    -1.1
+   ],
+   "tris": 12,
+   "hash": "c11101f34d3d"
+  },
+  "studiovending_metal": {
+   "size": [
+    2.7,
+    3.36,
+    1.6
+   ],
+   "center": [
+    0.0,
+    3.2,
+    -0.0
+   ],
+   "tris": 48,
+   "hash": "b33f30686e25"
+  },
+  "studiovending_neon": {
+   "size": [
+    2.6,
+    4.735,
+    0.505
+   ],
+   "center": [
+    0.0,
+    3.8925,
+    -1.0775
+   ],
+   "tris": 60,
+   "hash": "caed7b74ab41"
+  },
+  "studiovending_dark": {
+   "size": [
+    1.8,
+    0.5,
+    0.1
+   ],
+   "center": [
+    -0.4,
+    0.75,
+    -1.3
+   ],
+   "tris": 60,
+   "hash": "a930aac569ad"
+  }
+ },
+ "StudioTable": {
+  "studiotable_white": {
+   "size": [
+    12.0,
+    3.02,
+    5.2
+   ],
+   "center": [
+    0.0,
+    1.51,
+    -0.0
+   ],
+   "tris": 708,
+   "hash": "56db6d3e9e3f"
+  },
+  "studiotable_neon": {
+   "size": [
+    11.74,
+    0.4179,
+    5.144
+   ],
+   "center": [
+    0.0,
+    2.9057,
+    -0.0
+   ],
+   "tris": 360,
+   "hash": "91755819cf06"
+  },
+  "studiotable_dark": {
+   "size": [
+    1.8,
+    0.05,
+    1.8
+   ],
+   "center": [
+    0.0,
+    3.035,
+    -0.0
+   ],
+   "tris": 92,
+   "hash": "b0dc8fe7a40e"
+  },
+  "studiotable_screen": {
+   "size": [
+    8.3784,
+    0.05,
+    3.5639
+   ],
+   "center": [
+    -0.1,
+    3.05,
+    0.0058
+   ],
+   "tris": 240,
+   "hash": "a04af3065926"
+  },
+  "studiotable_beam": {
+   "size": [
+    7.9028,
+    0.02,
+    2.7584
+   ],
+   "center": [
+    -0.1,
+    3.09,
+    -0.0015
+   ],
+   "tris": 48,
+   "hash": "45ccc9c938e3"
+  }
+ },
+ "StudioShelf": {
+  "studioshelf_white": {
+   "size": [
+    16.1,
+    9.025,
+    1.7
+   ],
+   "center": [
+    0.0,
+    4.5125,
+    -0.0
+   ],
+   "tris": 420,
+   "hash": "931dcd09b7f9"
+  },
+  "studioshelf_neon": {
+   "size": [
+    15.4,
+    5.78,
+    0.08
+   ],
+   "center": [
+    0.0,
+    5.87,
+    0.45
+   ],
+   "tris": 36,
+   "hash": "3f63504f17f2"
+  },
+  "studioshelf_copper": {
+   "size": [
+    13.6737,
+    1.6875,
+    1.2868
+   ],
+   "center": [
+    0.0132,
+    1.2738,
+    -0.05
+   ],
+   "tris": 860,
+   "hash": "6ad70ed320d0"
+  },
+  "studioshelf_crystal": {
+   "size": [
+    11.24,
+    2.25,
+    0.9093
+   ],
+   "center": [
+    0.0,
+    4.475,
+    -0.1
+   ],
+   "tris": 132,
+   "hash": "938eb3552aa4"
+  }
+ },
+ "RoomRib": {
+  "roomrib_white": {
+   "size": [
+    62.5995,
+    27.6718,
+    1.8
+   ],
+   "center": [
+    0.0,
+    13.8141,
+    -0.0
+   ],
+   "tris": 396,
+   "hash": "189e2a15df16"
+  },
+  "roomrib_neon": {
+   "size": [
+    59.4742,
+    26.2497,
+    0.2283
+   ],
+   "center": [
+    0.0,
+    13.1237,
+    -0.0
+   ],
+   "tris": 406,
+   "hash": "74c02d1685c4"
+  }
+ },
+ "RoomRing": {
+  "roomring_white": {
+   "size": [
+    15.24,
+    0.504,
+    15.2028
+   ],
+   "center": [
+    0.0,
+    0.0,
+    -0.0181
+   ],
+   "tris": 384,
+   "hash": "ff5c5099c17b"
+  },
+  "roomring_neon": {
+   "size": [
+    13.76,
+    0.2473,
+    13.76
+   ],
+   "center": [
+    0.0,
+    -0.12,
+    -0.0
+   ],
+   "tris": 560,
+   "hash": "4b20fe8ac792"
+  },
+  "roomring_metal": {
+   "size": [
+    10.9082,
+    3.2476,
+    12.5748
+   ],
+   "center": [
+    1.7982,
+    1.8,
+    -0.0041
+   ],
+   "tris": 48,
+   "hash": "54592a0e8981"
+  }
+ },
+ "HeartPlinth": {
+  "heartplinth_white": {
+   "size": [
+    8.9,
+    2.0,
+    8.9
+   ],
+   "center": [
+    0.0,
+    1.0,
+    -0.0
+   ],
+   "tris": 892,
+   "hash": "f97485158df6"
+  },
+  "heartplinth_neon": {
+   "size": [
+    8.64,
+    1.61,
+    8.64
+   ],
+   "center": [
+    0.0,
+    1.255,
+    -0.0
+   ],
+   "tris": 832,
+   "hash": "f0b30b96e575"
+  },
+  "heartplinth_dark": {
+   "size": [
+    6.4,
+    0.05,
+    6.4
+   ],
+   "center": [
+    0.0,
+    2.015,
+    -0.0
+   ],
+   "tris": 156,
+   "hash": "9abbfd9e9ab7"
+  },
+  "heartplinth_metal": {
+   "size": [
+    6.36,
+    0.5,
+    6.36
+   ],
+   "center": [
+    0.0,
+    1.2,
+    -0.0
+   ],
+   "tris": 144,
+   "hash": "4efb79d61978"
+  }
+ },
+ "ServerGlass": {
+  "serverglass_clear": {
+   "size": [
+    12.87,
+    11.9,
+    20.77
+   ],
+   "center": [
+    0.135,
+    6.35,
+    -0.085
+   ],
+   "tris": 300,
+   "hash": "e36eb1e75255"
+  },
+  "serverglass_white": {
+   "size": [
+    13.25,
+    12.6,
+    21.25
+   ],
+   "center": [
+    0.175,
+    6.3,
+    -0.075
+   ],
+   "tris": 1716,
+   "hash": "5e00d6e9bb5f"
+  },
+  "serverglass_neon": {
+   "size": [
+    12.89,
+    11.17,
+    20.55
+   ],
+   "center": [
+    0.345,
+    5.985,
+    -0.175
+   ],
+   "tris": 160,
+   "hash": "970c503f8c41"
+  }
+ },
+ "CoreNovaForge": {
+  "corenovaforge_copper": {
+   "size": [
+    6.5775,
+    7.9333,
+    6.2694
+   ],
+   "center": [
+    0.2887,
+    3.8719,
+    -0.0114
+   ],
+   "tris": 1224,
+   "hash": "d6de1a69e954"
+  },
+  "corenovaforge_beam": {
+   "size": [
+    4.7,
+    0.25,
+    4.7
+   ],
+   "center": [
+    0.0,
+    2.825,
+    -0.0
+   ],
+   "tris": 108,
+   "hash": "5e5b725a5fd0"
+  },
+  "corenovaforge_pulse_beam": {
+   "size": [
+    3.5069,
+    4.0749,
+    3.685
+   ],
+   "center": [
+    -0.3698,
+    5.6483,
+    -0.1961
+   ],
+   "tris": 606,
+   "hash": "08e3755efce2"
+  },
+  "corenovaforge_clear": {
+   "size": [
+    6.0,
+    4.2,
+    6.0
+   ],
+   "center": [
+    0.0,
+    5.6,
+    -0.0
+   ],
+   "tris": 316,
+   "hash": "59648128355c"
+  },
+  "corenovaforge_spin1_copper": {
+   "size": [
+    6.9,
+    2.924,
+    6.3035
+   ],
+   "center": [
+    0.0,
+    5.6,
+    -0.0
+   ],
+   "tris": 480,
+   "hash": "df597e7efd8d"
+  },
+  "corenovaforge_spin2_copper": {
+   "size": [
+    7.2887,
+    4.6102,
+    6.1109
+   ],
+   "center": [
+    0.0,
+    5.6,
+    -0.0
+   ],
+   "tris": 480,
+   "hash": "3b1420bac12f"
+  },
+  "corenovaforge_spin1_beam": {
+   "size": [
+    7.0041,
+    3.0651,
+    6.41
+   ],
+   "center": [
+    0.0,
+    5.6,
+    -0.0
+   ],
+   "tris": 160,
+   "hash": "78c60fbd09db"
+  }
+ },
+ "CorePixelHorizon": {
+  "corepixelhorizon_float1_beam": {
+   "size": [
+    7.47,
+    7.47,
+    0.9
+   ],
+   "center": [
+    0.0,
+    6.0,
+    -0.0
+   ],
+   "tris": 1764,
+   "hash": "76825457a202"
+  },
+  "corepixelhorizon_white": {
+   "size": [
+    7.68,
+    2.5,
+    7.68
+   ],
+   "center": [
+    0.0,
+    1.25,
+    -0.0
+   ],
+   "tris": 756,
+   "hash": "683d5caf4ebf"
+  },
+  "corepixelhorizon_float2_white": {
+   "size": [
+    7.86,
+    4.64,
+    2.46
+   ],
+   "center": [
+    -0.46,
+    6.69,
+    -0.1
+   ],
+   "tris": 216,
+   "hash": "9fb1c5fa60cc"
+  }
+ },
+ "CoreQuantumBricks": {
+  "corequantumbricks_metal": {
+   "size": [
+    4.4,
+    1.2,
+    3.8105
+   ],
+   "center": [
+    0.0,
+    0.6,
+    -0.0
+   ],
+   "tris": 44,
+   "hash": "fd719fafae74"
+  },
+  "corequantumbricks_float3_white": {
+   "size": [
+    7.2939,
+    8.4744,
+    6.1461
+   ],
+   "center": [
+    0.0,
+    5.2,
+    -0.0
+   ],
+   "tris": 480,
+   "hash": "2773e332d5da"
+  },
+  "corequantumbricks_float2_white": {
+   "size": [
+    5.4611,
+    5.6173,
+    4.9866
+   ],
+   "center": [
+    -0.6415,
+    5.5704,
+    0.5799
+   ],
+   "tris": 360,
+   "hash": "d19d0d0d9b4e"
+  },
+  "corequantumbricks_float1_white": {
+   "size": [
+    7.2939,
+    6.3582,
+    8.9148
+   ],
+   "center": [
+    0.0,
+    5.2,
+    -0.0
+   ],
+   "tris": 360,
+   "hash": "31e8d49c2f45"
+  },
+  "corequantumbricks_float4_white": {
+   "size": [
+    5.4611,
+    5.6173,
+    4.9866
+   ],
+   "center": [
+    0.6415,
+    4.8296,
+    -0.5799
+   ],
+   "tris": 360,
+   "hash": "44cc28241e4f"
+  },
+  "corequantumbricks_float4_neon": {
+   "size": [
+    2.3829,
+    3.5558,
+    0.8432
+   ],
+   "center": [
+    -0.6965,
+    5.6022,
+    1.3221
+   ],
+   "tris": 24,
+   "hash": "46e1cbcc919a"
+  },
+  "corequantumbricks_float3_neon": {
+   "size": [
+    3.776,
+    2.7514,
+    3.4873
+   ],
+   "center": [
+    0.0,
+    5.2,
+    -0.0
+   ],
+   "tris": 24,
+   "hash": "22cce358f0c0"
+  },
+  "corequantumbricks_float2_neon": {
+   "size": [
+    2.3829,
+    3.5558,
+    0.8432
+   ],
+   "center": [
+    0.6965,
+    4.7978,
+    -1.3221
+   ],
+   "tris": 24,
+   "hash": "1436ab62867d"
+  },
+  "corequantumbricks_pulse_neon": {
+   "size": [
+    1.6263,
+    1.8779,
+    1.9919
+   ],
+   "center": [
+    0.0,
+    5.2,
+    -0.0
+   ],
+   "tris": 12,
+   "hash": "0cab246b73f8"
+  }
+ },
+ "CoreNeonArcade": {
+  "coreneonarcade_dark": {
+   "size": [
+    3.4,
+    2.6,
+    3.4
+   ],
+   "center": [
+    0.0,
+    1.3,
+    -0.0
+   ],
+   "tris": 188,
+   "hash": "310ea2d3e61e"
+  },
+  "coreneonarcade_float1_white": {
+   "size": [
+    8.3355,
+    4.0684,
+    2.9412
+   ],
+   "center": [
+    0.0,
+    4.2095,
+    -0.6157
+   ],
+   "tris": 660,
+   "hash": "9f58d101ef96"
+  },
+  "coreneonarcade_float1_dark": {
+   "size": [
+    6.0796,
+    2.4369,
+    2.8542
+   ],
+   "center": [
+    0.0,
+    5.5734,
+    -0.4191
+   ],
+   "tris": 892,
+   "hash": "5df2ce7e56b0"
+  },
+  "coreneonarcade_float1_neon": {
+   "size": [
+    7.9489,
+    2.644,
+    2.2078
+   ],
+   "center": [
+    0.0,
+    4.8451,
+    -0.4657
+   ],
+   "tris": 1030,
+   "hash": "d6fe76b5f917"
+  },
+  "coreneonarcade_float1_beam": {
+   "size": [
+    1.54,
+    1.2997,
+    1.0757
+   ],
+   "center": [
+    -2.45,
+    5.9295,
+    -0.2716
+   ],
+   "tris": 496,
+   "hash": "85997facd695"
+  },
+  "coreneonarcade_float1_metal": {
+   "size": [
+    2.9,
+    0.623,
+    0.6403
+   ],
+   "center": [
+    0.0,
+    5.1131,
+    -1.1759
+   ],
+   "tris": 88,
+   "hash": "17846c295ae6"
+  },
+  "coreneonarcade_spin1_beam": {
+   "size": [
+    7.64,
+    1.18,
+    6.9479
+   ],
+   "center": [
+    0.0,
+    2.25,
+    -0.0
+   ],
+   "tris": 312,
+   "hash": "43cff3d67270"
+  }
+ },
+ "CoreSkylineGames": {
+  "coreskylinegames_float1_rock": {
+   "size": [
+    7.5743,
+    2.7151,
+    7.2472
+   ],
+   "center": [
+    0.0339,
+    2.4424,
+    -0.0236
+   ],
+   "tris": 332,
+   "hash": "7eff3fb1acde"
+  },
+  "coreskylinegames_float1_white": {
+   "size": [
+    7.5,
+    5.618,
+    7.5
+   ],
+   "center": [
+    0.0,
+    6.559,
+    -0.0
+   ],
+   "tris": 452,
+   "hash": "670aecd15a4b"
+  },
+  "coreskylinegames_float1_green": {
+   "size": [
+    6.7393,
+    0.2511,
+    6.7005
+   ],
+   "center": [
+    -0.0003,
+    3.96,
+    0.0197
+   ],
+   "tris": 240,
+   "hash": "3856273558de"
+  },
+  "coreskylinegames_float1_glass": {
+   "size": [
+    5.3291,
+    4.6,
+    5.4017
+   ],
+   "center": [
+    0.0486,
+    6.24,
+    0.0121
+   ],
+   "tris": 1008,
+   "hash": "cbbf2f9db135"
+  },
+  "coreskylinegames_float1_neon": {
+   "size": [
+    5.3987,
+    4.1018,
+    5.4768
+   ],
+   "center": [
+    0.0486,
+    6.0551,
+    0.0149
+   ],
+   "tris": 2700,
+   "hash": "f9f8fa37b263"
+  },
+  "coreskylinegames_spin1_beam": {
+   "size": [
+    6.18,
+    0.84,
+    6.18
+   ],
+   "center": [
+    0.0,
+    5.95,
+    -0.0
+   ],
+   "tris": 240,
+   "hash": "4c6bcdc9d3fc"
+  },
+  "coreskylinegames_spin2_white": {
+   "size": [
+    6.6224,
+    1.92,
+    6.7896
+   ],
+   "center": [
+    0.9571,
+    7.34,
+    0.0151
+   ],
+   "tris": 120,
+   "hash": "abbf133313d3"
+  },
+  "coreskylinegames_neon": {
+   "size": [
+    0.24,
+    1.6,
+    0.24
+   ],
+   "center": [
+    0.0,
+    0.8,
+    -0.0
+   ],
+   "tris": 28,
+   "hash": "1df4e62a74d2"
+  }
+ },
+ "CoreByteTitans": {
+  "corebytetitans_white": {
+   "size": [
+    8.0781,
+    6.9,
+    2.9
+   ],
+   "center": [
+    0.0,
+    4.15,
+    -0.0
+   ],
+   "tris": 680,
+   "hash": "b8a43132c18a"
+  },
+  "corebytetitans_metal": {
+   "size": [
+    8.2,
+    8.5075,
+    2.8451
+   ],
+   "center": [
+    0.0,
+    4.2537,
+    -0.1226
+   ],
+   "tris": 952,
+   "hash": "18434fd3bc4e"
+  },
+  "corebytetitans_dark": {
+   "size": [
+    3.1858,
+    5.0266,
+    2.29
+   ],
+   "center": [
+    0.0,
+    4.0617,
+    -0.275
+   ],
+   "tris": 1220,
+   "hash": "2ba56ddbe11e"
+  },
+  "corebytetitans_neon": {
+   "size": [
+    7.6331,
+    6.6,
+    2.34
+   ],
+   "center": [
+    0.0,
+    5.38,
+    -0.35
+   ],
+   "tris": 540,
+   "hash": "e455fe421849"
+  },
+  "corebytetitans_pulse_neon": {
+   "size": [
+    1.9123,
+    0.2252,
+    0.305
+   ],
+   "center": [
+    0.0,
+    6.15,
+    -1.4475
+   ],
+   "tris": 32,
+   "hash": "7d0971a05c16"
+  }
+ },
+ "CoreEchoLabs": {
+  "coreecholabs_dark": {
+   "size": [
+    3.0,
+    9.1,
+    3.0
+   ],
+   "center": [
+    0.0,
+    4.55,
+    -0.0
+   ],
+   "tris": 336,
+   "hash": "1ff27988fa57"
+  },
+  "coreecholabs_float1_white": {
+   "size": [
+    6.2039,
+    7.4473,
+    6.2039
+   ],
+   "center": [
+    0.0,
+    5.0,
+    -0.0
+   ],
+   "tris": 720,
+   "hash": "c1e04e32d5c7"
+  },
+  "coreecholabs_float2_neon": {
+   "size": [
+    2.3198,
+    0.1427,
+    2.3058
+   ],
+   "center": [
+    0.0,
+    2.0,
+    0.007
+   ],
+   "tris": 240,
+   "hash": "9c088ba267e8"
+  },
+  "coreecholabs_float3_white": {
+   "size": [
+    6.3483,
+    2.6473,
+    6.3483
+   ],
+   "center": [
+    0.0,
+    3.8,
+    -0.0
+   ],
+   "tris": 640,
+   "hash": "06474892d3ba"
+  },
+  "coreecholabs_float4_white": {
+   "size": [
+    5.1006,
+    5.0473,
+    5.1006
+   ],
+   "center": [
+    0.0,
+    5.6,
+    -0.0
+   ],
+   "tris": 640,
+   "hash": "2c4b392b8c52"
+  },
+  "coreecholabs_float1_neon": {
+   "size": [
+    4.0492,
+    0.1427,
+    4.0492
+   ],
+   "center": [
+    0.0,
+    3.8,
+    -0.0
+   ],
+   "tris": 400,
+   "hash": "e76cb186ad97"
+  },
+  "coreecholabs_float2_white": {
+   "size": [
+    6.6625,
+    2.6473,
+    6.6625
+   ],
+   "center": [
+    0.0,
+    5.6,
+    -0.0
+   ],
+   "tris": 640,
+   "hash": "474fbdea38c3"
+  },
+  "coreecholabs_float4_neon": {
+   "size": [
+    5.291,
+    0.1427,
+    5.291
+   ],
+   "center": [
+    0.0,
+    5.6,
+    -0.0
+   ],
+   "tris": 400,
+   "hash": "ad36f4ab988e"
+  },
+  "coreecholabs_float3_neon": {
+   "size": [
+    3.5907,
+    0.1427,
+    3.5907
+   ],
+   "center": [
+    0.0,
+    7.4,
+    -0.0
+   ],
+   "tris": 400,
+   "hash": "00efae103894"
+  },
+  "coreecholabs_pulse_neon": {
+   "size": [
+    1.4266,
+    1.5,
+    1.5
+   ],
+   "center": [
+    0.0,
+    5.0,
+    -0.0
+   ],
+   "tris": 80,
+   "hash": "60b3460d722f"
+  },
+  "coreecholabs_metal": {
+   "size": [
+    0.7701,
+    8.0,
+    0.8699
+   ],
+   "center": [
+    0.1125,
+    4.8,
+    -0.0048
+   ],
+   "tris": 48,
+   "hash": "44583e81e3b5"
+  }
+ },
+ "CoreLumenWorks": {
+  "corelumenworks_copper": {
+   "size": [
+    3.2,
+    3.4,
+    3.2
+   ],
+   "center": [
+    0.0,
+    1.7,
+    -0.0
+   ],
+   "tris": 284,
+   "hash": "84cf14124b7f"
+  },
+  "corelumenworks_green": {
+   "size": [
+    3.5021,
+    1.0206,
+    3.6702
+   ],
+   "center": [
+    0.3432,
+    1.3878,
+    -0.1742
+   ],
+   "tris": 468,
+   "hash": "3bcc0326815a"
+  },
+  "corelumenworks_white": {
+   "size": [
+    7.5045,
+    2.2005,
+    7.5045
+   ],
+   "center": [
+    0.0,
+    4.261,
+    -0.0
+   ],
+   "tris": 1408,
+   "hash": "a5f845c95d54"
+  },
+  "corelumenworks_beam": {
+   "size": [
+    7.4421,
+    3.1897,
+    7.4421
+   ],
+   "center": [
+    0.0,
+    4.8551,
+    -0.0
+   ],
+   "tris": 652,
+   "hash": "d1eb31fc3aa3"
+  },
+  "corelumenworks_spin1_white": {
+   "size": [
+    4.8285,
+    3.1537,
+    4.8285
+   ],
+   "center": [
+    0.0,
+    4.8464,
+    -0.0
+   ],
+   "tris": 1408,
+   "hash": "b99e68f83a34"
+  },
+  "corelumenworks_spin1_beam": {
+   "size": [
+    4.3102,
+    3.1342,
+    4.3102
+   ],
+   "center": [
+    0.0,
+    4.934,
+    -0.0
+   ],
+   "tris": 400,
+   "hash": "ca9b399903e0"
+  },
+  "corelumenworks_float1_white": {
+   "size": [
+    2.7919,
+    3.1297,
+    2.8151
+   ],
+   "center": [
+    0.0,
+    4.9478,
+    -0.0
+   ],
+   "tris": 1056,
+   "hash": "60dc1a8a0f9d"
+  },
+  "corelumenworks_pulse_beam": {
+   "size": [
+    1.3695,
+    1.44,
+    1.44
+   ],
+   "center": [
+    0.0,
+    5.0,
+    -0.0
+   ],
+   "tris": 80,
+   "hash": "e1151eebe6e1"
+  }
+ },
+ "CoreOrbitStudio": {
+  "coreorbitstudio_metal": {
+   "size": [
+    3.0,
+    3.8,
+    3.0
+   ],
+   "center": [
+    0.0,
+    1.9,
+    -0.0
+   ],
+   "tris": 188,
+   "hash": "6d349c62b72f"
+  },
+  "coreorbitstudio_pulse_beam": {
+   "size": [
+    2.1104,
+    2.1055,
+    2.1018
+   ],
+   "center": [
+    0.0048,
+    4.9844,
+    -0.0
+   ],
+   "tris": 320,
+   "hash": "9a76fd0a4f25"
+  },
+  "coreorbitstudio_spin1_metal": {
+   "size": [
+    3.47,
+    0.6593,
+    3.4173
+   ],
+   "center": [
+    0.0,
+    5.0,
+    -0.0
+   ],
+   "tris": 448,
+   "hash": "67b44af1e0a2"
+  },
+  "coreorbitstudio_spin1_white": {
+   "size": [
+    0.4565,
+    0.48,
+    0.48
+   ],
+   "center": [
+    0.4547,
+    5.2844,
+    -1.6132
+   ],
+   "tris": 80,
+   "hash": "bde0a2ca338b"
+  },
+  "coreorbitstudio_spin2_metal": {
+   "size": [
+    4.7236,
+    1.3687,
+    4.6283
+   ],
+   "center": [
+    0.0,
+    5.0,
+    -0.0
+   ],
+   "tris": 448,
+   "hash": "348a55c4e2ab"
+  },
+  "coreorbitstudio_spin2_white": {
+   "size": [
+    0.9508,
+    0.76,
+    0.76
+   ],
+   "center": [
+    -2.0375,
+    5.5038,
+    0.7999
+   ],
+   "tris": 100,
+   "hash": "a2d6d9d00286"
+  },
+  "coreorbitstudio_spin3_metal": {
+   "size": [
+    6.1747,
+    2.236,
+    5.9631
+   ],
+   "center": [
+    0.0,
+    5.0,
+    -0.0
+   ],
+   "tris": 448,
+   "hash": "1e43a80d56df"
+  },
+  "coreorbitstudio_spin3_white": {
+   "size": [
+    1.1413,
+    1.2,
+    1.2
+   ],
+   "center": [
+    2.6399,
+    4.9298,
+    1.6236
+   ],
+   "tris": 80,
+   "hash": "21d1dc3df711"
+  },
+  "coreorbitstudio_spin3_beam": {
+   "size": [
+    2.3,
+    1.0798,
+    2.0308
+   ],
+   "center": [
+    2.6399,
+    4.9298,
+    1.6236
+   ],
+   "tris": 512,
+   "hash": "f2691cb28bc7"
+  },
+  "coreorbitstudio_spin4_metal": {
+   "size": [
+    7.3729,
+    2.2964,
+    7.628
+   ],
+   "center": [
+    0.0,
+    5.0,
+    -0.0
+   ],
+   "tris": 448,
+   "hash": "1d3390dd1d8d"
+  },
+  "coreorbitstudio_spin4_white": {
+   "size": [
+    0.7989,
+    0.84,
+    0.84
+   ],
+   "center": [
+    -0.0587,
+    4.5704,
+    -3.7752
+   ],
+   "tris": 80,
+   "hash": "f62f61114a7c"
+  },
+  "coreorbitstudio_spin4_beam": {
+   "size": [
+    0.8833,
+    0.3693,
+    0.94
+   ],
+   "center": [
+    -0.0587,
+    4.5704,
+    -3.7752
+   ],
+   "tris": 160,
+   "hash": "c1548b0e29e5"
+  },
+  "coreorbitstudio_spin3_rock": {
+   "size": [
+    5.3579,
+    2.0722,
+    5.4716
+   ],
+   "center": [
+    -0.1385,
+    5.0228,
+    0.0263
+   ],
+   "tris": 520,
+   "hash": "244efbea8281"
+  }
+ },
+ "CoreVertexDynamics": {
+  "corevertexdynamics_white": {
+   "size": [
+    3.618,
+    1.7,
+    3.8042
+   ],
+   "center": [
+    0.191,
+    0.85,
+    -0.0
+   ],
+   "tris": 26,
+   "hash": "a14ec95ec655"
+  },
+  "corevertexdynamics_spin1_crystal": {
+   "size": [
+    3.473,
+    3.2096,
+    3.4719
+   ],
+   "center": [
+    -0.0235,
+    5.2118,
+    -0.061
+   ],
+   "tris": 120,
+   "hash": "fc3f6696f0b1"
+  },
+  "corevertexdynamics_pulse_beam": {
+   "size": [
+    1.5205,
+    1.7,
+    1.4461
+   ],
+   "center": [
+    0.0,
+    5.2,
+    -0.0
+   ],
+   "tris": 20,
+   "hash": "4d6a0a0f1698"
+  },
+  "corevertexdynamics_spin2_beam": {
+   "size": [
+    5.7976,
+    5.8292,
+    5.7844
+   ],
+   "center": [
+    0.0,
+    5.2,
+    -0.0
+   ],
+   "tris": 240,
+   "hash": "248a9dc2554a"
+  },
+  "corevertexdynamics_spin2_metal": {
+   "size": [
+    5.6392,
+    5.6392,
+    5.6392
+   ],
+   "center": [
+    0.0,
+    5.2,
+    -0.0
+   ],
+   "tris": 360,
+   "hash": "2135aa1fc515"
+  },
+  "corevertexdynamics_float1_crystal": {
+   "size": [
+    7.0083,
+    1.9117,
+    6.7593
+   ],
+   "center": [
+    0.1958,
+    1.729,
+    -0.0353
+   ],
+   "tris": 56,
+   "hash": "6e927062943f"
+  },
+  "corevertexdynamics_float2_crystal": {
+   "size": [
+    5.6716,
+    1.35,
+    6.8988
+   ],
+   "center": [
+    -0.3953,
+    1.6657,
+    0.6528
+   ],
+   "tris": 42,
+   "hash": "c57e95f80b80"
+  }
+ },
+ "CoreCyberNest": {
+  "corecybernest_trunk": {
+   "size": [
+    6.0881,
+    5.259,
+    6.1439
+   ],
+   "center": [
+    -0.1771,
+    2.401,
+    -0.1283
+   ],
+   "tris": 1354,
+   "hash": "ebf56333a1e6"
+  },
+  "corecybernest_wood": {
+   "size": [
+    5.3117,
+    2.0805,
+    5.523
+   ],
+   "center": [
+    0.0183,
+    3.3402,
+    -0.0415
+   ],
+   "tris": 1044,
+   "hash": "dd155edcd45f"
+  },
+  "corecybernest_neon": {
+   "size": [
+    5.344,
+    1.5192,
+    5.125
+   ],
+   "center": [
+    0.0356,
+    3.485,
+    0.0005
+   ],
+   "tris": 340,
+   "hash": "80e0af79cffb"
+  },
+  "corecybernest_pulse_beam": {
+   "size": [
+    2.5,
+    3.35,
+    2.4746
+   ],
+   "center": [
+    0.0,
+    4.575,
+    -0.0
+   ],
+   "tris": 304,
+   "hash": "fc2bd83124ae"
+  },
+  "corecybernest_metal": {
+   "size": [
+    2.4327,
+    2.89,
+    2.4327
+   ],
+   "center": [
+    0.0,
+    4.5743,
+    -0.0
+   ],
+   "tris": 144,
+   "hash": "d075713760a1"
+  },
+  "corecybernest_green": {
+   "size": [
+    6.1674,
+    3.6934,
+    6.3981
+   ],
+   "center": [
+    0.1733,
+    3.3433,
+    -0.2951
+   ],
+   "tris": 1320,
+   "hash": "c3ffc9b8b507"
+  }
+ },
+ "CorePrismInteractive": {
+  "coreprisminteractive_white": {
+   "size": [
+    3.8,
+    1.8,
+    3.8
+   ],
+   "center": [
+    0.0,
+    0.9,
+    -0.0
+   ],
+   "tris": 220,
+   "hash": "f41fa0fc9420"
+  },
+  "coreprisminteractive_clear": {
+   "size": [
+    4.3301,
+    3.75,
+    2.0
+   ],
+   "center": [
+    0.0,
+    5.625,
+    -0.0
+   ],
+   "tris": 20,
+   "hash": "34eba6356ec5"
+  },
+  "coreprisminteractive_crystal": {
+   "size": [
+    2.5981,
+    2.25,
+    1.2
+   ],
+   "center": [
+    0.0,
+    5.375,
+    -0.0
+   ],
+   "tris": 20,
+   "hash": "38e5f8b30715"
+  },
+  "coreprisminteractive_metal": {
+   "size": [
+    4.64,
+    5.9529,
+    2.08
+   ],
+   "center": [
+    0.0,
+    4.6765,
+    -0.0
+   ],
+   "tris": 208,
+   "hash": "22ad2376ebf7"
+  },
+  "coreprisminteractive_beam": {
+   "size": [
+    8.1552,
+    3.4064,
+    0.4
+   ],
+   "center": [
+    0.0306,
+    4.168,
+    -0.0
+   ],
+   "tris": 156,
+   "hash": "12331c2059fa"
+  },
+  "coreprisminteractive_spin1_crystal": {
+   "size": [
+    7.32,
+    1.0,
+    6.409
+   ],
+   "center": [
+    0.0,
+    8.1,
+    -0.0
+   ],
+   "tris": 120,
+   "hash": "a3e175cd1aed"
+  },
+  "coreprisminteractive_spin1_beam": {
+   "size": [
+    6.86,
+    0.052,
+    6.86
+   ],
+   "center": [
+    0.0,
+    8.1,
+    -0.0
+   ],
+   "tris": 288,
+   "hash": "aeac1ce3f0bc"
+  }
  }
 }
