@@ -12,6 +12,7 @@ local DevOS = ReplicatedStorage:WaitForChild("AI_CORE_Shared"):WaitForChild("Dev
 local AppRegistry = require(DevOS:WaitForChild("AppRegistry"))
 local WindowManager = require(DevOS:WaitForChild("WindowManager"))
 local UITheme = require(ReplicatedStorage.AI_CORE_Shared:WaitForChild("UITheme"))
+local CreateScreen = require(ReplicatedStorage.AI_CORE_Shared:WaitForChild("CreateScreen"))
 
 local function setup()
 	local registry = AppRegistry.new()
@@ -154,6 +155,45 @@ return function()
 		ok(not pcall(registry.register, { id = "bad" }), "app incomplète refusée")
 		task.wait() -- les BindableEvent sont différés
 		eq(fired, 1, "changed déclenché")
+	end)
+
+	T:test("CreateScreen : six images, le reste à la demande, tout se bloque pendant l'envoi", function()
+		local frame = Instance.new("Frame")
+		frame.Size = UDim2.fromOffset(900, 600)
+		local function cards()
+			local n = 0
+			for _, d in ipairs(frame:GetDescendants()) do
+				if d:IsA("GuiButton") and d.Name:sub(1, 5) == "Idea_" then
+					n += 1
+				end
+			end
+			return n
+		end
+		local function find(name)
+			return frame:FindFirstChild(name, true)
+		end
+		local screen = CreateScreen.mount(frame, { onPick = function() end })
+		eq(cards(), 6, "les six grandes images")
+		ok(find("Surprise"), "Surprends-moi")
+		ok(find("More"), "Plus d'idées")
+		ok(find("Idea") and find("Idea"):IsA("TextBox"), "champ d'une ligne")
+		eq(screen.first, find("Idea_obby"), "première image, pour la manette")
+		screen.setBusy(true)
+		eq(find("Idea_obby"):GetAttribute("Disabled"), true)
+		eq(find("Surprise"):GetAttribute("Disabled"), true)
+		screen.showMore(true)
+		eq(cards(), 23, "tous les genres")
+		eq(find("Idea_quiz"):GetAttribute("Disabled"), true, "bloquée aussi")
+		screen.setBusy(false)
+		eq(find("Idea_quiz"):GetAttribute("Disabled"), false)
+		screen.message("Raté")
+		eq(find("Message").Text, "Raté")
+		eq(find("Message").Visible, true)
+		screen.message(nil)
+		eq(find("Message").Visible, false)
+		screen.destroy()
+		eq(#frame:GetChildren(), 0, "rien ne reste")
+		frame:Destroy()
 	end)
 
 	return T

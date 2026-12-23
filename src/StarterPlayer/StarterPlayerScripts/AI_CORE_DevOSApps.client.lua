@@ -109,7 +109,7 @@ local GAME_TINTS = {
 	Color3.fromRGB(240, 156, 36),
 	UITheme.Tints.stats,
 	UITheme.Tints.boutique,
-	UITheme.Tints.assistant,
+	UITheme.Tints.creer,
 	UITheme.Tints.projets,
 }
 -- icône d'un jeu (l'image peut ne pas se charger : l'initiale du nom reste lisible dessous)
@@ -372,7 +372,7 @@ function bloxhub.render()
 	end
 	local draft = state and state.draft
 	ui.draft.Text = draft and ("Jeu à publier : « %s »"):format(draft.title)
-		or "Aucun jeu généré : crée-en un dans l'Assistant IA, puis reviens ici."
+		or "Aucun jeu à publier : crée le tien d'abord."
 	ui.draft.TextColor3 = draft and C.text or C.warn
 	ui.publishButton:SetAttribute("Disabled", draft == nil)
 	ui.updateButton.Visible = draft ~= nil and state ~= nil and #state.games > 0

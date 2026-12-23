@@ -3,7 +3,7 @@
 	AppRegistry — liste des applications du bureau DevOS.
 
 	Côté client, un ModuleScript requis par plusieurs LocalScripts renvoie la même table :
-	chaque script (Assistant IA, Mes projets, BloxHub...) s'inscrit ici et le bureau
+	chaque script (Créer mon jeu, Mes projets, BloxHub...) s'inscrit ici et le bureau
 	(AI_CORE_DevOS) les affiche dans la barre des tâches et le menu Démarrer.
 
 		AppRegistry.register({ id, title, icon, order, mount, unmount?, size? })

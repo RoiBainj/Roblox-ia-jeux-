@@ -28,8 +28,11 @@
         "AI_CORE_HUD": {
           "$path": "src/StarterPlayer/StarterPlayerScripts/AI_CORE_HUD.client.lua"
         },
-        "AI_CORE_Interface": {
-          "$path": "src/StarterPlayer/StarterPlayerScripts/AI_CORE_Interface.client.lua"
+        "AI_CORE_Start": {
+          "$path": "src/StarterPlayer/StarterPlayerScripts/AI_CORE_Start.client.lua"
+        },
+        "AI_CORE_Projects": {
+          "$path": "src/StarterPlayer/StarterPlayerScripts/AI_CORE_Projects.client.lua"
         },
         "AI_CORE_CityFX": {
           "$path": "src/StarterPlayer/StarterPlayerScripts/AI_CORE_CityFX.client.lua"

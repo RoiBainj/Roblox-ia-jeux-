@@ -609,7 +609,10 @@ task.spawn(function()
 			local id, text, color = zoneAt(root.Position)
 			if id ~= lastZone then
 				lastZone = id
-				if text then
+				-- ni sur l'écran d'arrivée, ni dans un jeu : le haut appartient au but et aux compteurs
+				local quiet = player:GetAttribute("AIC_StartOpen") ~= nil
+					or type(player:GetAttribute("AIC_Objective")) == "string"
+				if text and not quiet then
 					showBanner(text, color)
 				end
 			end

@@ -61,7 +61,7 @@ UITheme.Colors = {
 
 -- couleur des tuiles : une par application, une par famille d'articles de la Boutique
 UITheme.Tints = {
-	assistant = Color3.fromRGB(56, 189, 214), -- cyan : le robot corail ressort dessus
+	creer = Color3.fromRGB(56, 189, 214), -- cyan : la baguette et le robot corail ressortent dessus
 	projets = Color3.fromRGB(138, 104, 250),
 	bloxhub = Color3.fromRGB(48, 138, 246),
 	stats = Color3.fromRGB(30, 176, 128),

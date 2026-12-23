@@ -36,7 +36,7 @@ local Catalog = {}
 -- une seule monnaie dans le jeu : gagnée avec les jeux publiés sur BloxHub (BloxHubRules)
 Catalog.Currency = { id = "DevBux", symbol = "DevBux", name = "DevBux" }
 
--- Décors de l'Assistant IA (ids = clés de Engines/Themes.lua). Les décors « starter » sont
+-- Décors des jeux créés (ids = clés de Engines/Themes.lua). Les décors « starter » sont
 -- débloqués d'office ; les autres s'achètent en Boutique, à partir du niveau de studio indiqué.
 Catalog.Themes = {
 	{ id = "Jungle", name = "Jungle", price = 0, level = 1, starter = true },
@@ -54,7 +54,7 @@ Catalog.Ads = {
 	{ id = "Ad30", name = "Pub 30 min", minutes = 30, mult = 3, price = 400 },
 }
 
--- Modèles IA : un seul est équipé à la fois ; il enrichit les jeux créés par l'Assistant.
+-- Modèles IA : un seul est équipé à la fois ; il enrichit les jeux créés.
 --   rich      : multiplie les plateformes et les objets (dans les limites de MechanicRegistry)
 --   surprises : pouvoirs en plus, chacun au-dessus d'un trampoline
 --   decor     : densité du décor autour du parcours (0 = aucun)
@@ -255,7 +255,7 @@ Catalog.Stands = {
 	themes = {
 		title = "Décors",
 		vendor = "MODELA",
-		line = "Achète un décor, puis demande-le à l'Assistant quand tu crées un jeu au PC.",
+		line = "Achète un décor, puis change le décor de ton jeu avec Modifier.",
 	},
 	business = {
 		title = "Business Center",

@@ -394,7 +394,7 @@ function render.home(body, data)
 		message(
 			body,
 			"Le store attend son premier jeu",
-			"Crée un jeu avec l'Assistant IA, publie-le dans BloxHub : il apparaîtra ici pour tout le monde.",
+			"Crée un jeu, finis-le, publie-le : il apparaîtra ici pour tout le monde.",
 			1
 		)
 		return

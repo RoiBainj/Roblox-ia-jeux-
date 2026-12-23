@@ -524,7 +524,7 @@ local hiddenGuis = {} -- ScreenGui -> état Enabled d'avant le bureau
 local function hideOtherGuis(hide)
 	local playerGui = player:FindFirstChildOfClass("PlayerGui")
 	if hide and playerGui then
-		for _, name in ipairs({ "AI_CORE_CityUI", "AI_CORE_HUD", "AI_CORE_Interface" }) do
+		for _, name in ipairs({ "AI_CORE_CityUI", "AI_CORE_HUD" }) do
 			local other = playerGui:FindFirstChild(name)
 			if other and other:IsA("ScreenGui") and other.Enabled then
 				hiddenGuis[other] = true
@@ -593,9 +593,9 @@ local function openDesktop()
 	fade.BackgroundTransparency = 0
 	hideOtherGuis(true)
 	gui.Enabled = true
-	-- premier démarrage (ou tout fermé) : l'Assistant IA s'ouvre ; sinon on retrouve ses fenêtres
-	if #wm:snapshot() == 0 and AppRegistry.get("assistant") then
-		wm:open("assistant")
+	-- premier démarrage (ou tout fermé) : la création s'ouvre ; sinon on retrouve ses fenêtres
+	if #wm:snapshot() == 0 and AppRegistry.get("creer") then
+		wm:open("creer")
 	end
 	UITheme.play("Open")
 	local fadeIn = TweenService:Create(fade, TweenInfo.new(0.3), { BackgroundTransparency = 1 })

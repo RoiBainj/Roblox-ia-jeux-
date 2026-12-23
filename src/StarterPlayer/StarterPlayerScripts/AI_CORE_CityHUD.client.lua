@@ -266,7 +266,9 @@ end)
 -- ------------------------------------------------------------------ visibilité et mise en page
 
 local function refreshVisible()
-	local show = player:GetAttribute("AIC_AtPC") == nil and type(player:GetAttribute("AIC_Objective")) ~= "string"
+	local show = player:GetAttribute("AIC_AtPC") == nil
+		and player:GetAttribute("AIC_StartOpen") == nil
+		and type(player:GetAttribute("AIC_Objective")) ~= "string"
 	if not show then
 		closeWindows()
 		studiosPanel("close")
@@ -275,6 +277,7 @@ local function refreshVisible()
 end
 player:GetAttributeChangedSignal("AIC_AtPC"):Connect(refreshVisible)
 player:GetAttributeChangedSignal("AIC_Objective"):Connect(refreshVisible)
+player:GetAttributeChangedSignal("AIC_StartOpen"):Connect(refreshVisible)
 
 local function refreshHint()
 	refreshBackdrop() -- le conseil laisse la place à une fenêtre ouverte
