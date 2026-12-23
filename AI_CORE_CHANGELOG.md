@@ -138,4 +138,4 @@
 - Retouches après essai : la caméra démarre face au jeu, répit au départ du sol qui s'effondre, visée automatique de près et recul des monstres au tir, vitres et panneaux du quiz lisibles.
 - Vérifié (test71) : 256 tests réussis, 0 échec ; stylua, selene 0/0, luau-lsp sans nouvelle alerte ; les 15 genres lancés un par un en Play (un joueur, ordinateur).
 - **Non vérifié** : partie complète jouée à la main jusqu'à la victoire (simulée dans les tests), téléphone, manette, plusieurs joueurs, sons, place publiée.
-- Les genres sont en ligne depuis la version 21 ; les retouches ci-dessus et la règle « avec » ne sont **pas publiées**.
+- **Publié le 2026-12-23 : version 22** de la place `100553233811972` (`Published`, `rojo build` du commit 3fe7238). La version 21 contenait déjà les genres, sans les retouches ni la règle « avec ». Expérience toujours privée. Pas encore contrôlé en jeu dans la place publiée.
