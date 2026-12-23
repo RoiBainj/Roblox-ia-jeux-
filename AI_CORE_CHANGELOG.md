@@ -166,4 +166,5 @@
 ## 2026-12-23 — tutoriel joué par le robot
 - Joueur sans jeu : à l'arrivée, le robot corail (vraie 3D, `Mascot`) joue une démo de 16 s (`TutorialDemo`) : il crée un jeu, le finit, le publie, les autres arrivent, puis « À toi ! ». Un appui passe à la scène suivante ; « Passer » mène à l'écran d'arrivée. Le bouton « Démo » de l'arrivée la rejoue.
 - Ensuite il montre les vrais boutons (`AI_CORE_Tutorial`) : les images de création, puis « Publier » une fois le jeu fini.
-- Vérifié en Play (ordinateur, un joueur) : de la démo à la publication. **Non vérifié** : téléphone, manette, sons, « Réduire les animations ». Suite de tests non relancée. **Non publié.**
+- Vérifié en Play (ordinateur, un joueur) : de la démo à la publication. **Non vérifié** : téléphone, manette, sons, « Réduire les animations ». Les dernières positions des bulles « À toi de jouer ! » et « Bravo ! » n'ont pas été revues à l'écran.
+- **Publié le 2026-12-23 : version 25** de la place `100553233811972` (`Published`, commit 37d136d, avec la nouvelle interface de test du jeu). 319 tests réussis sur ce fichier exact. Pas encore contrôlé en jeu dans la place publiée.
