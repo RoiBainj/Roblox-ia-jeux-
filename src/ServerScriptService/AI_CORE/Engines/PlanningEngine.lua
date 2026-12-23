@@ -39,6 +39,18 @@ local DIFFICULTY = {
 		RisingLava = { speed = 5 },
 		Race = { obstacleCount = 8 },
 		Survival = { seconds = 45 },
+		ColorParty = { rounds = 4 },
+		Crumble = { layers = 3, back = 8 },
+		GlassBridge = { rows = 5 },
+		RedLight = { pace = 1 },
+		Sweeper = { speed = 7 },
+		Disasters = { power = 1 },
+		Defense = { health = 15 },
+		Farming = { goalPrice = 150 },
+		Quiz = { answers = 4 },
+		Delivery = { cars = 3 },
+		Stealth = { guards = 3, speed = 32 },
+		Football = { defenders = 1, keeper = 7 },
 	},
 	["Difficulty:Hard"] = {
 		Parkour = { maxGap = 6, hazardCount = 8 },
@@ -49,6 +61,18 @@ local DIFFICULTY = {
 		RisingLava = { speed = 12 },
 		Race = { obstacleCount = 22 },
 		Survival = { seconds = 120 },
+		ColorParty = { rounds = 8 },
+		Crumble = { layers = 1, back = 14 },
+		GlassBridge = { rows = 10 },
+		RedLight = { pace = 3 },
+		Sweeper = { bars = 3, speed = 15 },
+		Disasters = { power = 3 },
+		Defense = { health = 6 },
+		Farming = { goalPrice = 400 },
+		Quiz = { answers = 8 },
+		Delivery = { cars = 8, speed = 14 },
+		Stealth = { guards = 8, speed = 52 },
+		Football = { defenders = 3, keeper = 15 },
 	},
 	["Length:Short"] = {
 		Exploration = { mapSize = 96 },
@@ -58,6 +82,13 @@ local DIFFICULTY = {
 		Maze = { size = 6 },
 		Race = { lanes = 2 },
 		Survival = { seconds = 40 },
+		ColorParty = { rounds = 3 },
+		GlassBridge = { rows = 5 },
+		Farming = { goalPrice = 120 },
+		Quiz = { answers = 3 },
+		Delivery = { parcels = 3 },
+		Football = { goals = 2 },
+		Rooms = { rooms = 3 },
 	},
 	["Length:Long"] = {
 		Exploration = { mapSize = 150 },
@@ -69,6 +100,13 @@ local DIFFICULTY = {
 		Maze = { size = 11 },
 		Race = { lanes = 5 },
 		Survival = { seconds = 150 },
+		ColorParty = { rounds = 9 },
+		GlassBridge = { rows = 10 },
+		Farming = { goalPrice = 500 },
+		Quiz = { answers = 9 },
+		Delivery = { parcels = 9 },
+		Football = { goals = 6 },
+		Rooms = { rooms = 5 },
 	},
 	["Twist:Boss"] = { Enemies = { boss = 1 } },
 }
@@ -81,6 +119,13 @@ local QUANTITY_TARGETS = {
 	checkpoints = { "Checkpoints", "count" },
 	lives = { "Lives", "lives" },
 	seconds = { "Timer", "parSeconds" },
+	rounds = { "ColorParty", "rounds" },
+	questions = { "Quiz", "answers" },
+	goals = { "Football", "goals" },
+	parcels = { "Delivery", "parcels" },
+	guards = { "Stealth", "guards" },
+	rooms = { "Rooms", "rooms" },
+	plots = { "Farming", "plots" },
 }
 
 function PlanningEngine:_paramOverrides(analysis, order, notes, recipe)
@@ -117,7 +162,7 @@ function PlanningEngine:_paramOverrides(analysis, order, notes, recipe)
 		end
 	end
 	if recipe then
-		self:_balance(analysis, inPlan, set)
+		self:_balance(analysis, inPlan, set, recipe)
 	end
 	for _, c in ipairs(analysis.constraints or {}) do
 		local rules = DIFFICULTY[c]
@@ -141,11 +186,15 @@ function PlanningEngine:_paramOverrides(analysis, order, notes, recipe)
 			set("Zombies", "count", value, "quantité demandée")
 		end
 	end
+	-- terrain de taille fixe : « court » joue sur la durée, pas sur la carte
+	if recipe and (recipe.board or recipe.fixed or inPlan.Pets) then
+		set("Exploration", "mapSize", math.max(recipe.params.Exploration.mapSize, inPlan.Pets and 120 or 0))
+	end
 	return out
 end
 
 -- Ajustements quand des idées se combinent : le jeu doit rester gagnable et cohérent.
-function PlanningEngine:_balance(analysis, inPlan, set)
+function PlanningEngine:_balance(analysis, inPlan, set, recipe)
 	if inPlan.Enemies and inPlan.Parkour then
 		set("Parkour", "deadly", 0) -- les ennemis rôdent au sol : il doit être praticable
 	end
@@ -162,6 +211,9 @@ function PlanningEngine:_balance(analysis, inPlan, set)
 		if m.id == "Combat" then
 			set("Combat", "armed", 1) -- « labyrinthe avec une épée »
 		end
+	end
+	if recipe.board then
+		return -- ces terrains ont leur propre but, toujours présent (Recipes.Requires)
 	end
 	if table.find(analysis.goals or {}, "ReachGoal") then
 		set("Progression", "goalZone", 1)
@@ -195,13 +247,16 @@ function PlanningEngine:_fromRecipe(recipe, requested, analysis, notes)
 	end
 	local out = {}
 	local function add(id)
-		if table.find(out, id) or not self._registry:Has(id) or blocked(id) then
+		if table.find(out, id) or not self._registry:Has(id) then
 			return
 		end
-		if id == "Survival" and recipe.id ~= "survival" and recipe.id ~= "arena" then
+		if blocked(id) and not Recipes.Requires(recipe, id) then
+			return
+		end
+		if id == "Survival" and not table.find(recipe.mechanics, id) and recipe.id ~= "arena" then
 			return -- « obby de survie » : un parcours, sans compte à rebours à tenir
 		end
-		if recipe.closed and (id == "Parkour" or id == "Checkpoints") then
+		if Recipes.Refuses(recipe, id) then
 			table.insert(notes, ("%s ne va pas avec ce genre de jeu (%s)."):format(id, recipe.label))
 			return
 		end

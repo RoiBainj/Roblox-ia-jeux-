@@ -341,7 +341,10 @@ local function shopTarget(money)
 	local best = nil
 	for _, pad in ipairs(CollectionService:GetTagged("AIC_Pad")) do
 		local price = pad:GetAttribute("AIC_Price")
-		if mine(pad) and not owned[pad:GetAttribute("AIC_Index")] and price <= money then
+		-- un œuf s'achète sans fin : le guide ne le montre que pour le premier animal
+		local done = owned[pad:GetAttribute("AIC_Index")]
+			or (pad:GetAttribute("AIC_Kind") == "Egg" and (player:GetAttribute(Attr.Pets) or "") ~= "")
+		if mine(pad) and not done and price <= money then
 			if not best or price < best:GetAttribute("AIC_Price") then
 				best = pad
 			end
@@ -357,6 +360,10 @@ local function shopTarget(money)
 end
 
 local function currentTarget()
+	local wanted = player:GetAttribute(Attr.Target) -- choisi par le genre (maison à livrer, parcelle mûre)
+	if typeof(wanted) == "Vector3" then
+		return { Position = wanted, Color = UITheme.Colors.accent2 }
+	end
 	local required = player:GetAttribute(Attr.Required) or 0
 	local collected = player:GetAttribute(Attr.Collected) or 0
 	if collected < required then

@@ -11,7 +11,7 @@ return {
 		local state, random = ctx.state, ctx.random
 		ctx.container:SetAttribute("AIC_Economy", true)
 		ctx.container:SetAttribute("AIC_StartingMoney", params.startingMoney)
-		if state.platforms or state.maze or state.track or state.hills then
+		if state.platforms or state.maze or state.track or state.hills or state.board then
 			return true
 		end
 		ctx.container:SetAttribute("AIC_CoinsReturn", true)

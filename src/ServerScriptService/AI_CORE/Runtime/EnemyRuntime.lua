@@ -7,9 +7,14 @@
 	Les vagues sont communes à tous les joueurs présents : on se bat ensemble.
 
 	EnemyRuntime.new(container, hooks) -> enemies | nil (jeu sans ennemis)
-		hooks = { hit(player, damage), announce(text), cleared(), endless : boolean }
+		hooks = { hit(player, damage), announce(text), cleared(), endless : boolean,
+		          killed(boss)?, leaked(boss)? }
+	Avec des repères AIC_PathPoint (défense) : les ennemis suivent le chemin sans s'occuper des
+	joueurs ; un ennemi arrivé au bout disparaît (leaked) et compte comme passé.
 	enemies:step(dt, actors)          actors = { { player, position }, ... }
-	enemies:attack(position, look, damage) -> touchés, éliminés
+	enemies:attack(position, look, damage) -> touchés, éliminés          (épée)
+	enemies:shoot(position, look, damage) -> touchés, éliminés, impact?   (tir)
+	enemies:hurt(index, damage) -> éliminé ?
 	enemies:restart()  enemies:stop()
 	enemies.total, .killed, .wave, .waves, .done
 ]]
@@ -39,6 +44,8 @@ local WAVE_PAUSE = 3
 local SPAWN_EVERY = 0.7
 local HIT_EVERY = 1.1
 local REACH = 9 -- portée de l'épée
+local SHOT_REACH = 75
+local SHOT_CONE = 0.93 -- visée assistée : environ 20° de chaque côté
 local SIGHT = 45 -- dans un labyrinthe, un fantôme ne sent que les joueurs proches
 
 local function flat(v)
@@ -56,10 +63,12 @@ function EnemyRuntime.new(container, hooks)
 			child:Destroy()
 		end
 	end
-	local spawns, obstacles = {}, {}
+	local spawns, obstacles, path = {}, {}, {}
 	for _, part in ipairs(container:GetChildren()) do
 		if CollectionService:HasTag(part, "AIC_EnemySpawn") then
 			table.insert(spawns, part.Position)
+		elseif CollectionService:HasTag(part, "AIC_PathPoint") then
+			path[part:GetAttribute("AIC_Order")] = part.Position
 		elseif part:IsA("BasePart") then
 			local role = part:GetAttribute("AIC_Role")
 			if role == "Cover" or role == "Hill" or CollectionService:HasTag(part, "AIC_Platform") then
@@ -77,6 +86,7 @@ function EnemyRuntime.new(container, hooks)
 		hooks = hooks,
 		spawns = spawns,
 		obstacles = obstacles,
+		path = #path > 1 and path or nil,
 		kindId = KINDS[kind] and kind or "Monster",
 		endless = hooks.endless == true,
 		phase = container:GetAttribute("AIC_EnemyPhase") == true,
@@ -151,6 +161,8 @@ function EnemyRuntime:_spawn(variant, actors)
 		readyAt = 0,
 		push = Vector3.zero,
 		boss = variant == BOSS,
+		travelled = 0,
+		nextPoint = 2,
 	})
 end
 
@@ -219,6 +231,22 @@ function EnemyRuntime:_schedule(dt, actors)
 	end
 end
 
+-- le long du chemin ; vrai une fois au bout
+function EnemyRuntime:_follow(enemy, dt)
+	local target = self.path[enemy.nextPoint]
+	local offset = flat(target - enemy.part.Position)
+	local step = enemy.speed * dt
+	enemy.travelled += step
+	if offset.Magnitude <= step + 0.5 then
+		enemy.nextPoint += 1
+		return self.path[enemy.nextPoint] == nil
+	end
+	local at = enemy.part.Position + offset.Unit * step
+	at = Vector3.new(at.X, enemy.groundY + enemy.height, at.Z)
+	enemy.part.CFrame = CFrame.lookAt(at, at + offset)
+	return false
+end
+
 function EnemyRuntime:_move(enemy, dt, actors)
 	local position = enemy.part.Position
 	local target, distance = nil, self.phase and SIGHT or math.huge
@@ -283,9 +311,57 @@ function EnemyRuntime:step(dt, actors)
 	end
 	self.clock += dt
 	self:_schedule(dt, actors)
+	if self.path then
+		for i = #self.list, 1, -1 do
+			local enemy = self.list[i]
+			if self:_follow(enemy, dt) then
+				table.remove(self.list, i)
+				self.killed += 1
+				enemy.part:Destroy()
+				if self.hooks.leaked then
+					self.hooks.leaked(enemy.boss)
+				end
+			end
+		end
+		return
+	end
 	for _, enemy in ipairs(self.list) do
 		self:_move(enemy, dt, actors)
 	end
+end
+
+function EnemyRuntime:hurt(index, damage)
+	local enemy = self.list[index]
+	enemy.hp -= damage
+	enemy.part:SetAttribute("AIC_HP", math.max(0, enemy.hp))
+	if enemy.hp > 0 then
+		return false
+	end
+	self.killed += 1
+	enemy.part:Destroy()
+	table.remove(self.list, index)
+	if self.hooks.killed then
+		self.hooks.killed(enemy.boss)
+	end
+	return true
+end
+
+function EnemyRuntime:shoot(position, look, damage)
+	look = flat(look)
+	local best, bestDistance = nil, SHOT_REACH
+	for i, enemy in ipairs(self.list) do
+		local offset = flat(enemy.part.Position - position)
+		local distance = offset.Magnitude
+		local aimed = distance < 5 or (look.Magnitude > 0 and offset.Unit:Dot(look.Unit) > SHOT_CONE)
+		if aimed and distance < bestDistance then
+			best, bestDistance = i, distance
+		end
+	end
+	if not best then
+		return 0, 0, nil
+	end
+	local impact = self.list[best].part.Position
+	return 1, self:hurt(best, damage) and 1 or 0, impact
 end
 
 function EnemyRuntime:attack(position, look, damage)
@@ -298,16 +374,11 @@ function EnemyRuntime:attack(position, look, damage)
 		local facing = distance < 4 or (look.Magnitude > 0 and flat(offset).Unit:Dot(look.Unit) > 0.2)
 		if distance <= REACH + enemy.radius and math.abs(offset.Y) < enemy.height + 6 and facing then
 			hits += 1
-			enemy.hp -= damage
-			enemy.part:SetAttribute("AIC_HP", math.max(0, enemy.hp))
 			if distance > 0.01 then
 				enemy.push = flat(offset).Unit * (enemy.boss and 6 or 26)
 			end
-			if enemy.hp <= 0 then
+			if self:hurt(i, damage) then
 				kills += 1
-				self.killed += 1
-				enemy.part:Destroy()
-				table.remove(self.list, i)
 			end
 		end
 	end

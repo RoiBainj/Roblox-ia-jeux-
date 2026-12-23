@@ -336,6 +336,13 @@ local QUANTITY_NOUNS = {
 	{ stems = { "vie", "coeur", "heart", "live", "life" }, key = "lives" },
 	{ stems = { "seconde", "second", "sec" }, key = "seconds" },
 	{ stems = { "minute", "min" }, key = "seconds", factor = 60 },
+	{ stems = { "manche", "round" }, key = "rounds" },
+	{ stems = { "question", "reponse" }, key = "questions" },
+	{ stems = { "but", "goal" }, key = "goals" },
+	{ stems = { "colis", "livraison", "pizza", "paquet" }, key = "parcels" },
+	{ stems = { "garde", "gardien", "guard" }, key = "guards" },
+	{ stems = { "chambre", "porte", "salle", "room", "door" }, key = "rooms" },
+	{ stems = { "parcelle", "plot" }, key = "plots" },
 }
 
 local function detectQuantities(tokens)
@@ -412,14 +419,31 @@ local function applyNegations(tokens, catalog)
 	return text, excluded
 end
 
--- Recette citée : le dernier mot fort gagne, sinon le dernier mot faible.
+-- Fin de la dernière expression reconnue, et longueur de celle-ci (0, 0 si absente).
+local function lastEnd(padded, keywords)
+	local bestEnd, bestLength = 0, 0
+	for _, kw in ipairs(keywords) do
+		local position = lastPosition(padded, { kw })
+		if position > 0 then
+			local length = #kw:gsub("%*$", "")
+			local ending = padded:find(" ", position + 1 + length, true) or #padded
+			if ending > bestEnd or (ending == bestEnd and length > bestLength) then
+				bestEnd, bestLength = ending, length
+			end
+		end
+	end
+	return bestEnd, bestLength
+end
+
+-- Recette citée : le dernier mot fort gagne, sinon le dernier mot faible. Au même endroit,
+-- l'expression la plus longue gagne (« pont de verre », « défends la tour »).
 local function findRecipe(padded)
 	for _, strength in ipairs({ "strong", "weak" }) do
-		local best, bestPosition = nil, 0
+		local best, bestEnd, bestLength = nil, 0, 0
 		for _, recipe in ipairs(Recipes.List()) do
-			local position = lastPosition(padded, recipe[strength])
-			if position > bestPosition then
-				best, bestPosition = recipe.id, position
+			local ending, length = lastEnd(padded, recipe[strength])
+			if ending > bestEnd or (ending == bestEnd and length > bestLength) then
+				best, bestEnd, bestLength = recipe.id, ending, length
 			end
 		end
 		if best then
@@ -494,7 +518,14 @@ function PromptEngine:Analyze(prompt, mechanicCatalog)
 	local familyWinner = {} -- [préfixe] = { id, position }
 	-- « tour avec lave qui monte », « le sol est de la lave » : des règles du jeu, pas un décor volcan
 	local themeText = padded
-	for _, phrase in ipairs({ " lave qui monte ", " sol est de la lave ", " floor is lava ", " rising lava " }) do
+	for _, phrase in ipairs({
+		" lave qui monte ",
+		" sol est de la lave ",
+		" floor is lava ",
+		" rising lava ",
+		" feu rouge ",
+		" feu vert ",
+	}) do
 		themeText = themeText:gsub(phrase, " ")
 	end
 	for _, rule in ipairs(self._constraints) do
@@ -558,6 +589,9 @@ function PromptEngine:Analyze(prompt, mechanicCatalog)
 		end
 		if not known and #matchedKeywords(cp, allGenreKeywords) > 0 then
 			known = true
+		end
+		if not known and next(detectQuantities(splitTokens(clause))) then
+			known = true -- « avec 3 manches » : une quantité comprise
 		end
 		if not known then
 			local content = {}

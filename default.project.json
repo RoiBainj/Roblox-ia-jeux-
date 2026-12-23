@@ -37,6 +37,9 @@
         "AI_CORE_GameFX": {
           "$path": "src/StarterPlayer/StarterPlayerScripts/AI_CORE_GameFX.client.lua"
         },
+        "AI_CORE_GenreFX": {
+          "$path": "src/StarterPlayer/StarterPlayerScripts/AI_CORE_GenreFX.client.lua"
+        },
         "AI_CORE_GameWorld": {
           "$path": "src/StarterPlayer/StarterPlayerScripts/AI_CORE_GameWorld.client.lua"
         },

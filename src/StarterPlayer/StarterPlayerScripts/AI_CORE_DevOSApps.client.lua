@@ -65,7 +65,8 @@ local function list(parent, position, size, gap)
 	layout.Parent = s
 	-- marge pour les filets et le cadre de sélection, sinon rognés par la zone défilante
 	local pad = Instance.new("UIPadding")
-	pad.PaddingLeft, pad.PaddingTop, pad.PaddingBottom = UDim.new(0, 3), UDim.new(0, 3), UDim.new(0, 3)
+	pad.PaddingLeft, pad.PaddingRight = UDim.new(0, 4), UDim.new(0, 6)
+	pad.PaddingTop, pad.PaddingBottom = UDim.new(0, 4), UDim.new(0, 12)
 	pad.Parent = s
 	s.Parent = parent
 	return s
@@ -134,7 +135,7 @@ local function mountBloxHub(container)
 	local bar = Instance.new("Frame")
 	bar.BackgroundColor3 = C.bg
 	bar.BorderSizePixel = 0
-	bar.Size = UDim2.new(1, 0, 0, 44)
+	bar.Size = UDim2.new(1, 0, 0, 48)
 	bar.Parent = container
 	label(bar, {
 		Position = UDim2.fromOffset(12, 0),
@@ -160,8 +161,8 @@ local function mountBloxHub(container)
 		local b = UITheme.depthButton(bar, t[2], C.steel, {
 			AnchorPoint = Vector2.new(1, 0),
 			Position = UDim2.new(1, -12 - (2 - i) * 118, 0, 8),
-			Size = UDim2.fromOffset(112, 28),
-			TextSize = 13,
+			Size = UDim2.fromOffset(112, 34),
+			TextSize = 16,
 		})
 		b.Activated:Connect(function()
 			bloxhub.select(t[1])
@@ -171,8 +172,8 @@ local function mountBloxHub(container)
 
 	local body = Instance.new("Frame")
 	body.BackgroundTransparency = 1
-	body.Position = UDim2.fromOffset(16, 56)
-	body.Size = UDim2.new(1, -32, 1, -64)
+	body.Position = UDim2.fromOffset(16, 58)
+	body.Size = UDim2.new(1, -32, 1, -66)
 	body.Parent = container
 
 	-- ---------- onglet Publier
@@ -207,7 +208,7 @@ local function mountBloxHub(container)
 		b.BackgroundTransparency = 1
 		b.LayoutOrder = i
 		b.Parent = grid
-		local icon = gameIcon(b, id, Rules.ICON_NAMES[i], 64)
+		local icon = gameIcon(b, id, Rules.ICON_NAMES[i], 62)
 		icon.Active = false
 		icon:FindFirstChildOfClass("UIStroke"):Destroy() -- remplacé par le cadre de sélection
 		local stroke = UITheme.stroke(icon, C.text, 1)
@@ -251,21 +252,20 @@ local function mountBloxHub(container)
 
 	local actions = Instance.new("Frame")
 	actions.BackgroundTransparency = 1
-	actions.Size = UDim2.new(1, -8, 0, 34)
+	actions.Size = UDim2.new(1, -8, 0, 44)
 	actions.LayoutOrder = 9
 	actions.Parent = publish
 	local actionsLayout = Instance.new("UIListLayout")
 	actionsLayout.FillDirection = Enum.FillDirection.Horizontal
 	actionsLayout.Padding = UDim.new(0, 8)
 	actionsLayout.Parent = actions
-	ui.publishButton = UITheme.depthButton(actions, "Publier", C.accent, {
-		Size = UDim2.fromOffset(130, 34),
-		TextSize = 14,
-		Font = UITheme.Font,
+	ui.publishButton = UITheme.depthButton(actions, "Publier", C.go, {
+		Size = UDim2.fromOffset(140, 42),
+		TextSize = 18,
 	}, { icon = "fusee" })
 	ui.updateButton = UITheme.depthButton(actions, "Mettre à jour…", C.steel, {
-		Size = UDim2.fromOffset(150, 34),
-		TextSize = 14,
+		Size = UDim2.fromOffset(160, 42),
+		TextSize = 16,
 	})
 	ui.message = label(publish, { Size = UDim2.new(1, -8, 0, 20), LayoutOrder = 10, TextColor3 = C.muted })
 	ui.updateList = Instance.new("Frame")
@@ -290,7 +290,7 @@ local function mountBloxHub(container)
 	end)
 
 	-- ---------- onglet Mes jeux
-	ui.games = list(body, UDim2.new(), UDim2.fromScale(1, 1), 10)
+	ui.games = list(body, UDim2.new(), UDim2.fromScale(1, 1), 14)
 
 	send("GetState")
 	bloxhub.render()
@@ -307,8 +307,8 @@ local function gameCard(parent, g, order, isOwner)
 		Position = UDim2.fromOffset(86, 12),
 		Size = UDim2.new(1, -300, 0, 22),
 		Text = g.page and g.page.name or g.title,
-		Font = UITheme.MediumFont,
-		TextSize = 16,
+		Font = UITheme.Font,
+		TextSize = 19,
 	})
 	label(card, {
 		Position = UDim2.fromOffset(86, 36),
@@ -326,8 +326,8 @@ local function gameCard(parent, g, order, isOwner)
 		Position = UDim2.fromOffset(86, 56),
 		Size = UDim2.new(1, -300, 0, 16),
 		Text = g.page and g.page.description ~= "" and g.page.description or "Pas de description",
-		TextSize = 12,
-		TextColor3 = C.faint,
+		TextSize = 13,
+		TextColor3 = C.muted,
 	})
 	if g.onPlot then
 		local badge = label(card, {
@@ -346,8 +346,8 @@ local function gameCard(parent, g, order, isOwner)
 		local b = UITheme.depthButton(card, "Mettre sur le terrain", C.steel, {
 			AnchorPoint = Vector2.new(1, 0.5),
 			Position = UDim2.new(1, -14, 0.5, 0),
-			Size = UDim2.fromOffset(180, 32),
-			TextSize = 13,
+			Size = UDim2.fromOffset(196, 40),
+			TextSize = 15,
 		}, { icon = "pin" })
 		b.Activated:Connect(function()
 			send("SetOnPlot", { gameId = g.id })
@@ -466,24 +466,33 @@ end
 local function mountStats(container)
 	local ui = {}
 	stats.mounted = ui
-	ui.balance = label(container, {
-		Position = UDim2.fromOffset(18, 14),
-		Size = UDim2.new(1, -36, 0, 34),
+	local head = Instance.new("Frame")
+	head.Name = "Head"
+	head.Position = UDim2.fromOffset(18, 18)
+	head.Size = UDim2.new(1, -36, 0, 98)
+	head.Parent = container
+	UITheme.styleCard(head, 16, UITheme.Tints.projets)
+	ui.balance = label(head, {
+		Position = UDim2.fromOffset(16, 8),
+		Size = UDim2.new(1, -32, 0, 38),
 		Font = UITheme.Font,
-		TextSize = 28,
+		TextSize = 32,
 		TextColor3 = C.accent2,
 	})
-	UITheme.money(ui.balance, 34)
-	ui.level = label(container, {
-		Position = UDim2.fromOffset(18, 52),
-		Size = UDim2.new(1, -36, 0, 18),
-		TextColor3 = C.muted,
+	UITheme.outline(ui.balance, 2.5)
+	UITheme.money(ui.balance, 38)
+	ui.level = label(head, {
+		Position = UDim2.fromOffset(16, 47),
+		Size = UDim2.new(1, -32, 0, 20),
+		Font = UITheme.MediumFont,
+		TextSize = 17,
 	})
-	local track, setProgress = UITheme.progress(container, UITheme.Tints.stats, 10)
-	track.Position = UDim2.fromOffset(18, 76)
-	track.Size = UDim2.new(1, -36, 0, 10)
+	UITheme.outline(ui.level, 1)
+	local track, setProgress = UITheme.progress(head, C.accent2, 14)
+	track.Position = UDim2.fromOffset(16, 73)
+	track.Size = UDim2.new(1, -32, 0, 14)
 	ui.setProgress = setProgress
-	ui.games = list(container, UDim2.fromOffset(18, 102), UDim2.new(1, -36, 1, -114), 8)
+	ui.games = list(container, UDim2.fromOffset(14, 126), UDim2.new(1, -26, 1, -132), 14)
 	send("GetState")
 	stats.render()
 end
@@ -514,22 +523,24 @@ function stats.render()
 	clear(ui.games)
 	for i, g in ipairs(state and state.games or {}) do
 		local row = Instance.new("Frame")
-		row.Size = UDim2.new(1, -8, 0, 70)
+		row.Size = UDim2.new(1, -4, 0, 80)
 		row.LayoutOrder = i
 		row.Parent = ui.games
-		UITheme.styleCard(row, 12)
-		label(row, {
-			Position = UDim2.fromOffset(14, 8),
-			Size = UDim2.new(1, -200, 0, 22),
+		UITheme.styleCard(row, 15)
+		gameIcon(row, g.page.icon, g.page.name, 56).Position = UDim2.fromOffset(12, 12)
+		local name = label(row, {
+			Position = UDim2.fromOffset(82, 9),
+			Size = UDim2.new(1, -258, 0, 26),
 			Text = g.page.name or g.title,
 			Font = UITheme.Font,
-			TextSize = 17,
+			TextSize = 21,
 		})
+		UITheme.outline(name, 2)
 		local numbers = Instance.new("Frame")
 		numbers.Name = "Numbers"
 		numbers.BackgroundTransparency = 1
-		numbers.Position = UDim2.fromOffset(14, 34)
-		numbers.Size = UDim2.new(1, -190, 0, 28)
+		numbers.Position = UDim2.fromOffset(82, 40)
+		numbers.Size = UDim2.new(1, -258, 0, 28)
 		numbers.ClipsDescendants = true
 		numbers.Parent = row
 		local flow = Instance.new("UIListLayout")
@@ -564,10 +575,35 @@ function stats.render()
 		line.Position = UDim2.new(1, -14, 0.5, 0)
 	end
 	if not state or #state.games == 0 then
-		label(ui.games, {
-			Size = UDim2.new(1, -8, 0, 24),
+		local empty = Instance.new("Frame")
+		empty.Size = UDim2.new(1, -4, 0, 96)
+		empty.Parent = ui.games
+		UITheme.styleCard(empty, 15)
+		local logo = UITheme.icon("jeux", 70)
+		if logo then
+			logo.AnchorPoint = Vector2.new(0, 0.5)
+			logo.Position = UDim2.new(0, 14, 0.5, 0)
+			logo.Parent = empty
+			UITheme.float(logo, 3, 5)
+		end
+		UITheme.outline(
+			label(empty, {
+				Position = UDim2.fromOffset(98, 14),
+				Size = UDim2.new(1, -112, 0, 28),
+				Text = "Aucun jeu publié",
+				Font = UITheme.Font,
+				TextSize = 22,
+			}),
+			2
+		)
+		label(empty, {
+			Position = UDim2.fromOffset(98, 44),
+			Size = UDim2.new(1, -112, 0, 38),
 			Text = "Publie un jeu sur BloxHub pour voir ses statistiques ici.",
+			TextSize = 18,
+			TextWrapped = true,
 			TextColor3 = C.muted,
+			TextYAlignment = Enum.TextYAlignment.Top,
 		})
 	end
 end
@@ -576,8 +612,9 @@ AppRegistry.register({
 	id = "stats",
 	title = "Mes jeux",
 	icon = "stats",
+	color = UITheme.Tints.projets,
 	order = 4,
-	size = UDim2.fromScale(0.5, 0.7),
+	size = UDim2.fromScale(0.62, 0.78),
 	mount = mountStats,
 	unmount = function()
 		stats.mounted = nil
@@ -589,48 +626,133 @@ table.insert(listeners, stats.render)
 
 local boutique = { tab = "themes", mounted = nil, gameId = nil }
 
-local KIND_LABEL = { theme = "Décor", model = "Modèle IA", hardware = "Matériel" }
+-- onglets de la colonne de droite : { nom interne, texte, logo, couleur }
+local SHOP_TABS = {
+	{ "themes", "Décors", "studios", Color3.fromRGB(217, 154, 31) },
+	{ "ads", "Pub", "pub", UITheme.Tints.bloxhub },
+	{ "studio", "Studio", "materiel", UITheme.Tints.progres },
+}
+local SHOP_SIDE = 118 -- largeur de la colonne
+local AD_COLORS = { UITheme.Tints.bloxhub, UITheme.Tints.projets, UITheme.Tints.progres }
+local HARDWARE_COLORS = {
+	Color3.fromRGB(30, 158, 154),
+	Color3.fromRGB(217, 154, 31),
+	Color3.fromRGB(194, 72, 87),
+	UITheme.Tints.bloxhub,
+}
 
 local function mountBoutique(container)
 	local ui = {}
 	boutique.mounted = ui
-	local bar = Instance.new("Frame")
-	bar.BackgroundColor3 = C.bg
-	bar.BorderSizePixel = 0
-	bar.Size = UDim2.new(1, 0, 0, 44)
-	bar.Parent = container
-	ui.balance = label(bar, {
-		Position = UDim2.fromOffset(16, 0),
-		Size = UDim2.fromOffset(250, 44),
+	local side = Instance.new("Frame")
+	side.Name = "Side"
+	side.BackgroundTransparency = 1
+	side.AnchorPoint = Vector2.new(1, 0)
+	side.Position = UDim2.new(1, -14, 0, 14)
+	side.Size = UDim2.new(0, SHOP_SIDE, 1, -24)
+	side.Parent = container
+	ui.balance = label(side, {
+		Size = UDim2.new(1, 0, 0, 40),
 		Font = UITheme.Font,
-		TextSize = 18,
+		TextSize = 20,
 		TextColor3 = C.accent2,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		BackgroundTransparency = 0,
+		BackgroundColor3 = C.bg,
 	})
+	UITheme.corner(ui.balance, 13)
+	UITheme.stroke(ui.balance, C.ink).Thickness = 3
+	UITheme.outline(ui.balance, 2)
 	UITheme.money(ui.balance, 28)
 	ui.tabs = {}
-	for i, t in ipairs({ { "themes", "Décors" }, { "ads", "Publicité" }, { "studio", "Studio" } }) do
-		local b = UITheme.depthButton(bar, t[2], C.steel, {
-			AnchorPoint = Vector2.new(1, 0),
-			Position = UDim2.new(1, -12 - (3 - i) * 114, 0, 6),
-			Size = UDim2.fromOffset(106, 30),
-			TextSize = 15,
-		})
+	for i, t in ipairs(SHOP_TABS) do
+		local b = UITheme.depthButton(side, t[2], C.row, {
+			Name = "Tab_" .. t[1],
+			Position = UDim2.fromOffset(0, 54 + (i - 1) * 104),
+			Size = UDim2.new(1, 0, 0, 92),
+			TextSize = 19,
+			TextYAlignment = Enum.TextYAlignment.Bottom,
+		}, { icon = t[3], iconSize = 54, stack = true, radius = 15, depth = 5, outline = 3 })
 		b.Activated:Connect(function()
 			boutique.tab = t[1]
 			ui.message.Text = "" -- le résultat du dernier achat ne suit pas d'un onglet à l'autre
-			UITheme.play("Press")
+			ui.list.CanvasPosition = Vector2.zero
 			boutique.render()
+			UITheme.cascade(ui.list)
 		end)
-		ui.tabs[t[1]] = b
+		ui.tabs[t[1]] = { button = b, color = t[4] }
 	end
 	ui.message = label(container, {
-		Position = UDim2.fromOffset(16, 50),
-		Size = UDim2.new(1, -32, 0, 20),
+		Position = UDim2.fromOffset(110, 6),
+		Size = UDim2.new(1, -SHOP_SIDE - 140, 0, 24),
+		Font = UITheme.Font,
+		TextSize = 17,
 		TextColor3 = C.muted,
 	})
-	ui.list = list(container, UDim2.fromOffset(16, 76), UDim2.new(1, -32, 1, -86), 8)
+	ui.list = list(container, UDim2.fromOffset(12, 32), UDim2.new(1, -SHOP_SIDE - 36, 1, -38), 10)
 	send("GetState")
 	boutique.render()
+end
+
+-- bandeau arc-en-ciel : le prochain décor à acheter
+local function featured(parent, order, it, onBuy)
+	local banner = Instance.new("Frame")
+	banner.Name = "Featured"
+	banner.LayoutOrder = order
+	banner.Size = UDim2.new(1, -4, 0, 124)
+	banner.BackgroundColor3 = Color3.new(1, 1, 1)
+	banner.BorderSizePixel = 0
+	UITheme.corner(banner, 18)
+	UITheme.stroke(banner, C.ink).Thickness = 3
+	local rainbow = Instance.new("UIGradient")
+	rainbow.Rotation = 14
+	rainbow.Offset = Vector2.new(-0.25, 0)
+	rainbow.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.fromRGB(240, 82, 98)),
+		ColorSequenceKeypoint.new(0.25, Color3.fromRGB(246, 160, 52)),
+		ColorSequenceKeypoint.new(0.5, Color3.fromRGB(52, 190, 110)),
+		ColorSequenceKeypoint.new(0.75, Color3.fromRGB(56, 140, 246)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(176, 84, 240)),
+	})
+	rainbow.Parent = banner
+	UITheme.loop(rainbow, 3, { Offset = Vector2.new(0.25, 0), Rotation = 24 })
+	UITheme.studs(banner, 18)
+	local view = ShopUI.drawScene(banner, it.id)
+	view.Position = UDim2.fromOffset(14, 14)
+	view.Size = UDim2.new(0.36, 0, 1, -28)
+	UITheme.stroke(view, C.ink).Thickness = 3
+	local tag = label(banner, {
+		Name = "Tag",
+		Position = UDim2.fromOffset(4, -2),
+		Size = UDim2.fromOffset(98, 28),
+		Rotation = -6,
+		Text = "À LA UNE",
+		Font = UITheme.Font,
+		TextSize = 17,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		BackgroundTransparency = 0,
+		BackgroundColor3 = C.stop,
+		ZIndex = 5,
+	})
+	UITheme.corner(tag, 8)
+	UITheme.stroke(tag, C.ink).Thickness = 3
+	UITheme.outline(tag, 2)
+	UITheme.outline(
+		label(banner, {
+			Position = UDim2.new(0.36, 32, 0, 14),
+			Size = UDim2.new(0.64, -46, 0, 38),
+			Text = "Décor " .. it.name,
+			Font = UITheme.Font,
+			TextSize = 30,
+		}),
+		3
+	)
+	ShopUI.buyControl(state, banner, it.price, "buy", "", {
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.new(0.36, 32, 1, -14),
+		Size = UDim2.fromOffset(150, 46),
+	}, onBuy)
+	banner.Parent = parent
 end
 
 function boutique.render()
@@ -639,14 +761,16 @@ function boutique.render()
 		return
 	end
 	if state then
-		UITheme.countTo(ui.balance, state.devbux, function(n)
-			return fmt(n) .. "  ·  niveau " .. state.level
-		end)
+		UITheme.countTo(ui.balance, state.devbux, UITheme.short)
+		if ui.message.Text == "" then
+			ui.message.TextColor3 = C.muted
+			ui.message.Text = ("Ton studio est au niveau %d."):format(state.level)
+		end
 	else
 		ui.balance.Text = "—"
 	end
-	for name, b in pairs(ui.tabs) do
-		b.BackgroundColor3 = name == boutique.tab and C.accent or C.steel
+	for name, tab in pairs(ui.tabs) do
+		tab.button.BackgroundColor3 = name == boutique.tab and tab.color or C.row
 	end
 	clear(ui.list)
 	local shop = state and state.shop
@@ -657,13 +781,18 @@ function boutique.render()
 	local order = 0
 	local function heading(text)
 		order += 1
+		UITheme.sectionTitle(ui.list, order, text)
+	end
+	local function note(text)
+		order += 1
 		label(ui.list, {
-			Size = UDim2.new(1, -8, 0, 22),
+			Size = UDim2.new(1, -8, 0, 44),
 			LayoutOrder = order,
 			Text = text,
-			Font = UITheme.MonoFont,
-			TextSize = 12,
-			TextColor3 = C.faint,
+			TextSize = 17,
+			TextWrapped = true,
+			TextColor3 = C.muted,
+			TextXAlignment = Enum.TextXAlignment.Center,
 		})
 	end
 	local function buy(it)
@@ -673,57 +802,65 @@ function boutique.render()
 			send(ShopUI.purchase(it, ShopUI.statusOf(state, it)))
 		end
 	end
-	local function item(it)
+	local function grid(height)
 		order += 1
-		ShopUI.shopCard(state, ui.list, order, {
-			name = it.name,
-			detail = KIND_LABEL[it.kind]
-				.. " · "
-				.. (it.kind == "hardware" and ShopUI.effectOf(it.id) or it.description or ""),
-			price = it.price,
-			status = ShopUI.statusOf(state, it),
-			lockText = ("Niveau %d requis"):format(it.level),
-			tint = UITheme.Tints[it.kind],
-			icon = AIPets.icon(it.id) or "materiel",
-		}, buy(it))
+		local f = Instance.new("Frame")
+		f.Name = "Grid"
+		f.BackgroundTransparency = 1
+		f.Size = UDim2.new(1, -4, 0, 0)
+		f.AutomaticSize = Enum.AutomaticSize.Y
+		f.LayoutOrder = order
+		f.Parent = ui.list
+		local layout = Instance.new("UIGridLayout")
+		layout.CellSize = UDim2.new(1 / 3, -10, 0, height)
+		layout.CellPadding = UDim2.fromOffset(15, 18)
+		layout.SortOrder = Enum.SortOrder.LayoutOrder
+		layout.Parent = f
+		return f
+	end
+	local function items(kind, icon, colors)
+		local g, n = grid(214), 0
+		for i, it in ipairs(shop.items) do
+			if it.kind == kind then
+				n += 1
+				ShopUI.itemCard(state, g, i, {
+					name = it.name,
+					detail = kind == "hardware" and ShopUI.effectOf(it.id) or it.description or "",
+					price = it.price,
+					status = ShopUI.statusOf(state, it),
+					lockText = ("Niveau %d"):format(it.level),
+					tint = colors[(n - 1) % #colors + 1],
+					icon = AIPets.icon(it.id) or icon,
+				}, buy(it))
+			end
+		end
 	end
 
 	if boutique.tab == "themes" then
-		heading("DÉCORS DE L'ASSISTANT IA")
-		local grid = Instance.new("Frame")
-		grid.Name = "Themes"
-		grid.BackgroundTransparency = 1
-		grid.Size = UDim2.new(1, -10, 0, 0)
-		grid.AutomaticSize = Enum.AutomaticSize.Y
-		grid.LayoutOrder = order + 1
-		grid.Parent = ui.list
-		local gridLayout = Instance.new("UIGridLayout")
-		gridLayout.CellSize = UDim2.new(1 / 3, -8, 0, 186)
-		gridLayout.CellPadding = UDim2.fromOffset(12, 12)
-		gridLayout.SortOrder = Enum.SortOrder.LayoutOrder
-		gridLayout.Parent = grid
+		for _, it in ipairs(shop.items) do
+			if it.kind == "theme" and ShopUI.statusOf(state, it) == "buy" then
+				order += 1
+				featured(ui.list, order, it, buy(it))
+				break
+			end
+		end
+		heading("Tous les décors")
+		local g = grid(204)
 		for i, it in ipairs(shop.items) do
 			if it.kind == "theme" then
-				ShopUI.themeCard(state, grid, i, it, ShopUI.statusOf(state, it), buy(it))
+				ShopUI.themeCard(state, g, i, it, ShopUI.statusOf(state, it), buy(it))
 			end
 		end
 	elseif boutique.tab == "studio" then
-		heading(state.isOwner and "MATÉRIEL DU STUDIO" or "MATÉRIEL DU STUDIO (réservé au directeur)")
-		for _, it in ipairs(shop.items) do
-			if it.kind == "hardware" then
-				item(it)
-			end
-		end
-		heading("MODÈLES IA")
-		for _, it in ipairs(shop.items) do
-			if it.kind == "model" then
-				item(it)
-			end
-		end
+		heading(state.isOwner and "Matériel du studio" or "Matériel (réservé au directeur)")
+		items("hardware", "materiel", HARDWARE_COLORS)
+		heading("Modèles IA")
+		items("model", "cerveau", { UITheme.Tints.model })
 	else
 		-- publicité : choisir un de ses jeux, puis une campagne
 		if #state.games == 0 then
-			heading("Publie d'abord un jeu sur BloxHub pour lui faire de la pub.")
+			heading("Publicité")
+			note("Publie d'abord un jeu sur BloxHub pour lui faire de la pub.")
 			return
 		end
 		local known = false
@@ -733,7 +870,7 @@ function boutique.render()
 		if not known then
 			boutique.gameId = state.games[1].id
 		end
-		heading("JEU")
+		heading("Quel jeu ?")
 		local now = workspace:GetServerTimeNow()
 		local selected
 		for _, g in ipairs(state.games) do
@@ -742,10 +879,10 @@ function boutique.render()
 			if chosen then
 				selected = g
 			end
-			local b = UITheme.depthButton(ui.list, g.page.name or g.title, chosen and C.accent or C.steel, {
-				Size = UDim2.new(1, -8, 0, 32),
+			local b = UITheme.depthButton(ui.list, g.page.name or g.title, chosen and UITheme.Tints.bloxhub or C.row, {
+				Size = UDim2.new(1, -4, 0, 42),
 				LayoutOrder = order,
-				TextSize = 13,
+				TextSize = 17,
 			})
 			b.Activated:Connect(function()
 				boutique.gameId = g.id
@@ -755,20 +892,20 @@ function boutique.render()
 		local active = selected and selected.ad and selected.ad.endsAt and selected.ad.endsAt > now
 		heading(
 			active
-					and ("CAMPAGNE EN COURS : ×%d encore %d min"):format(
+					and ("Campagne ×%d : encore %d min"):format(
 						selected.ad.mult,
 						math.ceil((selected.ad.endsAt - now) / 60)
 					)
-				or "CAMPAGNES"
+				or "Campagnes"
 		)
-		for _, ad in ipairs(shop.ads) do
-			order += 1
-			ShopUI.shopCard(state, ui.list, order, {
+		local g = grid(214)
+		for i, ad in ipairs(shop.ads) do
+			ShopUI.itemCard(state, g, i, {
 				name = ad.name,
 				detail = ("Visites ×%d pendant %d min"):format(ad.mult, ad.minutes),
 				price = ad.price,
 				status = active and "running" or "buy",
-				tint = UITheme.Tints.ad,
+				tint = AD_COLORS[(i - 1) % #AD_COLORS + 1],
 				icon = "pub",
 			}, function()
 				ui.message.TextColor3 = C.muted
@@ -784,7 +921,7 @@ AppRegistry.register({
 	title = "Boutique",
 	icon = "boutique",
 	order = 5,
-	size = UDim2.fromScale(0.55, 0.86),
+	size = UDim2.fromScale(0.66, 0.88),
 	mount = mountBoutique,
 	unmount = function()
 		boutique.mounted = nil

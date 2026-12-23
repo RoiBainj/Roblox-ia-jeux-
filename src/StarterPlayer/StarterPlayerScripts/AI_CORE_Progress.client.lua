@@ -36,7 +36,7 @@ local function label(parent, props)
 	local l = Instance.new("TextLabel")
 	l.BackgroundTransparency = 1
 	l.Font = UITheme.BodyFont
-	l.TextSize = 16
+	l.TextSize = 17
 	l.TextColor3 = C.text
 	l.TextXAlignment = Enum.TextXAlignment.Left
 	l.Text = ""
@@ -57,31 +57,39 @@ end
 
 -- ------------------------------------------------------------------ application « Progrès »
 
-local function section(parent, order, text)
-	label(parent, {
-		LayoutOrder = order,
-		Size = UDim2.new(1, 0, 0, 26),
-		Font = UITheme.Font,
-		TextSize = 19,
-		Text = text,
-	})
-end
+local section = UITheme.sectionTitle
+local INSET = 84 -- place du logo à gauche d'une ligne
 
-local function card(parent, order, height)
+local function card(parent, order, height, icon, color)
 	local f = Instance.new("Frame")
 	f.LayoutOrder = order
 	f.Size = UDim2.new(1, 0, 0, height)
-	UITheme.styleField(f, 12)
 	f.Parent = parent
+	UITheme.styleCard(f, 15, color)
+	local img = icon and UITheme.icon(icon, 56)
+	if img then
+		img.AnchorPoint = Vector2.new(0.5, 0.5)
+		img.Position = UDim2.new(0, INSET / 2, 0.5, 0)
+		img.Parent = f
+		UITheme.float(img, 2, 5)
+	end
 	return f
 end
 
+local function title(parent, props)
+	props.Font, props.TextSize = UITheme.Font, props.TextSize or 20
+	props.TextTruncate = Enum.TextTruncate.AtEnd
+	local l = label(parent, props)
+	UITheme.outline(l, 2)
+	return l
+end
+
 local function claimButton(parent, text, ready, onClick)
-	local b = UITheme.depthButton(parent, text, ready and C.ok or C.steel, {
+	local b = UITheme.depthButton(parent, text, C.go, {
 		AnchorPoint = Vector2.new(1, 0.5),
-		Position = UDim2.new(1, -12, 0.5, 0),
-		Size = UDim2.fromOffset(118, 38),
-		TextSize = 15,
+		Position = UDim2.new(1, -14, 0.5, 0),
+		Size = UDim2.fromOffset(134, 46),
+		TextSize = 19,
 	})
 	if ready then
 		b.Activated:Connect(onClick)
@@ -107,7 +115,7 @@ local function render()
 	scroll.CanvasSize = UDim2.new()
 	scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	UITheme.styleScroll(scroll)
-	vertical(scroll, 10)
+	vertical(scroll, 14)
 	local pad = Instance.new("UIPadding")
 	pad.PaddingLeft, pad.PaddingRight = UDim.new(0, 16), UDim.new(0, 18)
 	pad.PaddingTop, pad.PaddingBottom = UDim.new(0, 14), UDim.new(0, 16)
@@ -119,47 +127,52 @@ local function render()
 	end
 
 	-- niveau
-	local head = card(scroll, 1, 104)
-	label(head, {
-		Position = UDim2.fromOffset(14, 8),
-		Size = UDim2.new(1, -28, 0, 32),
-		Font = UITheme.Font,
-		TextSize = 26,
+	local head = card(scroll, 1, 122, "victoire", UITheme.Tints.progres)
+	title(head, {
+		Position = UDim2.fromOffset(INSET, 8),
+		Size = UDim2.new(1, -INSET - 16, 0, 36),
+		TextSize = 29,
 		Text = ("Niveau %d  ·  %s"):format(state.level, Rules.rankFor(state.level)),
 	})
 	label(head, {
-		Position = UDim2.fromOffset(14, 42),
-		Size = UDim2.new(1, -28, 0, 20),
-		TextColor3 = C.muted,
+		Position = UDim2.fromOffset(INSET, 44),
+		Size = UDim2.new(1, -INSET - 16, 0, 20),
+		Font = UITheme.MediumFont,
 		Text = ("%s  ·  %d ⭐  ·  %d victoires"):format(
 			state.need and ("%d / %d XP"):format(state.xp, state.need) or "Niveau maximum",
 			state.stars,
 			state.wins
 		),
 	})
-	local track, set = UITheme.progress(head, C.ok, 12)
-	track.Position = UDim2.fromOffset(14, 68)
-	track.Size = UDim2.new(1, -28, 0, 12)
+	local track, set = UITheme.progress(head, C.accent2, 16)
+	track.Position = UDim2.fromOffset(INSET, 70)
+	track.Size = UDim2.new(1, -INSET - 16, 0, 16)
 	set(state.need and state.xp / state.need or 1)
 	local nextLevel, unlocks = Rules.nextUnlock(state.level)
 	label(head, {
-		Position = UDim2.fromOffset(14, 82),
-		Size = UDim2.new(1, -28, 0, 18),
-		TextSize = 14,
-		TextColor3 = C.accent2,
+		Position = UDim2.fromOffset(INSET, 92),
+		Size = UDim2.new(1, -INSET - 16, 0, 20),
+		Font = UITheme.MediumFont,
+		TextTruncate = Enum.TextTruncate.AtEnd,
 		Text = nextLevel and ("Niveau %d : %s"):format(nextLevel, table.concat(unlocks, ", "))
 			or "Tout est débloqué !",
 	})
 
 	-- cadeau du jour
 	section(scroll, 2, "Cadeau du jour")
-	local daily = card(scroll, 3, 62)
+	local daily = card(scroll, 3, 76, "devbux", Color3.fromRGB(217, 154, 31))
+	title(daily, {
+		Position = UDim2.fromOffset(INSET, 11),
+		Size = UDim2.new(1, -INSET - 162, 0, 28),
+		TextSize = 22,
+		Text = state.dailyReady and ("Jour %d de suite"):format(state.dailyStreak) or "Reviens demain",
+	})
 	label(daily, {
-		Position = UDim2.fromOffset(14, 0),
-		Size = UDim2.new(1, -156, 1, 0),
-		TextWrapped = true,
-		Text = state.dailyReady and ("Jour %d de suite : +%d DevBux"):format(state.dailyStreak, state.dailyReward)
-			or ("Reviens demain : +%d DevBux"):format(state.dailyReward),
+		Position = UDim2.fromOffset(INSET, 41),
+		Size = UDim2.new(1, -INSET - 162, 0, 22),
+		Font = UITheme.MediumFont,
+		TextSize = 17,
+		Text = ("+%d DevBux"):format(state.dailyReward),
 	})
 	claimButton(daily, state.dailyReady and "Récupérer" or "Demain", state.dailyReady, function()
 		send("ClaimDaily")
@@ -169,8 +182,8 @@ local function render()
 	section(scroll, 4, "Quêtes du jour")
 	label(scroll, {
 		LayoutOrder = 5,
-		Size = UDim2.new(1, 0, 0, 18),
-		TextSize = 14,
+		Size = UDim2.new(1, 0, 0, 20),
+		TextXAlignment = Enum.TextXAlignment.Center,
 		TextColor3 = C.muted,
 		Text = "Elles avancent quand tu termines un jeu.",
 	})
@@ -178,23 +191,23 @@ local function render()
 		local def = Rules.quest(q.id)
 		if def then
 			local done = q.value >= def.goal
-			local f = card(scroll, 5 + i, 74)
-			label(f, {
-				Position = UDim2.fromOffset(14, 7),
-				Size = UDim2.new(1, -156, 0, 22),
-				TextTruncate = Enum.TextTruncate.AtEnd,
+			local f = card(scroll, 5 + i, 84, "objectif")
+			title(f, {
+				Position = UDim2.fromOffset(INSET, 7),
+				Size = UDim2.new(1, -INSET - 162, 0, 26),
 				Text = def.text:format(def.goal),
 			})
 			label(f, {
-				Position = UDim2.fromOffset(14, 29),
-				Size = UDim2.new(1, -156, 0, 18),
-				TextSize = 14,
+				Position = UDim2.fromOffset(INSET, 33),
+				Size = UDim2.new(1, -INSET - 162, 0, 18),
+				Font = UITheme.MediumFont,
+				TextSize = 16,
 				TextColor3 = C.accent2,
 				Text = ("+%d DevBux  ·  +%d XP"):format(def.devbux, def.xp),
 			})
-			local bar, fill = UITheme.progress(f, done and C.ok or C.accent2, 8)
-			bar.Position = UDim2.fromOffset(14, 54)
-			bar.Size = UDim2.new(1, -156, 0, 8)
+			local bar, fill = UITheme.progress(f, done and C.ok or C.accent2, 14)
+			bar.Position = UDim2.fromOffset(INSET, 58)
+			bar.Size = UDim2.new(1, -INSET - 162, 0, 14)
 			fill(q.value / def.goal)
 			claimButton(
 				f,
@@ -210,22 +223,26 @@ local function render()
 	-- capacités
 	section(scroll, 20, "Capacités en jeu")
 	for i, ability in ipairs({
-		{ "Ruée", "Un élan rapide : touche F, R1 à la manette ou le bouton à l'écran.", Rules.DASH_LEVEL },
-		{ "Double saut", "Appuie encore sur saut une fois en l'air.", Rules.DOUBLE_JUMP_LEVEL },
+		{
+			"Ruée",
+			"Un élan rapide : touche F, R1 à la manette ou le bouton à l'écran.",
+			Rules.DASH_LEVEL,
+			"fusee",
+		},
+		{ "Double saut", "Appuie encore sur saut une fois en l'air.", Rules.DOUBLE_JUMP_LEVEL, "etincelles" },
 	}) do
 		local open = state.level >= ability[3]
-		local f = card(scroll, 20 + i, 60)
-		label(f, {
-			Position = UDim2.fromOffset(14, 7),
-			Size = UDim2.new(1, -28, 0, 22),
-			Font = UITheme.Font,
-			TextColor3 = open and C.ok or C.faint,
+		local f = card(scroll, 20 + i, 74, ability[4])
+		title(f, {
+			Position = UDim2.fromOffset(INSET, 9),
+			Size = UDim2.new(1, -INSET - 16, 0, 28),
+			TextSize = 21,
+			TextColor3 = open and C.ok or C.muted,
 			Text = open and ability[1] or ("%s  ·  niveau %d"):format(ability[1], ability[3]),
 		})
 		label(f, {
-			Position = UDim2.fromOffset(14, 31),
-			Size = UDim2.new(1, -28, 0, 20),
-			TextSize = 14,
+			Position = UDim2.fromOffset(INSET, 40),
+			Size = UDim2.new(1, -INSET - 16, 0, 20),
 			TextColor3 = C.muted,
 			TextTruncate = Enum.TextTruncate.AtEnd,
 			Text = ability[2],
@@ -240,21 +257,22 @@ local function render()
 	grid.Size = UDim2.fromScale(1, 0)
 	grid.AutomaticSize = Enum.AutomaticSize.Y
 	local cells = Instance.new("UIGridLayout")
-	cells.CellSize = UDim2.fromOffset(122, 92)
-	cells.CellPadding = UDim2.fromOffset(10, 10)
+	cells.CellSize = UDim2.fromOffset(138, 116)
+	cells.CellPadding = UDim2.fromOffset(14, 16)
 	cells.SortOrder = Enum.SortOrder.LayoutOrder
 	cells.Parent = grid
 	grid.Parent = scroll
 	for i, trail in ipairs(Rules.TRAILS) do
 		local open, worn = state.level >= trail.level, state.trail == trail.id
-		local f = card(grid, i, 92)
+		local f = card(grid, i, 116, nil, trail.colors[1]:Lerp(C.row, 0.55))
 		local swatch = Instance.new("Frame")
 		swatch.Position = UDim2.fromOffset(10, 10)
-		swatch.Size = UDim2.new(1, -20, 0, 14)
+		swatch.Size = UDim2.new(1, -20, 0, 18)
 		swatch.BackgroundColor3 = Color3.new(1, 1, 1)
 		swatch.BackgroundTransparency = open and 0 or 0.6
 		swatch.BorderSizePixel = 0
-		UITheme.corner(swatch, 7)
+		UITheme.corner(swatch, 9)
+		UITheme.stroke(swatch, C.ink).Thickness = 2
 		local keys = {}
 		for k, color in ipairs(trail.colors) do
 			table.insert(keys, ColorSequenceKeypoint.new((k - 1) / (#trail.colors - 1), color))
@@ -263,23 +281,23 @@ local function render()
 		gradient.Color = ColorSequence.new(keys)
 		gradient.Parent = swatch
 		swatch.Parent = f
-		label(f, {
-			Position = UDim2.fromOffset(0, 28),
-			Size = UDim2.new(1, 0, 0, 20),
+		title(f, {
+			Position = UDim2.fromOffset(4, 34),
+			Size = UDim2.new(1, -8, 0, 24),
 			TextXAlignment = Enum.TextXAlignment.Center,
-			TextSize = 15,
-			TextColor3 = open and C.text or C.faint,
+			TextSize = 18,
+			TextColor3 = open and C.text or C.muted,
 			Text = trail.name,
 		})
 		local b = UITheme.depthButton(
 			f,
 			not open and ("Niveau %d"):format(trail.level) or worn and "Retirer" or "Porter",
-			(worn or not open) and C.steel or C.accent,
+			worn and C.steel or C.go,
 			{
 				AnchorPoint = Vector2.new(0.5, 1),
 				Position = UDim2.new(0.5, 0, 1, -8),
-				Size = UDim2.new(1, -20, 0, 32),
-				TextSize = 14,
+				Size = UDim2.new(1, -18, 0, 40),
+				TextSize = 17,
 			}
 		)
 		if open then
@@ -302,7 +320,7 @@ AppRegistry.register({
 	title = "Progrès",
 	icon = "victoire",
 	order = 4.5,
-	size = UDim2.fromScale(0.5, 0.86),
+	size = UDim2.fromScale(0.62, 0.88),
 	mount = function(container)
 		mounted = container
 		render()
@@ -534,7 +552,7 @@ local function showResults(win)
 	end)
 
 	for i, entry in ipairs({
-		{ "Rejouer", C.accent, "replay", "Restart" },
+		{ "Rejouer", C.go, "replay", "Restart" },
 		{ "Quitter", C.steel, "exit", "LeaveGame" },
 	}) do
 		local b = UITheme.depthButton(panel, entry[1], entry[2], {

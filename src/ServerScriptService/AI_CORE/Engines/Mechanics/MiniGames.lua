@@ -1,7 +1,7 @@
 --!nonstrict
 --[[
-	MiniGames — terrains et règles propres à un genre de mini-jeu (version 0.5.18).
-	Les terrains (Maze, Race, Relief) n'ont pas de mots-clés : c'est la recette (Engines/Recipes)
+	MiniGames — terrains et règles propres à un genre de mini-jeu (versions 0.5.18 et 0.5.20).
+	Les terrains n'ont pas de mots-clés : c'est la recette (Engines/Recipes)
 	qui les choisit, pour que deux terrains ne se superposent jamais.
 ]]
 
@@ -51,4 +51,38 @@ return {
 			"flood",
 		}
 	),
+	-- terrains réservés (règles : Runtime/Modes)
+	def("ColorParty", "Damier de couleurs", "Une couleur est annoncée, les autres dalles tombent.", {
+		rounds = p(2, 12, 5),
+	}),
+	def("Crumble", "Sol qui s'effondre", "Une dalle touchée tombe, puis revient.", {
+		layers = p(1, 3, 2),
+		back = p(4, 30, 12),
+	}),
+	def("GlassBridge", "Pont de verre", "Une vitre sur deux casse.", { rows = p(4, 10, 8) }),
+	def("RedLight", "1, 2, 3 soleil", "On avance au vert, on s'arrête au rouge.", { pace = p(1, 3, 2) }),
+	def("Sweeper", "Balai tournant", "Disque balayé par des barres.", {
+		bars = p(1, 3, 2),
+		speed = p(5, 20, 10),
+	}),
+	def("Disasters", "Catastrophes", "Météores, foudre, inondation et pluie acide.", { power = p(1, 3, 2) }),
+	def("Defense", "Chemin et tourelles", "Un cristal à protéger, des tourelles à acheter.", {
+		health = p(4, 30, 10),
+	}),
+	def("Quiz", "Quiz", "Des affirmations, deux plateaux : vrai ou faux.", { answers = p(2, 10, 5) }),
+	def("Delivery", "Livraison", "Des colis à porter à la bonne maison.", {
+		parcels = p(2, 12, 5),
+		cars = p(0, 8, 5),
+		speed = p(5, 16, 10),
+	}),
+	def("Stealth", "Infiltration", "Des gardiens qui font leur ronde.", {
+		guards = p(1, 10, 5),
+		speed = p(25, 70, 42),
+	}),
+	def("Football", "Football", "Un ballon, un gardien, des buts à marquer.", {
+		goals = p(1, 10, 3),
+		defenders = p(0, 3, 2),
+		keeper = p(5, 20, 10),
+	}),
+	def("Rooms", "Chambres hantées", "Des clés à trouver, une créature à éviter.", { rooms = p(3, 5, 4) }),
 }

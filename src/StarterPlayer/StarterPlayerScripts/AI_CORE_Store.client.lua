@@ -17,6 +17,7 @@ local UITheme = require(Shared:WaitForChild("UITheme"))
 local Rules = require(Shared:WaitForChild("StoreRules"))
 local HubRules = require(Shared:WaitForChild("BloxHubRules"))
 local Posters = require(Shared:WaitForChild("StorePosters"))
+local ShopUI = require(Shared:WaitForChild("ShopUI"))
 local DevOS = Shared:WaitForChild("DevOS")
 local AppRegistry = require(DevOS:WaitForChild("AppRegistry"))
 local WindowManager = require(DevOS:WaitForChild("WindowManager"))
@@ -24,8 +25,8 @@ local WindowManager = require(DevOS:WaitForChild("WindowManager"))
 local player = Players.LocalPlayer
 local C = UITheme.Colors
 local CARD_W, CARD_H = 164, 258
-local HEADER = 56
-UITheme.Tints.store = C.accent
+local HEADER = 60
+UITheme.Tints.store = C.accent -- couleur de l'en-tête et de la tuile
 
 local ui = nil -- fenêtre ouverte : { root, body, url..., token }
 local view = { name = "home" }
@@ -95,6 +96,11 @@ local function row(parent, gap, props)
 	return f
 end
 
+-- couleur vive d'un décor (cartes, filtres), la même qu'à la Boutique
+local function themeColor(id)
+	return ShopUI.THEME_COLORS[id] or C.row
+end
+
 local function isTouch()
 	return UserInputService.PreferredInput == Enum.PreferredInput.Touch
 end
@@ -102,7 +108,7 @@ end
 local function gameTile(parent, g, size)
 	local index = table.find(HubRules.ICONS, g.icon) or 1
 	return UITheme.tile(parent, {
-		color = Posters.look(g.theme).hill:Lerp(C.accent, (index % 3) * 0.18),
+		color = themeColor(g.theme):Lerp(C.accent, (index % 3) * 0.18),
 		size = size,
 		image = g.icon,
 		letter = tostring(g.name):sub(1, 1):upper(),
@@ -138,7 +144,7 @@ local function gameCard(parent, g, order)
 		Size = UDim2.fromOffset(CARD_W, CARD_H),
 	})
 	card.Parent = parent
-	UITheme.styleCard(card, 14)
+	UITheme.styleCard(card, 16, themeColor(g.theme))
 	local poster, rim = framedPoster(card, g, {
 		Position = UDim2.fromOffset(6, 6),
 		Size = UDim2.new(1, -12, 0, 190),
@@ -175,14 +181,14 @@ local function gameCard(parent, g, order)
 		Position = UDim2.fromOffset(12, 202),
 		Size = UDim2.new(1, -24, 0, 20),
 		Text = "par " .. g.ownerName,
-		TextSize = 14,
-		TextColor3 = C.muted,
+		Font = UITheme.MediumFont,
 	})
 	label(card, {
 		Position = UDim2.fromOffset(12, 224),
 		Size = UDim2.new(1, -24, 0, 22),
 		Text = votesText(g) .. "  ·  " .. UITheme.short(g.visits) .. " vis.",
-		TextSize = 13,
+		Font = UITheme.MediumFont,
+		TextSize = 14,
 	})
 	local stroke = rim:FindFirstChildOfClass("UIStroke")
 	card.MouseEnter:Connect(function()
@@ -200,13 +206,15 @@ local function gameCard(parent, g, order)
 end
 
 local function heading(parent, text, order, size)
-	return label(parent, {
-		Size = UDim2.new(1, 0, 0, 30),
+	local l = label(parent, {
+		Size = UDim2.new(1, 0, 0, 32),
 		LayoutOrder = order,
 		Font = UITheme.Font,
-		TextSize = size or 21,
+		TextSize = size or 25,
 		Text = text,
 	})
+	UITheme.outline(l, 2)
+	return l
 end
 
 -- grille de cartes qui passe à la ligne
@@ -218,7 +226,7 @@ local function gameGrid(parent, games, order)
 	})
 	make("UIGridLayout", grid, {
 		CellSize = UDim2.fromOffset(CARD_W, CARD_H),
-		CellPadding = UDim2.fromOffset(12, 12),
+		CellPadding = UDim2.fromOffset(16, 20),
 		SortOrder = Enum.SortOrder.LayoutOrder,
 	})
 	for i, g in ipairs(games) do
@@ -229,24 +237,28 @@ end
 
 -- rangée : glisser au doigt, flèches à la souris (la molette continue de descendre la page)
 local function shelf(parent, title, games, order)
-	local holder = frame(parent, { Size = UDim2.new(1, 0, 0, CARD_H + 42), LayoutOrder = order })
+	local holder = frame(parent, { Size = UDim2.new(1, 0, 0, CARD_H + 54), LayoutOrder = order })
 	heading(holder, title, 0)
 	local strip = make("ScrollingFrame", holder, {
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
-		Position = UDim2.fromOffset(0, 36),
-		Size = UDim2.new(1, 0, 0, CARD_H + 6),
+		Position = UDim2.fromOffset(0, 38),
+		Size = UDim2.new(1, 0, 0, CARD_H + 16),
 		CanvasSize = UDim2.new(),
 		AutomaticCanvasSize = Enum.AutomaticSize.X,
 		ScrollingDirection = Enum.ScrollingDirection.X,
 		ScrollBarThickness = 0,
 		ScrollingEnabled = isTouch(),
 	})
-	make("UIPadding", strip, { PaddingLeft = UDim.new(0, 2), PaddingTop = UDim.new(0, 2) })
+	make(
+		"UIPadding",
+		strip,
+		{ PaddingLeft = UDim.new(0, 4), PaddingRight = UDim.new(0, 4), PaddingTop = UDim.new(0, 4) }
+	)
 	make("UIListLayout", strip, {
 		FillDirection = Enum.FillDirection.Horizontal,
 		SortOrder = Enum.SortOrder.LayoutOrder,
-		Padding = UDim.new(0, 12),
+		Padding = UDim.new(0, 16),
 	})
 	for i, g in ipairs(games) do
 		gameCard(strip, g, i)
@@ -262,9 +274,9 @@ local function shelf(parent, title, games, order)
 		for i, dir in ipairs({ -1, 1 }) do
 			local b = UITheme.depthButton(holder, dir < 0 and "‹" or "›", C.steel, {
 				AnchorPoint = Vector2.new(1, 0),
-				Position = UDim2.new(1, -4 - (2 - i) * 40, 0, 0),
-				Size = UDim2.fromOffset(34, 28),
-				TextSize = 20,
+				Position = UDim2.new(1, -4 - (2 - i) * 46, 0, 0),
+				Size = UDim2.fromOffset(38, 33),
+				TextSize = 24,
 			})
 			b.Activated:Connect(function()
 				local max = math.max(0, strip.AbsoluteCanvasSize.X - strip.AbsoluteWindowSize.X)
@@ -281,13 +293,12 @@ end
 
 local function message(parent, title, text, order)
 	local box = frame(parent, { Size = UDim2.new(1, 0, 0, 120), LayoutOrder = order })
-	UITheme.styleField(box, 14)
-	box.BackgroundTransparency = 0
+	UITheme.styleCard(box, 16)
 	label(box, {
 		Position = UDim2.fromOffset(20, 24),
 		Size = UDim2.new(1, -40, 0, 28),
 		Font = UITheme.Font,
-		TextSize = 20,
+		TextSize = 23,
 		Text = title,
 	})
 	label(box, {
@@ -341,7 +352,7 @@ local function themeChips(parent, selected, order)
 	local chips = make("ScrollingFrame", parent, {
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
-		Size = UDim2.new(1, 0, 0, 40),
+		Size = UDim2.new(1, 0, 0, 48),
 		LayoutOrder = order,
 		CanvasSize = UDim2.new(),
 		AutomaticCanvasSize = Enum.AutomaticSize.X,
@@ -352,14 +363,15 @@ local function themeChips(parent, selected, order)
 	make("UIListLayout", chips, {
 		FillDirection = Enum.FillDirection.Horizontal,
 		SortOrder = Enum.SortOrder.LayoutOrder,
-		Padding = UDim.new(0, 8),
+		Padding = UDim.new(0, 12),
 	})
+	make("UIPadding", chips, { PaddingLeft = UDim.new(0, 3), PaddingTop = UDim.new(0, 3) })
 	for i, t in ipairs(Rules.THEMES) do
 		local on = t.id == selected
-		local b = UITheme.depthButton(chips, t.name, on and C.accent or Posters.look(t.id).hill, {
+		local b = UITheme.depthButton(chips, t.name, on and C.accent or themeColor(t.id), {
 			LayoutOrder = i,
-			Size = UDim2.fromOffset(100, 34),
-			TextSize = 15,
+			Size = UDim2.fromOffset(108, 40),
+			TextSize = 17,
 		})
 		b.Activated:Connect(function()
 			local text = view.name == "search" and view.text or ""
@@ -389,42 +401,51 @@ function render.home(body, data)
 	end
 	local hero = frame(body, { Size = UDim2.new(1, 0, 0, 216), LayoutOrder = 1 })
 	-- texte à gauche sur fond uni, dessin à droite à ses proportions
-	UITheme.styleCard(hero, 16)
-	hero.BackgroundTransparency = 0
+	UITheme.styleCard(hero, 18, themeColor(g.theme))
 	framedPoster(hero, g, {
 		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -8, 0, 8),
-		Size = UDim2.new(0.42, 0, 1, -16),
+		Position = UDim2.new(1, -14, 0, 14),
+		Size = UDim2.new(0.42, 0, 1, -28),
 	}, 12)
 	local info = frame(hero, {
 		Position = UDim2.fromOffset(22, 16),
 		Size = UDim2.new(0.58, -44, 1, -32),
 		ZIndex = 70,
 	})
-	label(info, {
-		Size = UDim2.new(1, 0, 0, 20),
-		Text = "À la une",
+	local tag = label(info, {
+		Position = UDim2.fromOffset(-26, -20),
+		Size = UDim2.fromOffset(104, 30),
+		Rotation = -5,
+		Text = "À LA UNE",
 		Font = UITheme.Font,
-		TextSize = 16,
-		TextColor3 = C.accent2,
+		TextSize = 18,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		BackgroundTransparency = 0,
+		BackgroundColor3 = C.stop,
 	})
-	label(info, {
-		Position = UDim2.fromOffset(0, 24),
-		Size = UDim2.new(1, 0, 0, 40),
+	UITheme.corner(tag, 9)
+	UITheme.stroke(tag, C.ink).Thickness = 3
+	UITheme.outline(tag, 2)
+	local name = label(info, {
+		Position = UDim2.fromOffset(0, 16),
+		Size = UDim2.new(1, 0, 0, 44),
 		Text = g.name,
 		Font = UITheme.Font,
-		TextSize = 34,
+		TextSize = 36,
 	})
+	UITheme.outline(name, 3)
 	label(info, {
 		Position = UDim2.fromOffset(0, 66),
 		Size = UDim2.new(1, 0, 0, 20),
 		Text = ("par %s  ·  %s  ·  %s"):format(g.ownerName, votesText(g), visitsText(g.visits)),
+		Font = UITheme.MediumFont,
+		TextSize = 18,
 	})
 	label(info, {
 		Position = UDim2.fromOffset(0, 90),
 		Size = UDim2.new(1, 0, 0, 40),
 		Text = g.description,
-		TextColor3 = C.muted,
+		TextSize = 17,
 		TextWrapped = true,
 		TextYAlignment = Enum.TextYAlignment.Top,
 	})
@@ -433,17 +454,17 @@ function render.home(body, data)
 		Position = UDim2.fromScale(0, 1),
 		Size = UDim2.new(1, 0, 0, 46),
 	})
-	local play = UITheme.depthButton(actions, "Jouer", C.accent, {
-		Size = UDim2.fromOffset(150, 42),
-		TextSize = 20,
+	local play = UITheme.depthButton(actions, "Jouer", C.go, {
+		Size = UDim2.fromOffset(160, 48),
+		TextSize = 25,
 		LayoutOrder = 1,
 	})
 	play.Activated:Connect(function()
 		playGame(g, play)
 	end)
 	local more = UITheme.depthButton(actions, "Voir la fiche", C.steel, {
-		Size = UDim2.fromOffset(130, 42),
-		TextSize = 16,
+		Size = UDim2.fromOffset(140, 48),
+		TextSize = 18,
 		LayoutOrder = 2,
 	})
 	more.Activated:Connect(function()
@@ -507,7 +528,7 @@ end
 
 local function creatorHeader(body, data, order)
 	local head = frame(body, { Size = UDim2.new(1, 0, 0, 104), LayoutOrder = order })
-	UITheme.styleField(head, 16)
+	UITheme.styleCard(head, 16)
 	avatar(head, data.userId, 72).Position = UDim2.fromOffset(18, 16)
 	local name = make("TextButton", head, {
 		BackgroundTransparency = 1,
@@ -709,13 +730,16 @@ function render.game(body, g)
 		y += height + (gap or 6)
 		return UDim2.fromOffset(0, at)
 	end
-	label(info, {
-		Position = place(40),
-		Size = UDim2.new(1, 0, 0, 40),
-		Font = UITheme.Font,
-		TextSize = compact and 26 or 34,
-		Text = g.name,
-	})
+	UITheme.outline(
+		label(info, {
+			Position = place(40),
+			Size = UDim2.new(1, 0, 0, 40),
+			Font = UITheme.Font,
+			TextSize = compact and 26 or 34,
+			Text = g.name,
+		}),
+		compact and 2 or 3
+	)
 	local creator = row(info, 10, { Position = place(40, 8), Size = UDim2.new(1, 0, 0, 40) })
 	avatar(creator, g.owner, 36).LayoutOrder = 1
 	local who = make("TextButton", creator, {
@@ -761,9 +785,9 @@ function render.game(body, g)
 		Text = g.description ~= "" and g.description or "Le créateur n'a pas écrit de description.",
 	})
 	local actions = row(info, 10, { Position = place(52, 8), Size = UDim2.new(1, 0, 0, 52) })
-	local play = UITheme.depthButton(actions, "Jouer", C.accent, {
-		Size = UDim2.fromOffset(compact and 140 or 190, 48),
-		TextSize = 22,
+	local play = UITheme.depthButton(actions, "Jouer", C.go, {
+		Size = UDim2.fromOffset(compact and 140 or 190, 50),
+		TextSize = 25,
 		LayoutOrder = 1,
 	})
 	play.Activated:Connect(function()
@@ -779,9 +803,9 @@ function render.game(body, g)
 
 	-- pouces, puis barre : part d'avis positifs
 	local thumbs = {}
-	local track, setRatio = UITheme.progress(info, C.ok, 8)
-	track.Position = place(8, 4)
-	track.Size = UDim2.new(1, 0, 0, 8)
+	local track, setRatio = UITheme.progress(info, C.ok, 12)
+	track.Position = place(12, 4) + UDim2.fromOffset(2, 0)
+	track.Size = UDim2.new(1, -4, 0, 12)
 	local ratioText = label(info, { Position = place(20), Size = UDim2.new(1, 0, 0, 20), TextColor3 = C.muted })
 	local function refresh(new)
 		g = new
@@ -877,10 +901,10 @@ local function mount(container)
 		BackgroundColor3 = C.bg,
 	})
 	local new = { root = root, token = 0, tabs = {} }
-	local left = row(header, 8, { Position = UDim2.fromOffset(12, 0), Size = UDim2.new(0, 300, 1, 0) })
+	local left = row(header, 10, { Position = UDim2.fromOffset(16, 1), Size = UDim2.new(0, 300, 1, 0) })
 	new.backButton = UITheme.depthButton(left, "‹", C.steel, {
-		Size = UDim2.fromOffset(38, 34),
-		TextSize = 22,
+		Size = UDim2.fromOffset(42, 40),
+		TextSize = 27,
 		LayoutOrder = 1,
 	})
 	new.backButton.Activated:Connect(function()
@@ -888,10 +912,10 @@ local function mount(container)
 			show(table.remove(back), false)
 		end
 	end)
-	for i, t in ipairs({ { "home", "Découvrir", 116 }, { "following", "Suivis", 92 } }) do
+	for i, t in ipairs({ { "home", "Découvrir", 122 }, { "following", "Suivis", 92 } }) do
 		local b = UITheme.depthButton(left, t[2], C.steel, {
-			Size = UDim2.fromOffset(t[3], 34),
-			TextSize = 16,
+			Size = UDim2.fromOffset(t[3], 40),
+			TextSize = 18,
 			LayoutOrder = 1 + i,
 		})
 		b.Activated:Connect(function()
@@ -941,7 +965,7 @@ local function mount(container)
 		PaddingTop = UDim.new(0, 16),
 		PaddingBottom = UDim.new(0, 20),
 	})
-	make("UIListLayout", new.body, { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 14) })
+	make("UIListLayout", new.body, { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 18) })
 	new.loading = label(root, {
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.new(0.5, 0, 0, HEADER + 6),
@@ -965,7 +989,7 @@ local function mount(container)
 	})
 	make("UISizeConstraint", new.notice, { MaxSize = Vector2.new(560, 38) })
 	UITheme.corner(new.notice, 19)
-	UITheme.stroke(new.notice, C.border)
+	UITheme.stroke(new.notice, C.ink).Thickness = 3
 	ui = new
 	task.spawn(show, view, false)
 end

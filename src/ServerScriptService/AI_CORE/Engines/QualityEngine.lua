@@ -212,7 +212,8 @@ local function defaultChecks()
 				if paramsOf(c.structure, "Progression").goalZone == 0 then
 					local monument = container:FindFirstChild("Monument_1") ~= nil
 					local fight = container:GetAttribute("AIC_EnemyMustKill") == true
-					if not (monument or fight or container:GetAttribute("AIC_SurviveSeconds")) then
+					local own = container:GetAttribute("AIC_HasObjective") == true -- règle dans Runtime/Modes
+					if not (monument or fight or own or container:GetAttribute("AIC_SurviveSeconds")) then
 						return false, "aucun moyen de gagner"
 					end
 				end
