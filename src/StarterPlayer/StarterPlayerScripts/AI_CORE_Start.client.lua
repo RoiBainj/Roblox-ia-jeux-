@@ -2,6 +2,7 @@
 --[[
 	AI_CORE_Start — l'arrivée et la création : un seul écran à la fois, par-dessus la ville floutée.
 
+	  - démo (joueur sans jeu, ou bouton « Démo ») : le robot montre tout en 3D (TutorialDemo) ;
 	  - arrivée (une fois par connexion) : pourquoi on est là, puis « Créer mon jeu » ou « Continuer » ;
 	  - création : les images (CreateScreen), aussi ouverte par le PC (application « creer ») et par
 	    la ville (BindableEvent CreateEvent du ScreenGui AI_CORE_Start) ;
@@ -23,6 +24,7 @@ local Shared = ReplicatedStorage:WaitForChild("AI_CORE_Shared")
 local UITheme = require(Shared:WaitForChild("UITheme"))
 local CreateScreen = require(Shared:WaitForChild("CreateScreen"))
 local CreationClient = require(Shared:WaitForChild("CreationClient"))
+local TutorialDemo = require(Shared:WaitForChild("TutorialDemo"))
 local DevOS = Shared:WaitForChild("DevOS")
 local AppRegistry = require(DevOS:WaitForChild("AppRegistry"))
 local WindowManager = require(DevOS:WaitForChild("WindowManager"))
@@ -335,6 +337,11 @@ pages.arrival = function(frame, data)
 	local others = button(row, "Jouer", C.go, 2, 190, 62, 25)
 	others.Name = "Play"
 	others.Activated:Connect(playOthers)
+	local demo = button(row, "Démo", UITheme.Tints.projets, 3, 150, 62, 25)
+	demo.Name = "Demo"
+	demo.Activated:Connect(function()
+		open("demo")
+	end)
 
 	local sent = false
 	main.Activated:Connect(function()
@@ -350,6 +357,25 @@ pages.arrival = function(frame, data)
 	local top = (GuiService:GetGuiInset().Y + 6) / scale.Scale + x.Size.Y.Offset / 2 -- sous la barre de Roblox
 	x.Position = UDim2.new(1, -20, 0, math.max(84, top))
 	return { first = main }
+end
+
+-- ------------------------------------------------------------------ démo
+
+pages.demo = function(frame)
+	local state = CreationClient.state
+	if state and not state.hasGame then
+		player:SetAttribute("AIC_Coach", true) -- le robot l'accompagne ensuite (AI_CORE_Tutorial)
+	end
+	local demo = TutorialDemo.mount(frame, {
+		top = GuiService:GetGuiInset().Y / scale.Scale,
+		onStart = function()
+			open("create")
+		end,
+		onSkip = function()
+			open("arrival")
+		end,
+	})
+	return { first = demo.first }
 end
 
 -- ------------------------------------------------------------------ création
@@ -659,5 +685,6 @@ task.spawn(function()
 	if current or player:GetAttribute("AIC_AtPC") ~= nil or type(player:GetAttribute("AIC_Objective")) == "string" then
 		return -- déjà occupé
 	end
-	open("arrival")
+	local state = CreationClient.state
+	open(state and state.ready and not state.hasGame and "demo" or "arrival")
 end)

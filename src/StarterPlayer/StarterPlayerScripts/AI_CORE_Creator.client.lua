@@ -412,6 +412,20 @@ end)
 
 -- ------------------------------------------------------------------ affichage
 
+-- en jeu, les compteurs occupent le haut à droite : la barre passe dessous (à côté, sous la barre de progression, sur un écran bas)
+local function placeBar()
+	local camera = Workspace.CurrentCamera
+	local low = camera ~= nil and camera.ViewportSize.Y < 500
+	if player:GetAttribute(Attr.Editing) == true then
+		bar.Position = UDim2.new(1, -14, 0, 12)
+	else
+		bar.Position = low and UDim2.new(1, -230, 0, 140) or UDim2.new(1, -14, 0, 330)
+	end
+end
+if Workspace.CurrentCamera then
+	Workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(placeBar)
+end
+
 local wasEditing = false
 local function refresh()
 	local brief = player:GetAttribute(Attr.Brief)
@@ -425,6 +439,7 @@ local function refresh()
 		and player:GetAttribute("AIC_StartOpen") == nil
 	local editing = player:GetAttribute(Attr.Editing) == true
 	modify.Visible, test.Visible, robot.Visible = not editing, editing, editing
+	placeBar()
 	if editing and not wasEditing then
 		orders.Visible, confirm.Visible = true, false
 		say(HELLO)

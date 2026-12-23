@@ -63,33 +63,133 @@ local function stack(parent, name, direction)
 	return f
 end
 
--- en haut au centre : objectif, objets, puis chrono / vies / contrôles côte à côte
+-- bulle de la maquette : hauteur fixe au minimum, largeur selon le texte ; l'échelle vient de sa zone
+local function bubble(parent, name, textSize, width, height)
+	local label = Instance.new("TextLabel")
+	label.Name = name
+	label.Size = UDim2.fromOffset(width, height)
+	label.AutomaticSize = Enum.AutomaticSize.XY
+	label.TextColor3 = COLORS.text
+	label.Font = UITheme.Font
+	label.TextSize = textSize
+	label.TextWrapped = true
+	label.Text = ""
+	UITheme.stylePanel(label, 14)
+	local limit = Instance.new("UISizeConstraint")
+	limit.MaxSize = Vector2.new(640, 200)
+	limit.Parent = label
+	local pad = Instance.new("UIPadding")
+	pad.PaddingLeft, pad.PaddingRight = UDim.new(0, 18), UDim.new(0, 18)
+	pad.Parent = label
+	label.Parent = parent
+	return label
+end
+
+local function image(parent, id, size, position)
+	if not id then
+		return nil
+	end
+	local img = Instance.new("ImageLabel")
+	img.Name = "Icon"
+	img.BackgroundTransparency = 1
+	img.Image = id
+	img.ScaleType = Enum.ScaleType.Fit
+	img.AnchorPoint = Vector2.new(0, 0.5)
+	img.Size = UDim2.fromOffset(size, size)
+	img.Position = position
+	img.ZIndex = 3
+	img.Parent = parent
+	return img
+end
+
+-- en haut au centre : objectif, barre de progression, puis les consignes du moment
 local top = stack(gui, "Top", Enum.FillDirection.Vertical)
 top.AnchorPoint = Vector2.new(0.5, 0)
 top.Position = UDim2.new(0.5, 0, 0, 8)
-local objectiveLabel = makeLabel(top, "Objective", 21, "objectif")
+local objectiveLabel = bubble(top, "Objective", 26, 460, 58)
 objectiveLabel.LayoutOrder = 1
-local counterLabel = makeLabel(top, "Counter", 19, "objets")
-counterLabel.LayoutOrder = 3
-local statusLabel = makeLabel(top, "Status", 19) -- vagues, temps à tenir, argent (GameModes)
-statusLabel.LayoutOrder = 2
+local objectivePad = objectiveLabel:FindFirstChildOfClass("UIPadding")
+objectivePad.PaddingLeft, objectivePad.PaddingRight = UDim.new(0, 64), UDim.new(0, 40)
+-- le trophée déborde à gauche (le UIPadding décale les enfants : on le retranche)
+image(objectiveLabel, UITheme.imageId("victoire"), 72, UDim2.new(0, -72, 0.5, 0))
+
+local progressRow = Instance.new("Frame")
+progressRow.Name = "ProgressRow"
+progressRow.BackgroundTransparency = 1
+progressRow.Size = UDim2.fromOffset(620, 40)
+progressRow.LayoutOrder = 2
+progressRow.Parent = top
+local counterTrack, setCounterProgress = UITheme.progress(progressRow, COLORS.go, 24)
+counterTrack.AnchorPoint = Vector2.new(0, 0.5)
+counterTrack.Position = UDim2.fromScale(0, 0.5)
+local counterLabel = bubble(progressRow, "Counter", 23, 104, 38)
+counterLabel.AnchorPoint = Vector2.new(0.5, 0.5)
+counterLabel.Position = UDim2.fromScale(0.5, 0.5)
+counterLabel.ZIndex = 3
+
+local statusLabel = bubble(top, "Status", 21, 0, 40) -- vagues, temps à tenir, argent (GameModes)
+statusLabel.LayoutOrder = 3
 statusLabel.Visible = false
-local statsRow = stack(top, "Stats", Enum.FillDirection.Horizontal)
-statsRow.LayoutOrder = 4
-local chronoLabel = makeLabel(statsRow, "Chrono", 16, "chrono", 22)
-local livesLabel = makeLabel(statsRow, "Lives", 16, "vies", 22)
-local checkpointLabel = makeLabel(statsRow, "Checkpoint", 16, "zone", 22)
-local scoreLabel = makeLabel(statsRow, "Score", 16, "etincelles", 22)
-scoreLabel.LayoutOrder = 4
-local powersLabel = makeLabel(top, "Powers", 16)
+local powersLabel = bubble(top, "Powers", 18, 0, 36)
 powersLabel.LayoutOrder = 4
 powersLabel.TextColor3 = COLORS.accent2
 -- consigne du moment (couleur annoncée, question, « Ne bouge plus ! ») : à lire avant tout le reste
-local bannerLabel = makeLabel(top, "Banner", 30)
+local bannerLabel = bubble(top, "Banner", 30, 0, 52)
 bannerLabel.LayoutOrder = 5
 bannerLabel.Visible = false
 local BANNER_COLORS = { info = COLORS.steel, ok = Color3.fromRGB(30, 120, 70), danger = Color3.fromRGB(160, 35, 50) }
-chronoLabel.LayoutOrder, livesLabel.LayoutOrder, checkpointLabel.LayoutOrder = 1, 2, 3
+
+-- en haut à droite : une pastille par compteur, son icône déborde à gauche
+local side = stack(gui, "Stats", Enum.FillDirection.Vertical)
+side.AnchorPoint = Vector2.new(1, 0)
+side.Position = UDim2.new(1, -14, 0, 10)
+local sideLayout = side:FindFirstChildOfClass("UIListLayout")
+sideLayout.HorizontalAlignment = Enum.HorizontalAlignment.Right
+sideLayout.Padding = UDim.new(0, 10)
+
+local function pill(name, order, iconName)
+	local frame = Instance.new("Frame")
+	frame.Name = name
+	frame.Size = UDim2.fromOffset(170, 56)
+	frame.LayoutOrder = order
+	UITheme.stylePanel(frame, 16)
+	local value = Instance.new("TextLabel")
+	value.Name = "Value"
+	value.BackgroundTransparency = 1
+	value.Position = UDim2.fromOffset(44, 0)
+	value.Size = UDim2.new(1, -52, 1, 0)
+	value.Font = UITheme.Font
+	value.TextSize = 32
+	value.TextColor3 = COLORS.text
+	value.Text = ""
+	value.Parent = frame
+	local icon = image(frame, UITheme.imageId(iconName), 66, UDim2.new(0, -22, 0.5, 0))
+	frame.Parent = side
+	return value, icon
+end
+
+local function chip(name, order, color, textColor)
+	local label = bubble(side, name, 20, 120, 32)
+	label.LayoutOrder = order
+	label.BackgroundColor3 = color
+	label.TextColor3 = textColor
+	label.Visible = false
+	return label
+end
+
+local chronoLabel = pill("Chrono", 1, "chrono")
+local recordLabel = chip("Record", 2, COLORS.panel, COLORS.muted)
+local livesLabel = pill("Lives", 3, "vies")
+local scoreLabel, scoreIcon = pill("Score", 4, "etincelles")
+if scoreIcon then -- étoile : première image de la planche animée
+	scoreIcon.Image = UITheme.Effects.star
+	scoreIcon.ImageRectSize = Vector2.new(256, 256)
+end
+local comboLabel = chip("Combo", 5, COLORS.accent2, COLORS.ink)
+local checkpointLabel = pill("Checkpoint", 6, "zone")
+
+local topScale, sideScale = Instance.new("UIScale"), Instance.new("UIScale")
+topScale.Parent, sideScale.Parent = top, side
 
 -- messages courts : visibles même hors d'un jeu (ex. « ce joueur n'a pas encore de jeu »)
 local toastGui = Instance.new("ScreenGui")
@@ -111,27 +211,16 @@ winStroke.Thickness = 3
 UITheme.popOnShow(winLabel, 0.6)
 UITheme.popOnShow(toastLabel, 0.85)
 
--- boutons (au-dessus du bouton « AI Studio ») ; « Rejouer » = action principale, « Quitter » secondaire
-local replayButton = UITheme.depthButton(gui, "Rejouer", COLORS.accent, {
+-- boutons : « Rejouer » en bas à gauche, « Quitter » (rouge) en bas à droite
+local replayButton = UITheme.depthButton(gui, "🔄 Rejouer", COLORS.off, {
 	Name = "Replay",
 	AnchorPoint = Vector2.new(0, 1),
-	Position = UDim2.new(0, 12, 1, -56),
-	Size = UDim2.fromOffset(120, 40),
-	TextSize = 16,
-}, { icon = "replay" })
-local leaveButton = UITheme.depthButton(gui, "Quitter", COLORS.steel, {
+}, { depth = 6, radius = 16, outline = 3 })
+local leaveButton = UITheme.depthButton(gui, "✖️ Quitter", COLORS.stop, {
 	Name = "Leave",
-	AnchorPoint = Vector2.new(0, 1),
-	Position = UDim2.new(0, 142, 1, -56),
-	Size = UDim2.fromOffset(120, 40),
-	TextSize = 16,
-}, { icon = "exit" })
+}, { depth = 6, radius = 16, outline = 3 })
 
 -- le compteur d'objets « saute » quand il augmente (retour visuel immédiat)
--- et une barre fine montre ce qu'il reste à trouver
-local counterTrack, setCounterProgress = UITheme.progress(counterLabel, COLORS.accent2, 3)
-counterTrack.AnchorPoint = Vector2.new(0, 1)
-counterTrack.Position = UDim2.new(0, 0, 1, -3) -- au ras du bord, sous le texte
 local lastCollected = player:GetAttribute(Attr.Collected) or 0
 player:GetAttributeChangedSignal(Attr.Collected):Connect(function()
 	local value = player:GetAttribute(Attr.Collected) or 0
@@ -165,27 +254,41 @@ end)
 local returnButton = UITheme.depthButton(toastGui, "Retour au PC", COLORS.accent, {
 	Name = "ReturnToPC",
 	AnchorPoint = Vector2.new(0, 1),
-	Position = UDim2.new(0, 272, 1, -56),
-	Size = UDim2.fromOffset(160, 40),
-	TextSize = 16,
 	Visible = false,
 }, { icon = "code" })
 
--- Tactile : le joystick occupe le bas gauche. Les boutons montent au milieu de l'écran, l'un sous
--- l'autre, avec des cibles plus grandes. Suit l'appareil en direct (manette, clavier branché).
+-- Taille selon l'écran (1280 x 720 = 1). Tactile : joystick en bas à gauche et saut en bas à droite,
+-- les boutons montent à gauche, l'un sous l'autre. Suit l'appareil en direct.
 local UserInputService = game:GetService("UserInputService")
-local BUTTONS = { { replayButton, 12, 120 }, { leaveButton, 142, 120 }, { returnButton, 272, 160 } }
-local function placeButtons()
+local function place()
+	local camera = workspace.CurrentCamera
+	local view = camera and camera.ViewportSize.X > 1 and camera.ViewportSize or Vector2.new(1280, 720)
+	local k = math.clamp(math.min(view.X / 1280, view.Y / 720), 0.6, 1)
+	topScale.Scale, sideScale.Scale = k, k
 	local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
-	for i, entry in ipairs(BUTTONS) do
-		local button, x, width = entry[1], entry[2], entry[3]
-		button.AnchorPoint = Vector2.new(0, touch and 0 or 1)
-		button.Position = touch and UDim2.new(0, 12, 0.24, (i - 1) * 50) or UDim2.new(0, x, 1, -56)
-		button.Size = UDim2.fromOffset(width, touch and 44 or 40)
+	local width, height = math.floor(210 * k), math.max(44, math.floor(68 * k))
+	for _, button in ipairs({ replayButton, leaveButton, returnButton }) do
+		button.Size = UDim2.fromOffset(button == returnButton and width + 40 or width, height)
+		button.TextSize = math.max(18, math.floor(30 * k))
+	end
+	leaveButton.AnchorPoint = Vector2.new(touch and 0 or 1, touch and 0 or 1)
+	replayButton.AnchorPoint = Vector2.new(0, touch and 0 or 1)
+	returnButton.AnchorPoint = Vector2.new(0, touch and 0 or 1)
+	if touch then
+		for i, button in ipairs({ replayButton, leaveButton, returnButton }) do
+			button.Position = UDim2.new(0, 12, 0.24, (i - 1) * (height + 8))
+		end
+	else
+		replayButton.Position = UDim2.new(0, 16, 1, -16)
+		leaveButton.Position = UDim2.new(1, -16, 1, -16)
+		returnButton.Position = UDim2.new(0, width + 32, 1, -16)
 	end
 end
-UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(placeButtons)
-placeButtons()
+UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(place)
+if workspace.CurrentCamera then
+	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(place)
+end
+place()
 
 local function refreshReturn()
 	returnButton.Visible = player:GetAttribute("AIC_ReturnToPC") == true
@@ -280,6 +383,10 @@ end
 
 -- ------------------------------------------------------------------ affichage
 
+local function clock(seconds)
+	return ("%02d:%02d"):format(seconds // 60, seconds % 60)
+end
+
 local function fmt(seconds)
 	return (("%.1f s"):format(seconds):gsub("%.", ",")) -- virgule décimale
 end
@@ -291,33 +398,41 @@ local function show(label, text)
 	end
 end
 
+-- une pastille (ou une étiquette) n'apparaît que si elle a quelque chose à dire
+local function showPill(value, text)
+	value.Parent.Visible = text ~= nil
+	if text then
+		value.Text = text
+	end
+end
+
 local function refreshStats()
-	local chrono, lives, checkpoint
+	local chrono, lives, checkpoint, record
 	local runStart = player:GetAttribute(Attr.RunStart)
 	if type(runStart) == "number" then
 		local finish = player:GetAttribute(Attr.FinishTime)
 		local elapsed = type(finish) == "number" and finish or math.max(0, workspace:GetServerTimeNow() - runStart)
-		chrono = fmt(elapsed)
+		chrono = clock(math.floor(elapsed))
 		local best = player:GetAttribute(Attr.BestTime)
 		if type(best) == "number" then
-			chrono ..= "  ·  record " .. fmt(best)
+			record = "record " .. fmt(best)
 		end
 	end
-	local left, maxLives = player:GetAttribute(Attr.Lives), player:GetAttribute(Attr.MaxLives)
-	if type(left) == "number" and type(maxLives) == "number" then
-		lives = ("%d / %d"):format(left, maxLives)
+	local left = player:GetAttribute(Attr.Lives)
+	if type(left) == "number" and type(player:GetAttribute(Attr.MaxLives)) == "number" then
+		lives = tostring(left)
 	end
 	local total = player:GetAttribute(Attr.CheckpointTotal)
 	if type(total) == "number" and total > 0 then
 		checkpoint = ("%d / %d"):format(player:GetAttribute(Attr.Checkpoint) or 0, total)
 	end
-	show(chronoLabel, chrono)
-	show(livesLabel, lives)
-	show(checkpointLabel, checkpoint)
+	showPill(chronoLabel, chrono)
+	show(recordLabel, record)
+	showPill(livesLabel, lives)
+	showPill(checkpointLabel, checkpoint)
 	local score, combo = player:GetAttribute(Attr.Score) or 0, player:GetAttribute(Attr.Combo) or 1
-	show(scoreLabel, score > 0 and (UITheme.number(score) .. (combo > 1 and ("  x%d"):format(combo) or "")) or nil)
-	scoreLabel.TextColor3 = combo > 1 and COLORS.accent2 or COLORS.text
-	statsRow.Visible = (chrono or lives or checkpoint) ~= nil or score > 0
+	showPill(scoreLabel, score > 0 and UITheme.number(score) or nil)
+	show(comboLabel, score > 0 and combo > 1 and ("x%d Combo !"):format(combo) or nil)
 
 	local powers = {}
 	for kind, untilTime in (player:GetAttribute(Attr.Powers) or ""):gmatch("(%a+)=([%d%.]+)") do
@@ -343,6 +458,7 @@ local function refresh()
 	end
 	local editing = player:GetAttribute(Attr.Editing) == true -- le créateur modifie : ni but ni compteurs
 	top.Visible = not editing and player:GetAttribute(Attr.Won) ~= true -- l'écran de fin prend la place
+	side.Visible = top.Visible
 	replayButton.Visible = not editing
 	local required = player:GetAttribute(Attr.Required) or 0
 	local collected = player:GetAttribute(Attr.Collected) or 0
@@ -364,6 +480,8 @@ local function refresh()
 	statusLabel.Visible = statusLabel.Text ~= ""
 	counterLabel.Text = table.concat(parts, "     ")
 	counterLabel.Visible = #parts > 0
+	progressRow.Visible = #parts > 0
+	counterTrack.Visible = required > 0
 	setCounterProgress(required > 0 and collected / required or 0)
 	refreshStats()
 	local won = player:GetAttribute(Attr.Won) == true
@@ -408,7 +526,7 @@ end
 local accumulator = 0
 RunService.Heartbeat:Connect(function(dt)
 	accumulator += dt
-	if accumulator < 0.1 or not gui.Enabled or not (chronoLabel.Visible or powersLabel.Visible) then
+	if accumulator < 0.1 or not gui.Enabled or not (chronoLabel.Parent.Visible or powersLabel.Visible) then
 		return
 	end
 	accumulator = 0

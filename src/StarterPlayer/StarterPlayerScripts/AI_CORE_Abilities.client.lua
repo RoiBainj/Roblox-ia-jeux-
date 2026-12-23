@@ -80,7 +80,7 @@ local function refresh()
 	-- tactile : juste au-dessus du bouton de saut de Roblox, plus grand et plus haut sur tablette
 	local size = gui.AbsoluteSize
 	local lift = math.min(size.X, size.Y) <= 500 and 104 or 226
-	button.Position = input == Enum.PreferredInput.Touch and UDim2.new(1, -24, 1, -lift) or UDim2.new(1, -16, 1, -16)
+	button.Position = input == Enum.PreferredInput.Touch and UDim2.new(1, -24, 1, -lift) or UDim2.new(1, -16, 1, -98) -- au-dessus de « Quitter »
 end
 local WATCHED = {
 	Constants.PlayerAttr.Objective,
