@@ -112,10 +112,18 @@
 - **Non vérifié** : chargement des images envoyées dans la place publiée, vrai téléphone, fenêtres du PC en jeu.
 - **Publié le 2026-12-22 : version 19** de la place `100553233811972` (`Published`, `rojo build` du commit 7229955 ; 233 tests réussis sur ce fichier). Expérience toujours privée. Pas encore contrôlé en jeu dans la place publiée.
 
-## 0.5.21 — 2026-12-23 — compagnons IA
+## 0.5.21 — 2026-12-23 — les menus au style de la maquette
+- Fenêtres de la ville (Boutique, Jeux, Mes jeux, Progrès, Studios) et menus des stands : en-tête coloré à pois avec le logo 3D qui dépasse, contour épais, croix rouge, cartes de couleur, titres cernés, boutons en relief, prix sur bouton vert (gris si trop cher). Pièces communes dans `UITheme` et `WindowManager` (option `big`) ; les fenêtres du PC en héritent, en plus compact.
+- Boutique : bandeau « À la une » (prochain décor à acheter), onglets à logo à droite, articles en grille. Studios : vraie fenêtre avec une croix, les compteurs restent visibles.
+- Téléphone : la liste des joueurs de Roblox recouvrait le bouton « Jeux » et bloquait ses appuis ; elle est masquée sur petit écran.
+- Stands : l'article visé garde son cadre doré et s'affiche en entier.
+- Vérifié : 233 tests, 0 échec ; stylua, selene 0/0, sur une copie du commit 2e4ad15 avec ces seuls changements. Play avec les images intégrées : les 5 fenêtres, stand Matériel, achat d'un décor, studio fondé, bureau du PC, iPhone 13 simulé.
+- **Non vérifié** : place publiée, vrai téléphone, les autres stands un par un, écran de fin de partie, avec les nouveaux genres en cours dans l'autre session. **Non publié.**
+
+## 0.5.22 — 2026-12-23 — compagnons IA
 - L'IA équipée suit chaque joueur en 3D (`AI_CORE_Pets.client.lua`, affichage local) : Pixie, Nova, Atlas, Orion, Zénith, modélisés d'après les images de l'utilisateur (`tools/blender/ai_pets.py` → `assets/pets/*.fbx`, `AIPetParts`). Elle flotte à droite derrière lui, regarde devant en marche et vers la caméra à l'arrêt ; flammes, globe, anneau et ailes animés.
 - Effets par rang (`AIPets`, champ `fx`) : aura, étincelles, lignes de code, tokens ; traînée dès Nova, anneaux de code et tokens en orbite dès Atlas, colonne de lumière et ondes pour Zénith. Réduits pour les autres joueurs, coupés au loin, calmes avec « Réduire les animations ».
 - Serveur : attribut `AIC_Model` (`BloxHubService`), modèles chargés par `World/PetModels.lua` ; modèle absent = robot simplifié.
 - Icônes des 5 IA dans le menu Modèles IA et la boutique du PC (`UITheme.Logos.ia_*`). 5 modèles et 5 images envoyés par Open Cloud, autorisés pour l'univers 10792684789.
-- Vérifié (pets_8, avec les vrais assets) : 237 tests réussis, 0 échec ; selene 0/0 ; en Play : suivi, achat de Zénith, mort et réapparition, icônes du stand, 60 images/s (un joueur, ordinateur).
+- Vérifié (pets_8, avec les vrais assets) : 237 tests réussis (256 après la fusion), 0 échec ; selene 0/0 ; en Play : suivi, achat de Zénith, mort et réapparition, icônes du stand, 60 images/s (un joueur, ordinateur).
 - **Non vérifié** : place publiée, vrai téléphone, plusieurs joueurs, boutique du PC, jeu généré. **Non publié.**
