@@ -432,6 +432,12 @@ function GameBuilder:JoinPlayer(player, ownerUserId)
 	return self._runtime.JoinPlayer(container, player)
 end
 
+-- demande du jeu en marche de ce créateur, ou nil
+function GameBuilder:GameOf(ownerUserId)
+	local container = self:_containerOf(ownerUserId)
+	return container and container.Name or nil
+end
+
 -- joueurs dans le jeu de ce créateur (liste vide sans jeu)
 function GameBuilder:PlayersOf(ownerUserId)
 	local container = self:_containerOf(ownerUserId)

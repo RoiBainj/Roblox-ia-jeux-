@@ -97,6 +97,9 @@ if hub then
 	local progressNet = ProgressNet.new({ progress = progress })
 	progressNet:Init()
 	AdventureRuntime.onWin = function(player, run)
+		if run.ownerUserId == player.UserId then
+			core:MarkFinished(player.UserId, run.requestId) -- son jeu se termine : il peut le publier
+		end
 		progressNet:SendWin(player, progress:Win(player, run))
 	end
 	-- Studio seulement : ServerStorage.AI_CORE_DebugGrant:Invoke(userId, devbux, visites) crédite

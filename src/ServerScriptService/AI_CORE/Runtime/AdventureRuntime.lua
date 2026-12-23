@@ -614,6 +614,8 @@ function AdventureRuntime.Start(container)
 		if AdventureRuntime.onWin then
 			local ok, err = pcall(AdventureRuntime.onWin, player, {
 				gameKey = container:GetAttribute("AIC_GameKey") or container.Name,
+				requestId = container.Name,
+				ownerUserId = container:GetAttribute("AIC_UserId"),
 				items = math.min(s.collected, #collectibles), -- les pièces d'un simulateur reviennent
 				itemTotal = #collectibles,
 				bonus = s.bonusCount,

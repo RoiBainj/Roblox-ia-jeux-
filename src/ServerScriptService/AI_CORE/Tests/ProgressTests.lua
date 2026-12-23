@@ -207,6 +207,8 @@ return function()
 			h.eq(got[1].items, 6)
 			h.eq(got[1].deaths, 1)
 			h.eq(got[1].bonusTotal, 3)
+			h.eq(got[1].requestId, container.Name)
+			h.eq(got[1].ownerUserId, 4001)
 		end)
 	end)
 

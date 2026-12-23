@@ -105,7 +105,11 @@ function Core.new(dependencies, config)
 	self._initialized = false
 	self._listeners = {}
 	-- BloxHub : dernier brouillon terminé et projet actuellement sur le terrain, par joueur
-	self._lastDraft = {} -- userId -> { projectId, title, qualityScore, builtCount, theme }
+	-- userId -> { projectId, requestId, title, recipe?, pitch?, theme?, qualityScore, builtCount, build, version?, finished }
+	-- build identifie une version, même sans sauvegarde ; finished : son créateur l'a terminée
+	self._lastDraft = {}
+	self._drafts = {} -- userId -> { [projectId] = brouillon } (reprise sans DataStore)
+	self._finishedRequest = {} -- userId -> demande gagnée avant la fin de sa génération
 	self._plotProject = {} -- userId -> projectId construit sur le terrain
 	self._structureCache = {} -- userId -> { [projectId] = structure } (reconstruction sans DataStore)
 	self._plotBuilds = 0
@@ -479,10 +483,43 @@ function Core:SetProfileSource(fn)
 	self._profileSource = fn
 end
 
--- Dernier jeu généré par ce joueur (brouillon que BloxHub peut publier), ou nil.
+-- Jeu posé sur le terrain de ce joueur (brouillon que BloxHub peut publier), ou nil.
 function Core:GetLastDraft(userId)
 	local d = self._lastDraft[userId]
 	return d and table.clone(d) or nil
+end
+
+function Core:_setDraft(userId, draft)
+	self._lastDraft[userId] = draft
+	self._drafts[userId] = self._drafts[userId] or {}
+	self._drafts[userId][draft.projectId] = draft
+	self._plotProject[userId] = draft.projectId
+end
+
+function Core:_finish(userId, draft)
+	if draft.finished then
+		return
+	end
+	draft.finished = true
+	local save = draft.version and self:_mod("SaveManager")
+	if save then
+		task.spawn(save.MarkFinished, save, userId, draft.projectId, draft.version)
+	end
+end
+
+-- Le créateur a gagné dans son propre jeu : la version posée sur son terrain est « finie ».
+-- Refusé si cette demande n'est plus celle du terrain (ancienne version).
+function Core:MarkFinished(userId, requestId)
+	if not self._initialized or type(requestId) ~= "string" or self:_mod("GameBuilder"):GameOf(userId) ~= requestId then
+		return false
+	end
+	local draft = self._lastDraft[userId]
+	if draft and draft.requestId == requestId then
+		self:_finish(userId, draft)
+	else
+		self._finishedRequest[userId] = requestId -- génération pas tout à fait terminée : repris à l'étape finale
+	end
+	return true
 end
 
 -- Projet actuellement construit sur le terrain du joueur (dernière génération ou SetOnPlot).
@@ -501,29 +538,37 @@ local function deepCopy(v)
 	return out
 end
 
--- Copie de la structure d'un projet : sauvegarde, sinon mémoire de cette session (Studio sans API).
-function Core:GetProjectStructure(userId, projectId)
+-- Copie de la structure d'un projet (dernière version, ou celle demandée) : sauvegarde, sinon mémoire
+-- de cette session (Studio sans API). -> structure, enregistrement? | (nil, erreur)
+function Core:GetProjectStructure(userId, projectId, version)
 	if not self._initialized then
 		return self:_fail(Code.NotInitialized, "Le AI CORE n'est pas initialisé.")
 	end
 	if type(userId) ~= "number" or type(projectId) ~= "string" then
 		return self:_fail(Code.InvalidPlayer, "Joueur ou projet invalide.")
 	end
-	local structure
+	local structure, record
 	local save = self:_mod("SaveManager")
 	if save and type(save.LoadProject) == "function" then
-		local record = save:LoadProject(userId, projectId)
+		record = save:LoadProject(userId, projectId, version)
 		structure = record and type(record.data) == "table" and record.data.structure or nil
 	end
-	structure = structure or (self._structureCache[userId] and self._structureCache[userId][projectId])
+	if not structure then
+		-- la mémoire ne garde que la dernière version : jamais une autre que celle demandée
+		local known = self._drafts[userId] and self._drafts[userId][projectId]
+		if version == nil or (known and known.version == version) then
+			structure = self._structureCache[userId] and self._structureCache[userId][projectId]
+		end
+	end
 	if type(structure) ~= "table" then
 		return self:_fail(Code.RequestNotFound, "Projet introuvable : sa sauvegarde n'est pas disponible.")
 	end
-	return deepCopy(structure)
+	return deepCopy(structure), record
 end
 
 -- Store : construit un jeu dans une zone (créateur fictif zoneUserId) -> requestId | (nil, erreur)
-function Core:BuildInZone(zoneUserId, structure, origin)
+-- title : nom publié, à la place du titre choisi par le générateur
+function Core:BuildInZone(zoneUserId, structure, origin, title)
 	if not self._initialized then
 		return self:_fail(Code.NotInitialized, "Le AI CORE n'est pas initialisé.")
 	end
@@ -532,6 +577,7 @@ function Core:BuildInZone(zoneUserId, structure, origin)
 	structure.requestId = ("zone_%d_%d"):format(-zoneUserId, self._plotBuilds)
 	structure.userId = zoneUserId
 	structure.origin = origin
+	structure.title = title or structure.title
 	local result, err = self:_mod("GameBuilder"):Build(structure)
 	if not result then
 		return nil, err
@@ -550,11 +596,13 @@ end
 -- Reconstruit un projet sauvegardé sur le terrain de son propriétaire, comme une génération
 -- (GameBuilder:Build démarre aussi le runtime). Sans sauvegarde disponible (Studio sans accès aux
 -- API), utilise la structure gardée en mémoire depuis la génération de cette session.
-function Core:BuildProjectOnPlot(userId, projectId)
-	local structure, missing = self:GetProjectStructure(userId, projectId)
+-- Le brouillon suit : même score, même « fini » que lorsque le jeu a quitté le terrain.
+function Core:BuildProjectOnPlot(userId, projectId, title)
+	local structure, record = self:GetProjectStructure(userId, projectId)
 	if not structure then
-		return nil, missing
+		return nil, record
 	end
+	structure.title = title or structure.title
 	self._plotBuilds += 1
 	structure.requestId = ("plot_%d_%d"):format(userId, self._plotBuilds)
 	structure.userId = userId
@@ -570,7 +618,30 @@ function Core:BuildProjectOnPlot(userId, projectId)
 	if not result then
 		return nil, err
 	end
-	self._plotProject[userId] = projectId
+	local build = tostring(structure.seed)
+	local known = self._drafts[userId] and self._drafts[userId][projectId]
+	local data = record and type(record.data) == "table" and record.data
+	local draft
+	if data and type(data.structure) == "table" then
+		local plan = type(data.plan) == "table" and data.plan or {}
+		draft = {
+			projectId = projectId,
+			title = data.title or structure.title,
+			recipe = plan.recipe,
+			pitch = plan.pitch,
+			theme = structure.theme,
+			-- absents des jeux enregistrés avant la création simple
+			qualityScore = data.qualityScore or (data.qualityPassed and 1 or 0.5),
+			builtCount = data.builtCount or #result.built,
+			build = build,
+			version = record.version,
+			finished = record.finished == true or (known ~= nil and known.build == build and known.finished),
+		}
+	else
+		draft = table.clone(known)
+	end
+	draft.requestId = structure.requestId
+	self:_setDraft(userId, draft)
 	return true
 end
 
@@ -1010,6 +1081,8 @@ function Core:_installHandlers()
 			structure = d.structure,
 			profileId = d.profileId,
 			qualityPassed = d.report.passed,
+			qualityScore = d.report.score,
+			builtCount = d.buildResult and #d.buildResult.built or 0,
 			notBuilt = d.notBuiltIds,
 		}
 		-- un jeu issu d'une conversation garde le même projet : chaque modification = nouvelle version
@@ -1061,14 +1134,24 @@ function Core:_installHandlers()
 		local built = d.buildResult and d.buildResult.built or {}
 		if request.userId and #built > 0 then
 			local projectId = d.projectId or request.id
-			self._lastDraft[request.userId] = {
+			local draft = {
 				projectId = projectId,
+				requestId = request.id,
 				title = d.plan.title,
+				recipe = d.plan.recipe,
+				pitch = d.plan.pitch,
+				theme = d.structure and d.structure.theme,
 				qualityScore = d.report.score,
 				builtCount = #built,
-				theme = d.structure and d.structure.theme,
+				build = tostring(d.structure.seed),
+				version = d.savedVersion,
+				finished = false,
 			}
-			self._plotProject[request.userId] = projectId
+			self:_setDraft(request.userId, draft)
+			if self._finishedRequest[request.userId] == request.id then
+				self:_finish(request.userId, draft)
+			end
+			self._finishedRequest[request.userId] = nil
 			self._structureCache[request.userId] = self._structureCache[request.userId] or {}
 			self._structureCache[request.userId][projectId] = d.structure
 		end
