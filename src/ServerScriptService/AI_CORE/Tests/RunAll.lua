@@ -33,6 +33,7 @@ function RunAll.run()
 		"MiniGameTests",
 		"GenreTests",
 		"CreationTests",
+		"InteriorTests",
 	}) do
 		local ok, built = pcall(function()
 			return require(script.Parent[name])()
