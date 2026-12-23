@@ -22,6 +22,7 @@
 		                                (EconomyNet renvoie alors l'état au joueur)
 		.published(player)              facultatif : après Publish ou Update (store de jeux)
 		:PublishedOnPlot(userId)        -> id du jeu publié actuellement sur son terrain, ou nil
+		:PublishedName(userId, projectId) -> nom donné à ce projet en le publiant, ou nil
 		:SettleStoreVisits(userId, visites)  paie les visites du store pas encore payées
 
 	Toutes les décisions sont prises ici, à partir des formules de BloxHubRules. Données rangées par
@@ -396,6 +397,12 @@ function BloxHubService:RecordRealVisit(ownerUserId, visitor)
 	profile.dirty = true
 	self:_refreshAttributes(ownerUserId)
 	return true
+end
+
+-- nom choisi à la publication de ce projet, ou nil
+function BloxHubService:PublishedName(userId, projectId)
+	local found = publishedAs(self._loaded[userId], projectId)
+	return found and found.page.name or nil
 end
 
 function BloxHubService:PublishedOnPlot(userId)

@@ -4,9 +4,16 @@
 local TestHarness = require(script.Parent.TestHarness)
 local TestEnv = require(script.Parent.TestEnv)
 local AdventureRuntime = require(script.Parent.Parent.Runtime.AdventureRuntime)
+local CreationNet = require(script.Parent.Parent.Creation.CreationNet)
+local CreationService = require(script.Parent.Parent.Creation.CreationService)
+local HubManager = require(script.Parent.Parent.World.HubManager)
+local Recipes = require(script.Parent.Parent.Engines.Recipes)
+local StudioService = require(script.Parent.Parent.World.City.StudioService)
 local CollectionService = game:GetService("CollectionService")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("AI_CORE_Shared")
+local Config = require(Shared:WaitForChild("Config"))
 local Constants = require(Shared:WaitForChild("Constants"))
+local Ideas = require(Shared:WaitForChild("CreateIdeas"))
 
 local Attr, Tags = Constants.PlayerAttr, Constants.Tags
 
@@ -45,6 +52,85 @@ local function withGame(fn)
 	TestEnv.with(nil, function(env)
 		local ctl, container = build(env, env.player(4001), OBBY)
 		fn(ctl, container, fakePlayer(4001), env)
+	end)
+end
+
+-- ville sans décor (aucune Instance), studios et création branchés comme dans init.server
+local function withCreation(fn, service)
+	local config = table.clone(Config)
+	local hub = HubManager.new({ config = config })
+	local requests = { DuplicateWindowSeconds = 15, MaxActiveRequestsPerUser = 1, SaveRetryDelaySeconds = 0 }
+	TestEnv.with({ hub = hub, dataStoreService = service, config = requests }, function(env)
+		local online = {}
+		env.hub = hub
+		env.studios = StudioService.new({
+			hub = hub,
+			notify = function() end,
+			findPlayer = function(id)
+				return online[id]
+			end,
+		})
+		env.stood, env.pushed, env.started, env.published = 0, {}, 0, {}
+		env.creation = CreationService.new({
+			core = env.core,
+			studios = env.studios,
+			hub = hub,
+			runtime = AdventureRuntime,
+			save = env.deps.SaveManager,
+			pc = {
+				StandForGame = function()
+					env.stood += 1
+				end,
+			},
+			bloxhub = {
+				PublishedName = function(_, _, projectId)
+					return env.published[projectId]
+				end,
+				Snapshot = function()
+					return nil
+				end,
+			},
+		})
+		env.creation.push = function(userId, kind, data)
+			table.insert(env.pushed, { userId = userId, kind = kind, data = data })
+			if env.onPush then
+				env.onPush(kind, data)
+			end
+		end
+		local start = env.core.StartRequest
+		env.core.StartRequest = function(...)
+			env.started += 1
+			return start(...)
+		end
+		function env.join(id)
+			local p = fakePlayer(id)
+			p.DisplayName = "Joueur" .. id
+			online[id] = p
+			env.creation:OnJoin(p)
+			return p
+		end
+		function env.leave(p)
+			online[p.UserId] = nil
+			env.creation:OnLeave(p)
+			env.studios:OnPlayerRemoving(p)
+		end
+		function env.games(p)
+			local n = 0
+			local root = env.parent:FindFirstChild(env.config.GeneratedContainerName)
+			for _, c in ipairs(root and root:GetChildren() or {}) do
+				n += c:GetAttribute("AIC_UserId") == p.UserId and 1 or 0
+			end
+			return n
+		end
+		function env.last(kind)
+			for i = #env.pushed, 1, -1 do
+				if env.pushed[i].kind == kind then
+					return env.pushed[i].data
+				end
+			end
+			return nil
+		end
+		fn(env, env.creation)
 	end)
 end
 
@@ -168,6 +254,282 @@ return function()
 			h.eq(p:GetAttribute(Attr.Editing), nil)
 			ctl.enter(p)
 			h.eq(p:GetAttribute(Attr.Editing), nil)
+		end)
+	end)
+
+	-- ------------------------------------------------------------ créer
+
+	h:test("Images : exactement les genres du générateur, et chacune donne le sien", function()
+		h.eq(#Ideas.MAIN, 6)
+		h.eq(#Ideas.MAIN + #Ideas.MORE, #Recipes.List())
+		local seen = {}
+		for _, list in ipairs({ Ideas.MAIN, Ideas.MORE }) do
+			for _, idea in ipairs(list) do
+				h.ok(Recipes.Get(idea.id), idea.id)
+				h.no(seen[idea.id], "en double : " .. idea.id)
+				seen[idea.id] = true
+				h.ok(#idea.name > 0 and #idea.line > 0 and #idea.theme > 0, "incomplète : " .. idea.id)
+			end
+		end
+		TestEnv.with(nil, function(env)
+			local words = env.deps.MechanicRegistry:GetKeywordCatalog()
+			for _, recipe in ipairs(Recipes.List()) do
+				h.eq(env.deps.PromptEngine:Analyze(Recipes.PromptFor(recipe.id), words).recipe, recipe.id)
+				local random = Random.new(1)
+				for _ = 1, 4 do
+					local prompt = Recipes.PromptFor(recipe.id, random)
+					h.eq(env.deps.PromptEngine:Analyze(prompt, words).recipe, recipe.id, prompt)
+				end
+			end
+		end)
+	end)
+
+	h:test("Créer : une image suffit, sans studio ni question", function()
+		withCreation(function(env, creation)
+			local p = env.join(1)
+			h.eq(env.studios:RoleOf(1), nil, "pas encore de studio")
+			h.ok(creation:Create(p, { id = "tower" }))
+			h.eq(select(2, env.studios:RoleOf(1)), "owner", "studio attribué")
+			h.eq(env.core:GetLastDraft(1).recipe, "tower")
+			h.eq(env.games(p), 1)
+			h.eq(env.stood, 1, "se lève du PC")
+			h.eq(env.core:GetLastDraft(1).theme, Ideas.MAIN[2].theme, "le décor de l'image")
+			h.eq(env.last("Building").origin.x, env.hub:GetPlotOrigin(1).x, "terrain à regarder")
+			h.ok(p:GetAttribute(Attr.Game), "dans son jeu")
+			h.eq(env.last("Built").ok, true)
+			h.ok(creation:Create(p, { id = "race" }), "un autre, tout de suite après")
+			h.eq(env.core:GetLastDraft(1).recipe, "race")
+			h.eq(env.games(p), 1, "il remplace le premier")
+			h.eq(#creation:Projects(1), 2, "le premier reste dans Mes projets")
+			h.eq(creation:Projects(1)[1].projectId, env.core:GetLastDraft(1).projectId, "récent d'abord")
+		end)
+	end)
+
+	h:test("Créer : deux appuis ne lancent qu'une construction", function()
+		withCreation(function(env, creation)
+			local p = env.join(1)
+			local second
+			env.onPush = function(kind)
+				if kind == "Building" and not second then
+					second = { creation:Create(p, { id = "race" }) }
+				end
+			end
+			h.ok(creation:Create(p, { id = "tower" }))
+			h.eq(second[1], false)
+			h.ok(#second[2] > 0, "raison")
+			h.eq(env.started, 1)
+			h.eq(env.core:GetLastDraft(1).recipe, "tower")
+		end)
+	end)
+
+	h:test("Créer : un membre d'un autre studio choisit de le quitter ou non", function()
+		withCreation(function(env, creation)
+			local boss, p = env.join(1), env.join(2)
+			h.ok(creation:Create(boss, { id = "obby" }))
+			h.ok(env.studios:Invite(boss, 2))
+			h.ok(env.studios:RespondInvite(p, true))
+			local good, why, code = creation:Create(p, { id = "obby" })
+			h.eq(good, false)
+			h.eq(code, "member")
+			h.eq(why, "Tu fais partie d'un autre studio. Le quitter pour créer le tien ?")
+			h.eq(select(2, env.studios:RoleOf(2)), "member", "rien n'a changé")
+			h.ok(creation:Create(p, { id = "obby", leave = true }))
+			h.eq(select(2, env.studios:RoleOf(2)), "owner")
+		end)
+	end)
+
+	h:test("Créer : une idée étrange donne un jeu, une idée vide un message", function()
+		withCreation(function(env, creation)
+			local p = env.join(1)
+			for _, wish in ipairs({
+				{ text = "   " },
+				{ text = ("a"):rep(201) },
+				{ text = 42 },
+				{ text = "\255\254" },
+				{ id = "inconnu" },
+				{ id = {} },
+				{},
+			}) do
+				local good, why = creation:Create(p, wish)
+				h.eq(good, false)
+				h.ok(type(why) == "string" and #why > 0, "raison")
+			end
+			h.eq(env.started, 0)
+			h.eq(env.studios:RoleOf(1), nil, "aucun studio pris pour rien")
+			for _, text in ipairs({ "zzz qsdf", "merci", "aide", ("é"):rep(200) }) do
+				h.ok(creation:Create(p, { text = text }), text)
+				h.eq(env.games(p), 1)
+			end
+			h.ok(creation:Create(p, { surprise = true }), "surprise")
+		end)
+	end)
+
+	h:test("Créer : un échec est dit, et on peut recommencer", function()
+		withCreation(function(env, creation)
+			local p = env.join(1)
+			local builder = env.deps.GameBuilder
+			builder.Build = function()
+				return nil, env.errors:Create("BUILD_FAILED", "panne", "test")
+			end
+			local good, why = creation:Create(p, { id = "obby" })
+			h.eq(good, false)
+			h.eq(why, "Je n'ai pas réussi à construire ce jeu. Réessaie ou choisis une autre image.")
+			h.eq(env.last("Built").ok, false)
+			h.eq(env.last("Built").text, why)
+			builder.Build = nil
+			env.core.StartRequest = function()
+				error("panne")
+			end
+			h.eq((creation:Create(p, { id = "obby" })), false, "même une erreur interne")
+			env.core.StartRequest = nil
+			h.ok(creation:Create(p, { id = "obby" }))
+		end)
+	end)
+
+	h:test("Créer : partir pendant la construction ne laisse rien sur le terrain", function()
+		withCreation(function(env, creation)
+			local p = env.join(1)
+			env.onPush = function(kind)
+				if kind == "Building" then
+					env.onPush = nil
+					-- le terrain est déjà choisi quand il part : pire moment
+					local builder = env.deps.GameBuilder
+					builder.Build = function(self, structure)
+						builder.Build = nil
+						env.leave(p)
+						return self:Build(structure)
+					end
+				end
+			end
+			h.eq((creation:Create(p, { id = "tower" })), false)
+			h.eq(creation:State(1), nil)
+			h.eq(env.games(p), 0)
+			h.eq(env.core:GetLastDraft(1), nil)
+			local q = env.join(2)
+			h.ok(creation:Create(q, { id = "obby" }))
+			h.eq(env.hub:GetBaseIndex(2), 1, "même terrain")
+			h.eq(env.games(q), 1)
+		end)
+	end)
+
+	-- ------------------------------------------------------------ continuer, ouvrir
+
+	h:test("Continuer : le jeu le plus récent revient sur le terrain, après un départ", function()
+		local service = TestEnv.fakeDataStoreService()
+		local old, recent
+		withCreation(function(env, creation)
+			local p = env.join(1)
+			h.ok(creation:Create(p, { id = "tower" }))
+			old = env.core:GetLastDraft(1).projectId
+			env.advance(60)
+			h.ok(creation:Create(p, { id = "obby" }))
+			recent = env.core:GetLastDraft(1).projectId
+			h.ok(env.core:MarkFinished(1, env.core:GetLastDraft(1).requestId))
+			env.leave(p)
+			h.eq(env.games(p), 0, "le terrain est rendu vide")
+		end, service)
+		withCreation(function(env, creation)
+			local p = env.join(1)
+			local list = creation:Projects(1)
+			h.eq(#list, 2)
+			h.eq(list[1].projectId, recent)
+			h.eq(list[1].finished, true)
+			h.eq(list[2].finished, false)
+			h.ok(creation:Continue(p))
+			h.eq(env.core:GetPlotProjectId(1), recent)
+			h.eq(env.games(p), 1)
+			h.eq(env.last("Built").ok, true)
+			env.published[old] = "Ma tour"
+			h.ok(creation:Open(p, old))
+			h.eq(env.core:GetLastDraft(1).projectId, old)
+			local root = env.parent:FindFirstChild(env.config.GeneratedContainerName)
+			h.eq(root:GetChildren()[1]:GetAttribute("AIC_Title"), "Ma tour", "son nom publié")
+			h.eq(env.core:GetPlotProjectId(1), old)
+			h.eq(env.games(p), 1)
+		end, service)
+	end)
+
+	h:test("Continuer : déjà sur le terrain, on y entre sans reconstruire", function()
+		withCreation(function(env, creation)
+			local p = env.join(1)
+			h.ok(creation:Create(p, { id = "tower" }))
+			local before = env.core:GetLastDraft(1).requestId
+			h.ok(creation:Continue(p))
+			h.eq(env.core:GetLastDraft(1).requestId, before)
+			h.ok(p:GetAttribute(Attr.Game), "dans son jeu")
+		end)
+	end)
+
+	h:test("Continuer : sans jeu, ou sauvegarde illisible, le dire sans rester bloqué", function()
+		local service = TestEnv.fakeDataStoreService()
+		withCreation(function(env, creation)
+			local p = env.join(1)
+			h.eq(creation:State(1).ready, true)
+			local good, why = creation:Continue(p)
+			h.eq(good, false)
+			h.ok(#why > 0)
+			h.ok(creation:Create(p, { id = "tower" }))
+		end, service)
+		service._opts.failGet = true
+		withCreation(function(env, creation)
+			local p = env.join(1)
+			h.eq(creation:State(1).ready, true, "liste illisible : prêt quand même")
+			h.eq(#creation:Projects(1), 0)
+			h.eq((creation:Continue(p)), false)
+			h.eq((creation:Open(p, "test-req-0001")), false)
+			h.eq((creation:Open(p, 12)), false)
+			h.ok(creation:Create(p, { id = "obby" }), "créer marche toujours")
+		end, service)
+	end)
+
+	h:test("Ouvrir : le projet d'un autre est refusé", function()
+		withCreation(function(env, creation)
+			local p, other = env.join(1), env.join(2)
+			h.ok(creation:Create(p, { id = "tower" }))
+			local good, why = creation:Open(other, env.core:GetLastDraft(1).projectId)
+			h.eq(good, false)
+			h.ok(#why > 0)
+			h.eq(env.games(other), 0)
+		end)
+	end)
+
+	h:test("Réseau : demandes invalides ou trop nombreuses refusées", function()
+		withCreation(function(env, creation)
+			local p = env.join(1)
+			local now, allowed = 0, true
+			local net = CreationNet.new({
+				creation = creation,
+				runtime = AdventureRuntime,
+				clock = function()
+					return now
+				end,
+				canUse = function()
+					return allowed
+				end,
+			})
+			for _, case in ipairs({
+				{ "Rien" },
+				{ 12 },
+				{ "Create", "tour" },
+				{ "Open", {} },
+				{ "Edit", { on = "oui" } },
+			}) do
+				now += 10
+				h.eq((net:Handle(p, case[1], case[2])), false, tostring(case[1]))
+			end
+			now += 10
+			allowed = false
+			h.eq((net:Handle(p, "Create", { id = "tower" })), false, "pas autorisé")
+			h.eq(env.started, 0)
+			allowed = true
+			h.ok(net:Handle(p, "Create", { id = "tower" }))
+			now += 100
+			for i = 1, 6 do
+				h.ok(net:Handle(p, "GetState"), "demande " .. i)
+			end
+			h.eq((net:Handle(p, "GetState")), false, "la septième d'affilée")
+			now += 1
+			h.ok(net:Handle(p, "GetState"), "une par seconde ensuite")
 		end)
 	end)
 

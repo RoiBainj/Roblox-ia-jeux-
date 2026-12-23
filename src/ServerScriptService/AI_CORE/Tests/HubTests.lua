@@ -298,5 +298,30 @@ return function()
 		end)
 	end)
 
+	h:test("H13. Un créateur part : son jeu quitte le terrain, le suivant repart de zéro", function()
+		withHub(function(env, hub)
+			local a, b, visitor = fakePlayer(4020), fakePlayer(4021), fakePlayer(4022)
+			local function games()
+				local root = env.parent:FindFirstChild(env.config.GeneratedContainerName)
+				local out = {}
+				for _, c in ipairs(root and root:GetChildren() or {}) do
+					table.insert(out, c:GetAttribute("AIC_UserId"))
+				end
+				return table.concat(out, " ")
+			end
+			hub:Assign(a)
+			env.core:Generate(a, GAME, Modes.CompleteGame)
+			env.core:JoinGame(visitor, 4020)
+			hub:Release(a)
+			h.eq(games(), "", "terrain vide")
+			h.eq(env.core:GetLastDraft(4020), nil, "plus de brouillon à publier")
+			h.eq(env.core:GetPlotProjectId(4020), nil)
+			h.eq(visitor:GetAttribute(Attr.Objective), nil, "le visiteur n'est plus en partie")
+			h.eq(hub:Assign(b), 1, "même studio")
+			env.core:Generate(b, GAME, Modes.CompleteGame)
+			h.eq(games(), "4021")
+		end)
+	end)
+
 	return h
 end

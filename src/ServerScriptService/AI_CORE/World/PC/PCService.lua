@@ -120,6 +120,19 @@ function PCService:Stand(player)
 	return true
 end
 
+-- Un jeu se construit : se lever, en gardant « Retour au PC » (sauf s'il a changé de studio).
+function PCService:StandForGame(player)
+	local rec = self._seated[player]
+	if not rec then
+		return
+	end
+	self:Stand(player)
+	if self._studios:RoleOf(player.UserId) == rec.seat:GetAttribute("AIC_BaseIndex") then
+		self._returnSeat[player] = rec.seat
+		player:SetAttribute("AIC_ReturnToPC", true)
+	end
+end
+
 function PCService:StartTest(player)
 	local rec = self._seated[player]
 	if not rec then

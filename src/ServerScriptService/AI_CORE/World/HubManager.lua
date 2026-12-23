@@ -34,6 +34,7 @@
 		:SetStudioStats(index, { games?, published?, players?, level? })
 		:Start() / :Destroy()          (Start relie Players, les invites « Jouer » et le transport)
 		hub.onPlay = function(player, ownerUserId) end   (branché par init.server)
+		hub.onRelease = function(userId) end             studio rendu : le Core vide son terrain
 ]]
 
 local Players = game:GetService("Players")
@@ -92,6 +93,7 @@ function HubManager.new(deps)
 		_transport = nil,
 		market = nil,
 		onPlay = nil,
+		onRelease = nil,
 	}, HubManager)
 end
 
@@ -268,6 +270,9 @@ function HubManager:Release(player)
 		self:_setSign(index)
 		if typeof(player) == "Instance" then
 			player:SetAttribute("AIC_Base", nil)
+		end
+		if self.onRelease then
+			self.onRelease(player.UserId)
 		end
 	end
 end

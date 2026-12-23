@@ -111,7 +111,8 @@ function RequestManager:Create(userId, prompt, mode)
 		return self:_fail(Code.TooManyRequests, "Une génération est déjà en cours pour ce joueur.")
 	end
 
-	-- Anti-doublon : même prompt + même mode dans la fenêtre de temps
+	-- Anti-doublon : même prompt + même mode dans la fenêtre de temps, tant que l'autre n'est pas finie
+	-- (redemander le même jeu après un échec, ou en vouloir un deuxième, est normal)
 	local key = mode .. "|" .. normalize(cleanPrompt)
 	local recent = self._recent[userId]
 	if recent == nil then
@@ -119,18 +120,19 @@ function RequestManager:Create(userId, prompt, mode)
 		self._recent[userId] = recent
 	end
 	local last = recent[key]
-	if last and (now - last) < self._config.DuplicateWindowSeconds then
+	local twin = last and self._requests[last.id]
+	if twin and self._states.IsActive(twin.state) and now - last.at < self._config.DuplicateWindowSeconds then
 		return self:_fail(Code.DuplicateRequest, "Cette demande vient déjà d'être envoyée.")
 	end
 	-- Purge des clés expirées pour borner la mémoire
-	for k, t in pairs(recent) do
-		if (now - t) >= self._config.DuplicateWindowSeconds then
+	for k, r in pairs(recent) do
+		if (now - r.at) >= self._config.DuplicateWindowSeconds then
 			recent[k] = nil
 		end
 	end
-	recent[key] = now
 
 	local id = self._newId()
+	recent[key] = { at = now, id = id }
 	local request = {
 		id = id,
 		userId = userId,

@@ -573,6 +573,16 @@ local SURPRISE_IDEAS = {
 }
 local SURPRISE_THEMES = { "dans la jungle", "dans la glace", "dans la nuit" }
 
+local OPENINGS = { "Un jeu", "Mon jeu", "Un nouveau jeu", "Mon nouveau jeu", "Notre jeu", "Encore un jeu" }
+local THEME_WORD = {
+	Jungle = "jungle",
+	Ice = "glace",
+	Night = "nuit",
+	Lava = "volcan",
+	Candy = "bonbons",
+	Space = "espace",
+}
+
 local function hash(text)
 	local h = 5381
 	for i = 1, #text do
@@ -624,6 +634,22 @@ function Recipes.Title(recipe, theme, seedText)
 	local name = recipe.names[hash("nom " .. (seedText or "")) % #recipe.names + 1]
 	local suffix = theme and THEME_SUFFIX[theme]
 	return suffix and (name .. " — " .. suffix) or name
+end
+
+-- Phrase qui redonne toujours ce genre, même à la suite d'une autre (le dernier genre cité gagne).
+-- random fait varier le nom du jeu d'une fois sur l'autre ; theme impose le décor.
+function Recipes.PromptFor(id, random, theme)
+	local recipe = BY_ID[id]
+	local word = recipe.strong[1]
+	for _, w in ipairs(recipe.strong) do
+		if not w:find("*", 1, true) then
+			word = w
+			break
+		end
+	end
+	local opening = random and OPENINGS[random:NextInteger(1, #OPENINGS)] or OPENINGS[1]
+	local decor = THEME_WORD[theme]
+	return ("%s%s : %s"):format(opening, decor and (" décor " .. decor) or "", (word:gsub("%*", "")))
 end
 
 -- random : objet Random (injectable pour les tests)

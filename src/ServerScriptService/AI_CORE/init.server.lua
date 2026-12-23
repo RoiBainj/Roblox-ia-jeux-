@@ -27,6 +27,8 @@ local ShopService = require(script.Economy.ShopService)
 local StoreService = require(script.Store.StoreService)
 local ArenaService = require(script.Store.ArenaService)
 local StoreNet = require(script.Store.StoreNet)
+local CreationService = require(script.Creation.CreationService)
+local CreationNet = require(script.Creation.CreationNet)
 
 -- Apparition différée : Players.CharacterAutoLoads est à false dans default.project.json. La ville
 -- met plusieurs secondes à se construire (chargement des décors) ; un personnage apparu avant elle
@@ -60,6 +62,7 @@ end
 -- Sans hub : sol de sécurité (avant la première génération le monde est vide et les joueurs
 -- tomberaient dans le vide en boucle). Il est placé sous le sol généré (dessus à y = -0.5).
 local Workspace = game:GetService("Workspace")
+local remotes = RemoteManager.new({ config = built.config, errors = built.errors, core = core })
 if hub then
 	task.spawn(PetModels.load) -- compagnons IA, sans retarder la ville
 	hub:Start()
@@ -180,9 +183,27 @@ if hub then
 			end
 		end
 	end
+	-- Créer, continuer, ouvrir : un appui, studio attribué d'office
+	local creation = CreationService.new({
+		core = core,
+		studios = hub.studios,
+		hub = hub,
+		runtime = AdventureRuntime,
+		bloxhub = bloxhub,
+		save = built.deps.SaveManager,
+		pc = pc,
+	})
+	CreationNet.new({
+		creation = creation,
+		runtime = AdventureRuntime,
+		canUse = function(player)
+			return remotes:CanUse(player)
+		end,
+	}):Init()
 	local function onJoin(player)
 		task.spawn(function()
 			bloxhub:OnJoin(player)
+			task.spawn(creation.OnJoin, creation, player)
 			progress:OnJoin(player)
 			shop:ApplyHardware(player.UserId) -- PC du studio, si le joueur en est le directeur
 			store:OnJoin(player)
@@ -201,6 +222,7 @@ if hub then
 	end
 	Players.PlayerAdded:Connect(onJoin)
 	Players.PlayerRemoving:Connect(function(player)
+		creation:OnLeave(player)
 		progress:OnLeave(player)
 		bloxhub:OnLeave(player)
 		store:OnLeave(player)
@@ -229,7 +251,6 @@ elseif not Workspace:FindFirstChild("AI_CORE_Lobby") then
 	lobby.Parent = Workspace
 end
 
-local remotes = RemoteManager.new({ config = built.config, errors = built.errors, core = core })
 remotes:Init()
 openSpawns()
 print(("[AI_CORE] Prêt (version %s)."):format(Constants.ENGINE_VERSION))

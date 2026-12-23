@@ -198,6 +198,12 @@ function Core:Initialize()
 	end
 
 	self:_installHandlers()
+	local hub = self._deps.HubManager
+	if hub then
+		hub.onRelease = function(userId)
+			self:ClearPlot(userId)
+		end
+	end
 	self._initialized = true
 	return true
 end
@@ -520,6 +526,21 @@ function Core:MarkFinished(userId, requestId)
 		self._finishedRequest[userId] = requestId -- génération pas tout à fait terminée : repris à l'étape finale
 	end
 	return true
+end
+
+-- Le studio n'est plus à ce joueur : son jeu quitte le terrain, ceux qui y jouaient rentrent en ville.
+function Core:ClearPlot(userId)
+	local builder = self:_mod("GameBuilder")
+	for _, player in ipairs(builder:PlayersOf(userId)) do
+		self:LeaveGame(player)
+	end
+	local requestId = builder:GameOf(userId)
+	if requestId then
+		builder:Cleanup(requestId)
+	end
+	self._lastDraft[userId] = nil
+	self._plotProject[userId] = nil
+	self._finishedRequest[userId] = nil
 end
 
 -- Projet actuellement construit sur le terrain du joueur (dernière génération ou SetOnPlot).

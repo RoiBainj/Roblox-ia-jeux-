@@ -137,6 +137,36 @@ function StudioService:Claim(player, index)
 	return true, index
 end
 
+-- Studio d'office pour créer un jeu : le sien, sinon le premier libre.
+-- leave = true : quitte d'abord le studio dont il est membre. -> index | (nil, raison, code)
+function StudioService:ClaimFree(player, leave)
+	local mine, role = self:RoleOf(player.UserId)
+	if role == "owner" then
+		return mine
+	end
+	local free
+	for index = 1, self._hub:GetStudioCount() do
+		if not self._hub:GetOwner(index) then
+			free = index
+			break
+		end
+	end
+	if not free then
+		return nil, "Tous les studios sont pris sur ce serveur. Joue aux jeux des autres en attendant !", "full"
+	end
+	if role == "member" then
+		if not leave then
+			return nil, "Tu fais partie d'un autre studio. Le quitter pour créer le tien ?", "member"
+		end
+		self:Leave(player)
+	end
+	local claimed, why = self:Claim(player, free)
+	if not claimed then
+		return nil, why
+	end
+	return free
+end
+
 function StudioService:_clearRequestsFrom(userId)
 	for _, list in pairs(self._requests) do
 		list[userId] = nil
