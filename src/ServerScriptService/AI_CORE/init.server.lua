@@ -74,6 +74,7 @@ if hub then
 		profiles = PlayerProfile.new(),
 		core = core,
 		studios = hub.studios,
+		strict = not game:GetService("RunService"):IsStudio(),
 		-- bonus du PC : celui du studio du joueur (acheté par le directeur en Boutique)
 		pcTierOf = function(userId)
 			local index = hub.studios:RoleOf(userId)
@@ -221,7 +222,9 @@ if hub then
 	end
 	local function onJoin(player)
 		task.spawn(function()
-			bloxhub:OnJoin(player)
+			if not bloxhub:OnJoin(player) then
+				return -- parti pendant la lecture de son profil
+			end
 			task.spawn(creation.OnJoin, creation, player)
 			progress:OnJoin(player)
 			shop:ApplyHardware(player.UserId) -- PC du studio, si le joueur en est le directeur

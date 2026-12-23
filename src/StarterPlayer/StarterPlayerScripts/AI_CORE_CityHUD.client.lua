@@ -417,7 +417,7 @@ stepButton.Activated:Connect(function()
 			CreationClient.send("Continue")
 		end
 	elseif id == "publish" then
-		if state.draft and CreationClient.publish(state.draft.page) then
+		if state.draft and CreationClient.publish(state.draft.page, state.draft.projectId) then
 			notice = PUBLISHING
 			refreshStep()
 		end

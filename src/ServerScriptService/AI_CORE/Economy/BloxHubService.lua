@@ -3,7 +3,8 @@
 	BloxHubService — la plateforme BloxHub côté serveur : publier ses jeux, les mettre à jour,
 	choisir celui qui est sur le terrain, simuler les visites et gagner des DevBux.
 
-	BloxHubService.new({ profiles, core, studios, filter?, clock?, rng?, spawn?, pcTierOf?, bonusOf? })
+	BloxHubService.new({ profiles, core, studios, filter?, clock?, rng?, spawn?, pcTierOf?, bonusOf?, strict? })
+		strict : refuse de publier si le profil n'a pas pu être lu (jeu en ligne)
 		profiles : PlayerProfile ; core : GetLastDraft / GetPlotProjectId / BuildProjectOnPlot ;
 		studios : RoleOf ; filter(text, userId) -> texte filtré | nil (TextService par défaut)
 
@@ -65,7 +66,9 @@ function BloxHubService.new(deps)
 		_bonusOf = deps.bonusOf or function()
 			return 0
 		end, -- userId -> bonus de visites des composants du studio
+		_strict = deps.strict == true,
 		_loaded = {}, -- userId -> profile
+		_joining = {}, -- userId -> player dont le profil se charge
 		_players = {}, -- userId -> player
 		_lastVisit = {}, -- "owner:visitor" -> moment de la dernière vraie visite comptée
 		_counter = 0,
@@ -182,7 +185,12 @@ end
 
 function BloxHubService:OnJoin(player)
 	local userId = player.UserId
+	self._joining[userId] = player
 	local profile = self._profiles:Load(userId)
+	if self._joining[userId] ~= player then
+		return nil -- parti pendant la lecture
+	end
+	self._joining[userId] = nil
 	local now = self._clock()
 	local _, extraHours = Catalog.componentBonus(profile.purchases) -- serveur de studio
 	local away = math.min((now - (tonumber(profile.lastSeen) or now)) / 60, Rules.MAX_CATCHUP_MIN + extraHours * 60)
@@ -206,6 +214,7 @@ function BloxHubService:OnLeave(player)
 	end
 	self._loaded[userId] = nil
 	self._players[userId] = nil
+	self._joining[userId] = nil
 	for k in pairs(self._lastVisit) do
 		if k:match("^%d+:(%d+)$") == tostring(userId) then
 			self._lastVisit[k] = nil
@@ -225,6 +234,10 @@ end
 
 -- jeu posé sur le terrain, seulement si son créateur l'a terminé -> brouillon | (nil, raison)
 function BloxHubService:_finishedDraft(userId)
+	local profile = self:_profile(userId)
+	if self._strict and profile and profile.volatile then
+		return nil, "Tes données n'ont pas pu être lues : reviens plus tard."
+	end
 	local draft = self._core:GetLastDraft(userId)
 	if not draft then
 		return nil, "Crée d'abord un jeu."
@@ -301,6 +314,9 @@ function BloxHubService:Publish(player, page)
 	if not draft then
 		return false, why
 	end
+	if page.projectId ~= nil and page.projectId ~= draft.projectId then
+		return false, "Ce n'est plus ce jeu sur ton terrain. Réessaie."
+	end
 	local known = publishedAs(profile, draft.projectId)
 	if known then
 		known.page = { name = name, icon = page.icon, description = description }
@@ -367,6 +383,9 @@ function BloxHubService:SetOnPlot(player, gameId)
 	end
 	profile.onPlotGameId = game.id
 	self:_saveLater(userId)
+	if self.changed then
+		self.changed(userId)
+	end
 	return true
 end
 

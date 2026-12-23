@@ -4,7 +4,7 @@
 	écrans (arrivée, projets, robot, ville). Le client demande, le serveur décide (CreationNet).
 
 		CreationClient.send(action, payload?)     "Create", "Continue", "Open", "Modify", "Ready", "Edit"…
-		CreationClient.publish(page)              page = { name, icon, description } ; un envoi à la fois
+		CreationClient.publish(page, projectId)   page = { name, icon, description } ; un envoi à la fois
 		CreationClient.on(kind, fn)               "State", "Projects", "Building", "Built", "Result",
 		                                          "Status" (étapes de la construction, AI_Update),
 		                                          "Published" { ok, text? } (réponse à publish)
@@ -67,13 +67,18 @@ local function published(ok, text)
 end
 
 -- renvoie true si une publication est en cours ; "Published" répond toujours
-function CreationClient.publish(page)
+function CreationClient.publish(page, projectId)
 	if not publishing and type(page) == "table" then
 		publishing = true
 		attempt += 1
 		local mine = attempt
 		if economy then
-			economy:FireServer("Publish", { name = page.name, icon = page.icon, description = page.description })
+			economy:FireServer("Publish", {
+				name = page.name,
+				icon = page.icon,
+				description = page.description,
+				projectId = projectId,
+			})
 		end
 		task.delay(PUBLISH_TIMEOUT, function()
 			if publishing and attempt == mine then

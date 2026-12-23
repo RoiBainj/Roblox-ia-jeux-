@@ -146,6 +146,7 @@ function CreationService:OnLeave(player)
 	local s = self._sessions[player.UserId]
 	if s and s.player == player then
 		self._sessions[player.UserId] = nil
+		self._core:Forget(player.UserId)
 	end
 end
 

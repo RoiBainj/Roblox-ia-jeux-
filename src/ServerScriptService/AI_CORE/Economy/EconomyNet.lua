@@ -4,7 +4,7 @@
 
 	Client -> serveur : FireServer(action, payload)
 		"GetState"                                   renvoie l'état (solde, niveau, jeux)
-		"Publish"   { name, icon, description? }     publier le dernier jeu généré
+		"Publish"   { name, icon, description?, projectId? }  publier le jeu du terrain (celui-là seulement)
 		"Update"    { gameId }                       remplacer un jeu publié par le dernier jeu généré
 		"SetOnPlot" { gameId }                       directeur : mettre ce jeu sur le terrain
 		"Buy"       { itemId }                       stands et Boutique : décor, modèle IA ou matériel
@@ -83,7 +83,10 @@ local HANDLERS = {
 		if p.description ~= nil and not text(p.description, Rules.DESCRIPTION_MAX) then
 			return false, ("Description trop longue (%d caractères au plus)."):format(Rules.DESCRIPTION_MAX)
 		end
-		return hub:Publish(player, { name = p.name, icon = p.icon, description = p.description })
+		return hub:Publish(
+			player,
+			{ name = p.name, icon = p.icon, description = p.description, projectId = p.projectId }
+		)
 	end,
 	Update = function(hub, player, p)
 		if not gameId(p.gameId) then

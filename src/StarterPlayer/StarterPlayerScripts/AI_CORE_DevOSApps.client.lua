@@ -285,7 +285,12 @@ local function mountBloxHub(container)
 		end
 		ui.message.TextColor3 = C.muted
 		ui.message.Text = "Publication…"
-		send("Publish", { name = ui.name.Text, icon = ui.icon, description = ui.description.Text })
+		send("Publish", {
+			name = ui.name.Text,
+			icon = ui.icon,
+			description = ui.description.Text,
+			projectId = ui.projectId,
+		})
 	end)
 	ui.updateButton.Activated:Connect(function()
 		ui.updateList.Visible = not ui.updateList.Visible
@@ -377,7 +382,7 @@ function bloxhub.render()
 	-- la page est déjà remplie ; un nouveau jeu la remplit à nouveau, pas une simple mise à jour de l'état
 	local key = draft and ("%s|%s"):format(draft.projectId, draft.page.name)
 	if key and key ~= ui.filled then
-		ui.filled = key
+		ui.filled, ui.projectId = key, draft.projectId
 		ui.name.Text, ui.description.Text, ui.icon = draft.page.name, draft.page.description or "", draft.page.icon
 	end
 	for id, stroke in pairs(ui.iconButtons) do

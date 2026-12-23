@@ -377,7 +377,7 @@ function StoreService:SyncGames(player, games)
 		then
 			local ready = true
 			if newBuild then
-				local structure = self._core:GetProjectStructure(userId, g.projectId, g.version)
+				local structure = self._core:GetProjectStructure(userId, g.projectId, g.version, g.build)
 				ready = type(structure) == "table"
 				self._missing[key] = not ready and wanted or nil
 				if ready then

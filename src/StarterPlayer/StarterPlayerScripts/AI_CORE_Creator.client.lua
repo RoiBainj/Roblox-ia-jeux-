@@ -478,7 +478,7 @@ publish.Activated:Connect(function()
 		toast("Finis ton jeu pour le publier.")
 		return
 	end
-	publishing = CreationClient.publish(draft.page)
+	publishing = CreationClient.publish(draft.page, draft.projectId)
 	refreshPublish()
 end)
 

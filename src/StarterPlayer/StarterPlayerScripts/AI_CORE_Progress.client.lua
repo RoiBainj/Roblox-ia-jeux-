@@ -396,7 +396,8 @@ CreationClient.on("Published", function(result)
 	end
 end)
 
-local function publishBlock(panel, holder, page)
+local function publishBlock(panel, holder, draft)
+	local page = draft.page
 	page = { name = page.name, icon = page.icon, description = page.description }
 	local tile
 	local pick = Instance.new("TextButton")
@@ -475,7 +476,7 @@ local function publishBlock(panel, holder, page)
 		publish:SetAttribute("Disabled", true)
 		publish.Text = "Publication…"
 		name.TextEditable = false
-		CreationClient.publish(page)
+		CreationClient.publish(page, draft.projectId)
 	end)
 	onPublished = function(result)
 		if not publish.Parent then
@@ -499,7 +500,7 @@ local function showResults(win)
 	onPublished = nil
 	-- sa version du terrain n'est pas encore en ligne : c'est le moment de la publier
 	local draft = win.own and CreationClient.state and CreationClient.state.draft
-	local toPublish = draft and not draft.published and draft.page or nil
+	local toPublish = draft and not draft.published and draft or nil
 	local height = toPublish and 484 or 430
 	local token = resultToken
 	local function alive()

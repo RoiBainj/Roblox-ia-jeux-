@@ -201,6 +201,7 @@ return function()
 			profiles = env.profiles,
 			core = env.core,
 			studios = studios,
+			strict = opts.strict,
 			clock = env.clock,
 			rng = flatRng(),
 			filter = opts.filter or function(text)
@@ -288,6 +289,59 @@ return function()
 		env.core.drafts[1] = draft("proj1", { build = "b2", version = 2 })
 		env.hub:Update(p, id)
 		eq(#seen, 2, "mis à jour")
+	end)
+
+	T:test("Profil illisible à l'arrivée : la vraie sauvegarde n'est jamais écrasée", function()
+		local service = TestEnv.fakeDataStoreService()
+		local p = fakePlayer(1)
+		local env = setup({ service = service })
+		env.hub:OnJoin(p)
+		env.core.drafts[1] = draft()
+		ok(env.hub:Publish(p, PAGE))
+		env.hub:OnLeave(p)
+		service._opts.failGet = true
+		env = setup({ service = service, strict = true })
+		env.hub:OnJoin(p)
+		env.core.drafts[1] = draft("proj2")
+		local good, why = env.hub:Publish(p, PAGE)
+		eq(good, false, "rien publié qui serait perdu")
+		eq(why, "Tes données n'ont pas pu être lues : reviens plus tard.")
+		env.hub:SaveAll()
+		env.hub:OnLeave(p)
+		service._opts.failGet = nil
+		eq(#setup({ service = service }).profiles:Load(1).games, 1, "le jeu publié est toujours là")
+	end)
+
+	T:test("Parti pendant la lecture de son profil : rien n'est gardé", function()
+		local env = setup()
+		local p = fakePlayer(1)
+		local load = env.profiles.Load
+		env.profiles.Load = function(self, userId)
+			local profile = load(self, userId)
+			env.hub:OnLeave(p)
+			return profile
+		end
+		eq(env.hub:OnJoin(p), nil)
+		eq(env.hub:GetProfile(1), nil, "aucune vieille copie à réécrire à la fermeture")
+	end)
+
+	T:test("Mettre un autre jeu sur le terrain : l'état suit, Publier ne renomme pas le mauvais jeu", function()
+		local env = setup()
+		local p = fakePlayer(1)
+		env.hub:OnJoin(p)
+		env.core.drafts[1] = draft("proj1")
+		local _, id = env.hub:Publish(p, PAGE)
+		local seen = 0
+		env.hub.changed = function()
+			seen += 1
+		end
+		ok(env.hub:SetOnPlot(p, id))
+		eq(seen, 1, "état renvoyé")
+		local net = EconomyNet.new({ bloxhub = env.hub })
+		local good = net:Handle(p, "Publish", { name = "Autre jeu", icon = ICON, projectId = "proj2" })
+		eq(good, false, "la page d'un autre projet")
+		eq(env.hub:Snapshot(1).games[1].page.name, "Mon obby", "la fiche n'a pas bougé")
+		ok(net:Handle(p, "Publish", { name = "Nouveau nom", icon = ICON, projectId = "proj1" }))
 	end)
 
 	T:test("Publier : avec 20 jeux, on met encore à jour un jeu déjà publié", function()

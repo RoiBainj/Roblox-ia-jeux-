@@ -8,6 +8,7 @@ local CollectionService = game:GetService("CollectionService")
 
 local TestHarness = require(script.Parent.TestHarness)
 local TestEnv = require(script.Parent.TestEnv)
+local StoreService = require(script.Parent.Parent.Store.StoreService)
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("AI_CORE_Shared")
 local Constants = require(Shared:WaitForChild("Constants"))
 local Code = Constants.ErrorCode
@@ -395,6 +396,36 @@ return function()
 			env.datastore._opts.failGet = true
 			h.eq(tostring(core:GetProjectStructure(1001, first.projectId, 2).seed), second.build, "en mémoire")
 			h.eq(core:GetProjectStructure(1001, first.projectId, 1), nil, "jamais une autre version à la place")
+		end)
+	end)
+
+	h:test("F6. Version non enregistrée : c'est elle qu'on rouvre et qu'on publie, pas l'ancienne", function()
+		TestEnv.with(nil, function(env)
+			local core, p = env.core, env.player()
+			local conversation = chat(env, p, OBBY)
+			local first = core:GetLastDraft(1001)
+			env.datastore._opts.failUpdate = true
+			chat(env, p, "plus difficile", conversation)
+			env.datastore._opts.failUpdate = nil
+			local second = core:GetLastDraft(1001)
+			h.eq(second.projectId, first.projectId)
+			h.eq(second.version, nil, "pas enregistrée")
+			h.ok(core:MarkFinished(1001, second.requestId))
+			h.ok(core:BuildProjectOnPlot(1001, first.projectId))
+			h.eq(core:GetLastDraft(1001).build, second.build, "rouverte")
+			h.eq(core:GetLastDraft(1001).finished, true)
+			local store = StoreService.new({
+				core = core,
+				dataStoreService = TestEnv.fakeDataStoreService(),
+				wait = function() end,
+			})
+			local game = { id = "g1", projectId = first.projectId, build = second.build, publishedAt = 1 }
+			game.page = { name = "Mon obby" }
+			h.eq(store:SyncGames({ UserId = 1001, DisplayName = "Joueur" }, { game }), 1)
+			h.eq(tostring(store:GetStructure("1001_g1").seed), second.build, "publiée")
+			core:Forget(1001)
+			h.eq(core:GetProjectStructure(1001, first.projectId, nil, second.build), nil, "perdue, pas remplacée")
+			h.eq(tostring(core:GetProjectStructure(1001, first.projectId).seed), first.build, "après un départ")
 		end)
 	end)
 

@@ -170,6 +170,7 @@ function PlayerProfile:Load(userId)
 		warn(("[AI_CORE] Profil %s en mémoire seulement (DataStore indisponible : %s)"):format(tostring(userId), why))
 		local p = self:empty()
 		p.dirty = true
+		p.volatile = true -- pas lu : ne jamais écraser la vraie sauvegarde
 		return p
 	end
 	local ok, data = self:_retry(function()
@@ -179,6 +180,7 @@ function PlayerProfile:Load(userId)
 		warn(("[AI_CORE] Profil %s en mémoire seulement (lecture impossible : %s)"):format(tostring(userId), data))
 		local p = self:empty()
 		p.dirty = true
+		p.volatile = true -- pas lu : ne jamais écraser la vraie sauvegarde
 		return p
 	end
 	return self:_normalize(data)
@@ -188,7 +190,7 @@ function PlayerProfile:Save(userId, profile)
 	if type(profile) ~= "table" then
 		return false
 	end
-	local store = self:_getStore()
+	local store = not profile.volatile and self:_getStore()
 	if not store then
 		profile.dirty = true
 		return false

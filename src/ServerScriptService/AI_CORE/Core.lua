@@ -579,14 +579,30 @@ local function deepCopy(v)
 	return out
 end
 
+-- Le joueur est parti : ses jeux ne restent pas en mémoire (il peut continuer sur un autre serveur).
+function Core:Forget(userId)
+	self._drafts[userId] = nil
+	self._structureCache[userId] = nil
+end
+
 -- Copie de la structure d'un projet (dernière version, ou celle demandée) : sauvegarde, sinon mémoire
 -- de cette session (Studio sans API). -> structure, enregistrement? | (nil, erreur)
-function Core:GetProjectStructure(userId, projectId, version)
+-- build : construction attendue (publication) ; une autre n'est jamais rendue à la place.
+function Core:GetProjectStructure(userId, projectId, version, build)
 	if not self._initialized then
 		return self:_fail(Code.NotInitialized, "Le AI CORE n'est pas initialisé.")
 	end
 	if type(userId) ~= "number" or type(projectId) ~= "string" then
 		return self:_fail(Code.InvalidPlayer, "Joueur ou projet invalide.")
+	end
+	local known = self._drafts[userId] and self._drafts[userId][projectId]
+	local cached = self._structureCache[userId] and self._structureCache[userId][projectId]
+	if cached then
+		-- la construction demandée, ou une dernière version qui n'a pas pu être enregistrée
+		local unsaved = version == nil and known ~= nil and known.version == nil
+		if build ~= nil and tostring(cached.seed) == build or build == nil and unsaved then
+			return deepCopy(cached)
+		end
 	end
 	local structure, record
 	local save = self:_mod("SaveManager")
@@ -596,12 +612,11 @@ function Core:GetProjectStructure(userId, projectId, version)
 	end
 	if not structure then
 		-- la mémoire ne garde que la dernière version : jamais une autre que celle demandée
-		local known = self._drafts[userId] and self._drafts[userId][projectId]
 		if version == nil or (known and known.version == version) then
-			structure = self._structureCache[userId] and self._structureCache[userId][projectId]
+			structure = cached
 		end
 	end
-	if type(structure) ~= "table" then
+	if type(structure) ~= "table" or (build ~= nil and tostring(structure.seed) ~= build) then
 		return self:_fail(Code.RequestNotFound, "Projet introuvable : sa sauvegarde n'est pas disponible.")
 	end
 	return deepCopy(structure), record
