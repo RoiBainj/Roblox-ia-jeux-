@@ -208,13 +208,8 @@ local function coach()
 			local right = at.X + wide.X + size < screen.X
 			local x = right and at.X + wide.X + size * 0.5 or at.X - size * 0.5
 			say(nil)
-			stand(
-				Vector2.new(x, math.max(size, at.Y + wide.Y / 2 + size / 2)),
-				size,
-				"point",
-				right and -0.95 or 0.95,
-				button
-			)
+			beside = Vector2.new(x, math.max(size, at.Y + wide.Y / 2 + size / 2))
+			stand(beside, size, "point", right and -0.95 or 0.95, button)
 			return true
 		end
 
@@ -229,7 +224,7 @@ local function coach()
 			if now < playUntil then
 				halo.Visible = false
 				say("À toi de jouer !")
-				stand(Vector2.new(screen.X / 2, screen.Y * 0.86), size, "wave", 0, "play")
+				stand(Vector2.new(screen.X * 0.3, screen.Y * 0.8), size, "wave", 0, "play") -- à côté du personnage
 				return true
 			end
 		end

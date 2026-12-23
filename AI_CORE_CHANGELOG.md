@@ -162,3 +162,8 @@
 - Vérifié (Studio) : 315 tests, 0 échec ; stylua, selene 0/0. luau-lsp : aucune erreur de type dans le code du jeu, 2 anciennes alertes ; les fichiers `CreationTests` et `ProgressTests` sont trop gros pour lui. En Play sur ordinateur et iPhone 16 simulé, un joueur : 2 appuis de l'arrivée au jeu, prêt 0,65 s après le deuxième ; les 23 images, « Surprends-moi » et deux phrases donnent un jeu ; robot, publication, nom refusé, autre jeu.
 - **Non vérifié** : vrai téléphone et son clavier, manette, vraie sauvegarde (« Continuer » après être parti), plusieurs vrais joueurs, mur avec plusieurs studios en jeu.
 - **Non publié.** Avant de publier : limite de joueurs ≤ 12.
+
+## 2026-12-23 — tutoriel joué par le robot
+- Joueur sans jeu : à l'arrivée, le robot corail (vraie 3D, `Mascot`) joue une démo de 16 s (`TutorialDemo`) : il crée un jeu, le finit, le publie, les autres arrivent, puis « À toi ! ». Un appui passe à la scène suivante ; « Passer » mène à l'écran d'arrivée. Le bouton « Démo » de l'arrivée la rejoue.
+- Ensuite il montre les vrais boutons (`AI_CORE_Tutorial`) : les images de création, puis « Publier » une fois le jeu fini.
+- Vérifié en Play (ordinateur, un joueur) : de la démo à la publication. **Non vérifié** : téléphone, manette, sons, « Réduire les animations ». Suite de tests non relancée. **Non publié.**
