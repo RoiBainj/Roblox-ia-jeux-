@@ -31,6 +31,7 @@
 		:GetPlotOrigin(userId) -> ({ x, y, z, base }) | (nil, message)
 		:GetReturnCFrame(userId) -> CFrame   (devant son studio, ou l'esplanade du Market)
 		:GetStudioName(index) -> string
+		:ApplyStudioState(index, pcTier, state) matériel, jeu et trophées en attributs (ShopService:Sync)
 		:SetStudioStats(index, { games?, published?, players?, level? })
 		:Start() / :Destroy()          (Start relie Players, les invites « Jouer » et le transport)
 		hub.onPlay = function(player, ownerUserId) end   (branché par init.server)
@@ -190,6 +191,36 @@ function HubManager:SetStudioStats(index, patch)
 	end
 	self._stats[index] = stats
 	self:_setSign(index)
+end
+
+-- L'état calculé par ShopService devient des attributs : chaque client habille le studio avec.
+function HubManager:ApplyStudioState(index, pcTier, state)
+	local base = self._bases[index]
+	if not base then
+		return
+	end
+	local game, trophies = state.game or {}, state.trophies or {}
+	base.model:SetAttribute("AIC_PCTier", pcTier)
+	base.model:SetAttribute("AIC_RoomGear", state.room)
+	base.model:SetAttribute("AIC_GameName", game.name)
+	base.model:SetAttribute("AIC_GameTheme", game.theme)
+	base.model:SetAttribute("AIC_GameVisits", game.visits)
+	base.model:SetAttribute("AIC_StudioPublished", trophies.published)
+	base.model:SetAttribute("AIC_StudioVisits", trophies.visits)
+	base.model:SetAttribute("AIC_StudioLevel", trophies.level)
+	for _, desk in ipairs(base.model:GetChildren()) do
+		local info = state.desks[desk:GetAttribute("AIC_DeskIndex")]
+		if info then
+			desk:SetAttribute("AIC_DeskUser", info.userId)
+			desk:SetAttribute("AIC_DeskName", info.name)
+			desk:SetAttribute("AIC_Gear", info.gear)
+		end
+	end
+	local stats = self._stats[index]
+	local published, level = trophies.published or 0, trophies.level or 1
+	if stats.published ~= published or stats.level ~= level then
+		self:SetStudioStats(index, { published = published, level = level })
+	end
 end
 
 function HubManager:Build()

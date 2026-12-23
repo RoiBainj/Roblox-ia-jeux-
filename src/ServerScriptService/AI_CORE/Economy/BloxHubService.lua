@@ -22,6 +22,7 @@
 		.changed(userId)                facultatif : appelé quand le solde ou les stats changent
 		                                (EconomyNet renvoie alors l'état au joueur)
 		.published(player)              facultatif : après Publish ou Update (store de jeux)
+		:PlotGame(userId)               -> { name, theme?, visits? } du jeu posé sur son terrain, ou nil
 		:PublishedOnPlot(userId)        -> id du jeu publié actuellement sur son terrain, ou nil
 		:PublishedName(userId, projectId) -> nom donné à ce projet en le publiant, ou nil
 		:SettleStoreVisits(userId, visites)  paie les visites du store pas encore payées
@@ -429,6 +430,27 @@ function BloxHubService:PublishedName(userId, projectId)
 	return found and found.page.name or nil
 end
 
+-- visits : seulement s'il est publié (un brouillon n'en a pas)
+function BloxHubService:PlotGame(userId)
+	local projectId = self._core:GetPlotProjectId(userId)
+	if not projectId then
+		return nil
+	end
+	local published = publishedAs(self._loaded[userId], projectId)
+	if published then
+		return {
+			name = published.page.name or published.title,
+			theme = published.theme,
+			visits = published.stats.visits,
+		}
+	end
+	local draft = self._core:GetLastDraft(userId)
+	if draft and draft.projectId == projectId then
+		return { name = draft.title, theme = draft.theme }
+	end
+	return nil
+end
+
 function BloxHubService:PublishedOnPlot(userId)
 	local found = publishedAs(self._loaded[userId], self._core:GetPlotProjectId(userId))
 	return found and found.id or nil
@@ -545,6 +567,7 @@ function BloxHubService:Snapshot(userId)
 			page = onSale and Rules.updatedPage(onSale, draft) or Rules.defaultPage(draft),
 		} or nil,
 		isOwner = role == "owner",
+		role = role, -- "owner", "member" ou nil (sans studio)
 		saved = not profile.dirty,
 	}
 end

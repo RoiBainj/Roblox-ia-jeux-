@@ -135,6 +135,9 @@ return function()
 			end
 			return nil
 		end,
+		Crew = function()
+			return { owner = 1, seats = { [2] = { userId = 2, name = "Membre" } } }
+		end,
 	}
 
 	local function flatRng()
@@ -312,13 +315,13 @@ return function()
 		ok(math.abs(b - a * 1.2) <= 1, ("%d contre %d"):format(b, a))
 	end)
 
-	T:test("ShopService : matériel refusé à un membre", function()
+	T:test("ShopService : matériel d'un membre : achat accepté, sans bonus", function()
 		local env = shopEnv()
 		local member, profile = env.join(2, 100000, 50000)
-		local okB, why = env.shop:Buy(member, "PCAdvanced")
-		eq(okB, false, "membre refusé")
-		ok(tostring(why):find("directeur", 1, true), "raison : " .. tostring(why))
-		eq(profile.devbux, 100000, "solde inchangé")
+		ok(env.shop:Buy(member, "PCAdvanced"), "membre accepté")
+		eq(profile.devbux, 100000 - 1500, "débité")
+		eq(env.shop:PCTierOf(1), 1, "le studio ne change pas de niveau")
+		eq(env.shop:BonusOf(1), 0, "aucun bonus")
 		local owner, ownerProfile = env.join(1, 100000, 50000)
 		ok(env.shop:Buy(owner, "PCAdvanced"), "directeur accepté")
 		eq(ownerProfile.devbux, 100000 - 1500, "prix débité")

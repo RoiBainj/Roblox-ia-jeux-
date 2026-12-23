@@ -9,6 +9,7 @@
 		"SetOnPlot" { gameId }                       directeur : mettre ce jeu sur le terrain
 		"Buy"       { itemId }                       stands et Boutique : décor, modèle IA ou matériel
 		"Equip"     { itemId }                       équiper un modèle IA déjà acheté
+		"ViewGear"  { itemId }                       « Voir au studio » : aller devant cet article
 		"BuyAd"     { gameId, adId }                 Boutique : campagne de pub pour un de ses jeux
 	Serveur -> client : FireClient("State", snapshot) après chaque changement (et chaque tick) ;
 	                    FireClient("Result", action, ok, message)
@@ -16,7 +17,7 @@
 	Sécurité : actions en liste blanche, types et tailles vérifiés, seau à jetons par joueur
 	(6 jetons, +1/s). Toutes les décisions (filtrage, brouillon, propriétaire) : BloxHubService.
 
-	EconomyNet.new({ bloxhub, shop?, clock? }) ; :Handle(player, action, payload) -> (ok, message?, limité?)
+	EconomyNet.new({ bloxhub, shop?, viewer?, clock? }) ; :Handle(player, action, payload) -> (ok, message?, limité?)
 	L'état envoyé contient aussi le catalogue de la Boutique (snapshot.shop) quand shop est fourni.
 ]]
 
@@ -64,6 +65,15 @@ local HANDLERS = {
 		end
 		return shop:Equip(player, p.itemId)
 	end,
+	ViewGear = function(_, player, p, _, viewer)
+		if not viewer then
+			return false, "Indisponible."
+		end
+		if not gameId(p.itemId) then
+			return false, "Article invalide."
+		end
+		return viewer:View(player, p.itemId)
+	end,
 	BuyAd = function(_, player, p, shop)
 		if not shop then
 			return false, "Boutique indisponible."
@@ -107,6 +117,7 @@ function EconomyNet.new(deps)
 	return setmetatable({
 		_hub = deps.bloxhub,
 		_shop = deps.shop,
+		_viewer = deps.viewer,
 		_clock = deps.clock or os.clock,
 		_buckets = {},
 		_limitedNotice = {},
@@ -140,7 +151,7 @@ function EconomyNet:Handle(player, action, payload)
 	if payload ~= nil and type(payload) ~= "table" then
 		return false, "Données invalides."
 	end
-	local ok, a, b = pcall(HANDLERS[action], self._hub, player, payload or {}, self._shop)
+	local ok, a, b = pcall(HANDLERS[action], self._hub, player, payload or {}, self._shop, self._viewer)
 	if not ok then
 		warn("[AI_CORE] EconomyNet " .. action .. " : " .. tostring(a))
 		return false, "Erreur interne."

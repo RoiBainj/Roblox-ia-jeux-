@@ -515,11 +515,19 @@ function Core:MaxPieces()
 	return self:_mod("MechanicRegistry"):Get("Collectibles").params.count.max
 end
 
+-- onPlotChanged (init.server) : un terrain a reçu ou perdu un jeu
+function Core:_plotMoved()
+	if self.onPlotChanged then
+		self.onPlotChanged()
+	end
+end
+
 function Core:_setDraft(userId, draft)
 	self._lastDraft[userId] = draft
 	self._drafts[userId] = self._drafts[userId] or {}
 	self._drafts[userId][draft.projectId] = draft
 	self._plotProject[userId] = draft.projectId
+	self:_plotMoved()
 end
 
 function Core:_finish(userId, draft)
@@ -560,6 +568,7 @@ function Core:ClearPlot(userId)
 	end
 	self._lastDraft[userId] = nil
 	self._plotProject[userId] = nil
+	self:_plotMoved()
 	self._finishedRequest[userId] = nil
 end
 

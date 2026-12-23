@@ -112,7 +112,7 @@ T:test("I6. points de vue : 7 bureaux × 12 articles, dans la salle et hors des 
 ```
 - [ ] **Step 2:** Run `InteriorTests` → ERREUR DE CHARGEMENT (modules absents).
 - [ ] **Step 3:** Écrire les trois modules.
-- [ ] **Step 4:** Run → 6 réussis. Run `CityTests` et **noter pièces et lumières** (« [CityTests] ville : … ») ici : `____ / ____`.
+- [ ] **Step 4:** Run → 6 réussis. Run `CityTests` et **noter pièces et lumières** (« [CityTests] ville : … ») ici : 8 664 / 75.
 - [ ] **Step 5:** Commit « Intérieur : règles du matériel, plan et 12 thèmes ».
 
 ### Task 2: Le matériel de toute l'équipe, côté serveur

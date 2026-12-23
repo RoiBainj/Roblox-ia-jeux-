@@ -3,8 +3,9 @@
 	ShopService — la Boutique : décors, modèles IA et matériel (CityCatalog), campagnes de pub BloxHub.
 
 	ShopService.new({ bloxhub, studios, clock?, onHardware? })
-		onHardware(studioIndex, pcTier) : appelé quand le PC d'un studio change (init.server met
-		l'attribut AIC_PCTier sur le modèle du studio ; le PC 3D évolue à la tâche 10)
+		onHardware(studioIndex, pcTier, state) : état visible du studio (HubManager:ApplyStudioState)
+			state = { room = "3|GPUNova", desks = { [1..7] = { userId, name, gear } },
+				game = { name, theme?, visits? }?, trophies = { published, visits, level }? }
 
 		:Buy(player, itemId)          -> (true) | (false, raison)
 		:Equip(player, modelId)       -> (true) | (false, raison)
@@ -12,11 +13,12 @@
 		:Catalog(userId)              -> { level, devbux, items = {...}, ads = {...} } (pour l'app)
 		:PCTierOf(studioIndex)        -> 1 à 5 (PC le plus puissant acheté par le directeur)
 		:BonusOf(studioIndex)         -> bonus de visites des composants du directeur (0,05 = +5 %)
-		:ApplyHardware(userId)        réapplique le PC du studio de ce directeur (à son arrivée)
+		:Sync(studioIndex?)           recalcule un studio, ou tous (équipe, profils ou jeux changés)
+		:ApplyHardware(userId)        recalcule le studio de ce joueur (à son arrivée, après un achat)
 
 	Règles : prix et niveaux lus dans CityCatalog, jamais envoyés par le client. Refus si article
 	inconnu, déjà possédé, niveau insuffisant (« Niveau N requis ») ou solde insuffisant. Le matériel
-	est réservé au directeur et s'applique à son studio. Une seule pub active à la fois par jeu.
+	d'un membre équipe son bureau ; seul celui du directeur donne niveau et bonus au studio. Une seule pub active à la fois par jeu.
 	Achat = vérification puis débit sans rendre la main (aucun yield) : pas de double dépense.
 ]]
 
@@ -25,6 +27,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("AI_CORE_Shared")
 local Catalog = require(Shared:WaitForChild("CityCatalog"))
 local Rules = require(Shared:WaitForChild("BloxHubRules"))
+local StudioGear = require(Shared:WaitForChild("StudioGear"))
+
+local DESKS = 7 -- bureaux par studio (InteriorLayout.DESKS)
 
 local ShopService = {}
 ShopService.__index = ShopService
@@ -105,19 +110,51 @@ function ShopService:BonusOf(studioIndex)
 	return self._bonus[studioIndex] or 0
 end
 
-function ShopService:ApplyHardware(userId)
-	local profile = self._hub:GetProfile(userId)
-	if not profile or not self._studios then
+-- état visible d'un studio : bureau 1 et salle = directeur, bureaux 2 à 7 = membres
+function ShopService:_syncStudio(index)
+	local crew = self._studios:Crew(index)
+	local desks = {}
+	for i = 1, DESKS do
+		local seat = crew.seats[i]
+		local profile = seat and self._hub:GetProfile(seat.userId)
+		desks[i] = {
+			userId = seat and seat.userId or 0,
+			name = seat and seat.name or "",
+			gear = StudioGear.encode(StudioGear.of(profile and profile.purchases)),
+		}
+	end
+	local boss = crew.owner and self._hub:GetProfile(crew.owner)
+	local gear = StudioGear.of(boss and boss.purchases)
+	self._tiers[index] = gear.pc
+	self._bonus[index] = boss and Catalog.componentBonus(boss.purchases) or 0
+	if self._onHardware then
+		self._onHardware(index, gear.pc, {
+			room = StudioGear.encode(gear),
+			desks = desks,
+			game = boss and self._hub:PlotGame(crew.owner) or nil,
+			trophies = boss and {
+				published = #boss.games,
+				visits = boss.totalVisits,
+				level = Rules.levelFor(boss.totalVisits),
+			} or nil,
+		})
+	end
+end
+
+function ShopService:Sync(index)
+	if index then
+		self:_syncStudio(index)
 		return
 	end
-	local index, role = self._studios:RoleOf(userId)
-	if index and role == "owner" then
-		local tier = bestPC(profile)
-		self._tiers[index] = tier
-		self._bonus[index] = Catalog.componentBonus(profile.purchases)
-		if self._onHardware then
-			self._onHardware(index, tier)
-		end
+	for i = 1, self._studios:Count() do
+		self:_syncStudio(i)
+	end
+end
+
+function ShopService:ApplyHardware(userId)
+	local index = self._studios and self._studios:RoleOf(userId)
+	if index then
+		self:Sync(index)
 	end
 end
 
@@ -139,15 +176,11 @@ function ShopService:Buy(player, itemId)
 		return false, ("Niveau %d requis."):format(needed)
 	end
 	if kind == "hardware" then
-		local role
-		if self._studios then
-			role = select(2, self._studios:RoleOf(userId))
-		end
-		if role ~= "owner" then
-			return false, "Le matériel est réservé au directeur du studio."
+		if not (self._studios and self._studios:RoleOf(userId)) then
+			return false, "Rejoins ou fonde un studio pour acheter du matériel."
 		end
 		if surpassed(profile, item) then
-			return false, "Ton studio a déjà un meilleur PC."
+			return false, "Tu as déjà un meilleur PC."
 		end
 	end
 	local price = item.price or 0

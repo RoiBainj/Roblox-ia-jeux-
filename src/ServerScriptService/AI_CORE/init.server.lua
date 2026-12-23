@@ -15,6 +15,7 @@ local StoreRules =
 	require(game:GetService("ReplicatedStorage"):WaitForChild("AI_CORE_Shared"):WaitForChild("StoreRules"))
 local HubManager = require(script.World.HubManager)
 local PetModels = require(script.World.PetModels)
+local GearViewer = require(script.World.City.GearViewer)
 local PCService = require(script.World.PC.PCService)
 local PCNet = require(script.World.PC.PCNet)
 local PlayerProfile = require(script.Economy.PlayerProfile)
@@ -88,15 +89,19 @@ if hub then
 	shop = ShopService.new({
 		bloxhub = bloxhub,
 		studios = hub.studios,
-		onHardware = function(index, tier)
-			local folder = workspace:FindFirstChild("AI_CORE_Hub")
-			local base = folder and folder:FindFirstChild("Base_" .. index)
-			if base then
-				base:SetAttribute("AIC_PCTier", tier)
-			end
+		onHardware = function(index, tier, state)
+			hub:ApplyStudioState(index, tier, state)
 		end,
 	})
-	EconomyNet.new({ bloxhub = bloxhub, shop = shop }):Init()
+	local pc = PCService.new({ studios = hub.studios, core = core })
+	local viewer = GearViewer.new({
+		studios = hub.studios,
+		count = hub:GetStudioCount(),
+		stand = function(player)
+			pc:Stand(player)
+		end,
+	})
+	EconomyNet.new({ bloxhub = bloxhub, shop = shop, viewer = viewer }):Init()
 	-- Progression : chaque victoire confirmée par le runtime donne étoiles, XP et avance les quêtes
 	local progress = ProgressService.new({ bloxhub = bloxhub })
 	local progressNet = ProgressNet.new({ progress = progress })
@@ -131,7 +136,6 @@ if hub then
 		return bloxhub:GetProfile(userId)
 	end)
 	-- Store : catalogue commun à tous les serveurs, jeux joués dans des zones au large de la ville
-	local pc = PCService.new({ studios = hub.studios, core = core })
 	local arenas
 	local store = StoreService.new({
 		core = core,
@@ -210,6 +214,19 @@ if hub then
 			labels[i].Text = line
 		end
 	end
+	-- équipe, profils ou jeux changés : matériel visible recalculé, une fois par seconde au plus
+	local syncing = false
+	local function syncStudios()
+		if syncing then
+			return
+		end
+		syncing = true
+		task.delay(1, function()
+			syncing = false
+			shop:Sync()
+		end)
+	end
+	core.onPlotChanged = syncStudios
 	-- solde, visites, studios : l'état de création suit, sans prendre la place des rappels déjà posés
 	for _, source in ipairs({ bloxhub, hub.studios }) do
 		local previous = source.changed
@@ -218,6 +235,7 @@ if hub then
 				previous(...)
 			end
 			creation:Refresh()
+			syncStudios()
 		end
 	end
 	local function onJoin(player)

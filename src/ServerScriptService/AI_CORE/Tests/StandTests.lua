@@ -55,6 +55,7 @@ return function()
 				return profile
 			end,
 			Commit = function() end,
+			PlotGame = function() end,
 			Spend = function(_, _, amount)
 				if profile.devbux < amount then
 					return false, "Pas assez de DevBux."
@@ -68,6 +69,9 @@ return function()
 			studios = {
 				RoleOf = function()
 					return 1, "owner"
+				end,
+				Crew = function()
+					return { owner = 1, seats = {} }
 				end,
 			},
 			clock = os.time,

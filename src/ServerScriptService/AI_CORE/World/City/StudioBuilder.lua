@@ -296,9 +296,11 @@ local function building(model, cf, accent, index, prompts)
 	local lead =
 		workstation(model, at(10, 0.6, -1) * CFrame.Angles(0, math.rad(180), 0), accent, "Desk", index, prompts)
 	lead:SetAttribute("AIC_Lead", true)
+	lead:SetAttribute("AIC_DeskIndex", 1)
 	for row = 0, 1 do
 		for col = -1, 1 do
-			workstation(model, at(col * 14 + 4, 0.6, 16 + row * 10), accent, "Workstation", index, prompts)
+			local desk = workstation(model, at(col * 14 + 4, 0.6, 16 + row * 10), accent, "Workstation", index, prompts)
+			desk:SetAttribute("AIC_DeskIndex", row * 3 + col + 3)
 		end
 	end
 	-- mur d'écrans de la salle de développement
