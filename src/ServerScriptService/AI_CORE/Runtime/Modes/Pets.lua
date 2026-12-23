@@ -54,7 +54,7 @@ return function(ctx)
 	end
 
 	function mode.status(player)
-		return owned[player] and ("🐾 %d / %d"):format(#owned[player], limit) or nil
+		return owned[player] and ("🐶 %d / %d"):format(#owned[player], limit) or nil
 	end
 
 	return mode

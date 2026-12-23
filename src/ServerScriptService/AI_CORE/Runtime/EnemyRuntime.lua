@@ -45,6 +45,7 @@ local SPAWN_EVERY = 0.7
 local HIT_EVERY = 1.1
 local REACH = 9 -- portée de l'épée
 local SHOT_REACH = 75
+local SHOT_NEAR = 18 -- en dessous, le blaster vise tout seul, où que regarde le joueur
 local SHOT_CONE = 0.93 -- visée assistée : environ 20° de chaque côté
 local SIGHT = 45 -- dans un labyrinthe, un fantôme ne sent que les joueurs proches
 
@@ -352,7 +353,7 @@ function EnemyRuntime:shoot(position, look, damage)
 	for i, enemy in ipairs(self.list) do
 		local offset = flat(enemy.part.Position - position)
 		local distance = offset.Magnitude
-		local aimed = distance < 5 or (look.Magnitude > 0 and offset.Unit:Dot(look.Unit) > SHOT_CONE)
+		local aimed = distance < SHOT_NEAR or (look.Magnitude > 0 and offset.Unit:Dot(look.Unit) > SHOT_CONE)
 		if aimed and distance < bestDistance then
 			best, bestDistance = i, distance
 		end
@@ -360,7 +361,11 @@ function EnemyRuntime:shoot(position, look, damage)
 	if not best then
 		return 0, 0, nil
 	end
-	local impact = self.list[best].part.Position
+	local enemy = self.list[best]
+	local impact = enemy.part.Position
+	if bestDistance > 0.01 then -- recule un peu : de quoi se dégager quand on est entouré
+		enemy.push = flat(impact - position).Unit * (enemy.boss and 4 or 20)
+	end
 	return 1, self:hurt(best, damage) and 1 or 0, impact
 end
 

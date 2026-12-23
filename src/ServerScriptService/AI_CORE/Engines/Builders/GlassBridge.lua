@@ -26,8 +26,8 @@ return {
 					at,
 					Color3.fromRGB(150, 225, 255)
 				)
-				pane.Material = Enum.Material.Glass
-				pane.Transparency = 0.35
+				pane.Material = Enum.Material.Neon -- le verre mat se perdait dans le vide sombre
+				pane.Transparency = 0.45
 				pane:SetAttribute("AIC_Index", (row - 1) * 2 + side)
 			end
 		end
