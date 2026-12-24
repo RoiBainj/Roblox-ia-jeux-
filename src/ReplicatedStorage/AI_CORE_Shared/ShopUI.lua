@@ -2,7 +2,10 @@
 --[[
 	ShopUI — pièces communes de la Boutique (AI_CORE_DevOSApps) et des stands (AI_CORE_Stands).
 
-		ShopUI.statusOf(state, item) -> "buy" | "owned" | "included" | "equip" | "equipped" | "locked" | "director" | "surpassed"
+		ShopUI.statusOf(state, item) -> "buy" | "owned" | "included" | "equip" | "equipped" | "locked" | "nostudio" | "surpassed"
+		ShopUI.cardStatus(state, item) -> le même, ou "view" : article installé, à aller voir au studio
+		ShopUI.bonusNote(state, item)  -> à qui sert le matériel d'un membre, ou nil
+		ShopUI.preview(parent, itemId, spinning) -> aperçu 3D (tourne aussi sous le pointeur)
 		ShopUI.effectOf(itemId)      -> effet d'un matériel, en clair (« +5 % de visites »)
 		ShopUI.purchase(item, status) -> action, payload à envoyer au serveur (EconomyNet)
 		ShopUI.buyControl / themeCard / itemCard : `state` = dernier instantané reçu du serveur
@@ -10,10 +13,16 @@
 	`status` des contrôles accepte aussi "running" (campagne de pub en cours).
 ]]
 
+local GuiService = game:GetService("GuiService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
 local Shared = script.Parent
 local UITheme = require(Shared:WaitForChild("UITheme"))
 local Catalog = require(Shared:WaitForChild("CityCatalog"))
 local ThemeScenes = require(Shared:WaitForChild("ThemeScenes"))
+local GearModels = require(Shared:WaitForChild("GearModels"))
+local StudioGear = require(Shared:WaitForChild("StudioGear"))
 
 local C = UITheme.Colors
 UITheme.Tints.model = UITheme.Tints.tool -- les modèles IA remplacent les anciens outils
@@ -21,7 +30,12 @@ UITheme.Tints.model = UITheme.Tints.tool -- les modèles IA remplacent les ancie
 local ShopUI = {}
 
 -- message affiché quand le serveur accepte l'action
-ShopUI.Done = { Buy = "Acheté !", Equip = "Modèle équipé !", BuyAd = "Campagne lancée !" }
+ShopUI.Done = {
+	Buy = "Acheté !",
+	Equip = "Modèle équipé !",
+	BuyAd = "Campagne lancée !",
+	ViewGear = "Te voilà au studio !",
+}
 
 function ShopUI.statusOf(state, it)
 	if it.kind == "model" and it.owned then
@@ -30,15 +44,40 @@ function ShopUI.statusOf(state, it)
 		return it.price == 0 and "included" or "owned"
 	elseif it.locked then
 		return "locked"
-	elseif it.kind == "hardware" and not state.isOwner then
-		return "director"
+	elseif it.kind == "hardware" and not state.role then
+		return "nostudio"
 	elseif it.surpassed then
 		return "surpassed"
 	end
 	return "buy"
 end
 
+-- un article acheté se voit au studio ; pour les PC, seul le meilleur est installé
+function ShopUI.cardStatus(state, it)
+	local status = ShopUI.statusOf(state, it)
+	if it.kind ~= "hardware" or not it.owned or not state.role then
+		return status
+	end
+	local tier = StudioGear.tierOf(it.id)
+	for _, other in ipairs(tier and state.shop.items or {}) do
+		if other.owned and (StudioGear.tierOf(other.id) or 0) > tier then
+			return status
+		end
+	end
+	return "view"
+end
+
+function ShopUI.bonusNote(state, it)
+	if it.kind == "hardware" and state.role == "member" then
+		return "Pour ton bureau. Le bonus compte quand tu diriges un studio."
+	end
+	return nil
+end
+
 function ShopUI.purchase(it, status)
+	if status == "view" then
+		return "ViewGear", { itemId = it.id }
+	end
 	return status == "equip" and "Equip" or "Buy", { itemId = it.id }
 end
 
@@ -89,7 +128,7 @@ local STATUS_TEXT = {
 	owned = "Acheté",
 	included = "Inclus",
 	equipped = "Équipé",
-	director = "Réservé au directeur",
+	nostudio = "Fonde ou rejoins un studio",
 	running = "Déjà en cours",
 	surpassed = "Tu as déjà mieux",
 }
@@ -112,6 +151,10 @@ function ShopUI.buyControl(state, card, price, status, lockText, props, onBuy)
 	elseif status == "equip" then
 		control = UITheme.depthButton(card, "Équiper", C.go, { TextSize = 19 })
 		control.Activated:Connect(onBuy)
+	elseif status == "view" then
+		control = UITheme.depthButton(card, "Voir au studio", C.accent, { TextSize = 19 })
+		control.Name = "View"
+		control.Activated:Connect(onBuy)
 	else
 		local good = status == "owned" or status == "included" or status == "equipped"
 		local text = STATUS_TEXT[status] or lockText
@@ -121,7 +164,7 @@ function ShopUI.buyControl(state, card, price, status, lockText, props, onBuy)
 		control = label(card, {
 			Text = text,
 			Font = UITheme.Font,
-			TextSize = 18,
+			TextSize = #text > 20 and 15 or 18,
 			TextColor3 = good and Color3.fromRGB(160, 255, 200) or C.text,
 			TextXAlignment = Enum.TextXAlignment.Center,
 			BackgroundTransparency = 0,
@@ -223,8 +266,55 @@ function ShopUI.themeCard(state, parent, order, it, status, onBuy)
 	return card
 end
 
+-- aperçu 3D d'un matériel ; il tourne si `spinning`, ou tant que le pointeur est dessus
+function ShopUI.preview(parent, itemId, spinning)
+	local view = Instance.new("ViewportFrame")
+	view.Name = "Preview"
+	view.BackgroundTransparency = 1
+	view.Ambient, view.LightColor = Color3.fromRGB(150, 156, 180), Color3.fromRGB(255, 250, 240)
+	view.LightDirection = Vector3.new(1, -1.2, 1.4)
+	view.Size = UDim2.fromScale(1, 1)
+	local model = GearModels.build(itemId, C.accent2, ReplicatedStorage:FindFirstChild("AI_CORE_Neo"))
+	model.Parent = view
+	local camera = Instance.new("Camera")
+	camera.FieldOfView = 30
+	camera.Parent = view
+	view.CurrentCamera = camera
+	local box, size = model:GetBoundingBox()
+	local distance = size.Magnitude / 2 / math.sin(math.rad(15)) * 0.92
+	local angle = 0.55
+	local function aim()
+		-- la face des articles regarde -Z
+		local from = CFrame.Angles(0, angle, 0) * CFrame.Angles(math.rad(24), 0, 0)
+		camera.CFrame = CFrame.lookAt(box.Position - from:VectorToWorldSpace(Vector3.new(0, 0, distance)), box.Position)
+	end
+	aim()
+	local hover = false
+	view.MouseEnter:Connect(function()
+		hover = true
+	end)
+	view.MouseLeave:Connect(function()
+		hover = false
+	end)
+	view.Parent = parent
+	if not GuiService.ReducedMotionEnabled then
+		local step
+		step = RunService.Heartbeat:Connect(function(dt)
+			if spinning or hover then
+				angle += dt * 0.9
+				aim()
+			end
+		end)
+		view.Destroying:Connect(function()
+			step:Disconnect()
+		end)
+	end
+	return view
+end
+
 -- carte d'article : nom, grand logo qui flotte, détail, puis le prix ou l'état.
--- item : name, detail, price, status, lockText, tint, icon, detailLines (2 par défaut).
+-- item : name, detail, price, status, lockText, tint, icon, detailLines (2 par défaut),
+-- preview (id du matériel montré en 3D à la place du logo), spinning.
 function ShopUI.itemCard(state, parent, order, item, onBuy)
 	local card = Instance.new("Frame")
 	card.LayoutOrder = order
@@ -239,8 +329,10 @@ function ShopUI.itemCard(state, parent, order, item, onBuy)
 	slot.Position = UDim2.fromOffset(0, 34)
 	slot.Size = UDim2.new(1, 0, 1, -34 - 62 - textHeight)
 	slot.Parent = card
-	local img = UITheme.icon(item.icon, 78)
-	if img then
+	local img = not item.preview and UITheme.icon(item.icon, 78)
+	if item.preview then
+		ShopUI.preview(slot, item.preview, item.spinning)
+	elseif img then
 		img.AnchorPoint = Vector2.new(0.5, 0.5)
 		img.Position = UDim2.new(0.5, 0, 0.5, 2)
 		img.Parent = slot

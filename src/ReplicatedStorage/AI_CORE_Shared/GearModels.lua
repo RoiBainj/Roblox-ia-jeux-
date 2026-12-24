@@ -8,7 +8,8 @@
 		GearModels.place(parent, kind, cf, accent, templates, opts?) -> Model
 			opts : { scale, skip = { [matière] = true }, name }
 		GearModels.build(itemId, accent, templates)  -> Model   article seul, pivot au pied
-		GearModels.desk(gear, accent, templates)     -> Model   poste complet, enfants nommés par article
+		GearModels.desk(gear, accent, templates, simple?) -> Model   poste complet, enfants nommés par article
+		                                                       simple : petits objets en blocs (téléphone)
 		GearModels.deskSpot(itemId) -> CFrame                   où se trouve l'article (repère du bureau)
 		GearModels.ghost(model, color, price?, at?)             change un modèle en hologramme
 ]]
@@ -180,7 +181,7 @@ local function screens(model, gear, accent, templates)
 	group.Parent = model
 end
 
-function GearModels.desk(gear, accent, templates)
+function GearModels.desk(gear, accent, templates, simple)
 	local model = Instance.new("Model")
 	model.Name = "DeskGear"
 	GearModels.place(model, "StudioDesk", CFrame.identity, accent, templates)
@@ -189,7 +190,7 @@ function GearModels.desk(gear, accent, templates)
 	GearModels.onDesk(model, StudioGear.pcId(gear.pc), accent, templates)
 	for _, id in ipairs(StudioGear.ITEMS) do
 		if gear.items[id] and id ~= "Monitor4K" then
-			GearModels.onDesk(model, id, accent, templates)
+			GearModels.onDesk(model, id, accent, not simple and templates or nil)
 		end
 	end
 	-- souris et clavier de départ : gris et éteints
@@ -218,6 +219,7 @@ function GearModels.ghost(model, color, price, at)
 			p.Color = color
 			p.Transparency = 0
 			p.Reflectance = 0
+			p.CanQuery = true -- cliquable (AI_CORE_StudioInterior)
 			high = math.max(high, p.Position.Y + p.Size.Y / 2)
 		end
 	end

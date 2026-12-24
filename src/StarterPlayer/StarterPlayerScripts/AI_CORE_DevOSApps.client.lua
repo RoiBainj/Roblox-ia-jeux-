@@ -819,7 +819,7 @@ function boutique.render()
 		return function()
 			ui.message.TextColor3 = C.muted
 			ui.message.Text = "Un instant…"
-			send(ShopUI.purchase(it, ShopUI.statusOf(state, it)))
+			send(ShopUI.purchase(it, ShopUI.cardStatus(state, it)))
 		end
 	end
 	local function grid(height)
@@ -839,15 +839,18 @@ function boutique.render()
 		return f
 	end
 	local function items(kind, icon, colors)
-		local g, n = grid(214), 0
+		local hardware, member = kind == "hardware", state.role == "member"
+		local g, n = grid(hardware and (member and 268 or 236) or 214), 0
 		for i, it in ipairs(shop.items) do
 			if it.kind == kind then
 				n += 1
 				ShopUI.itemCard(state, g, i, {
 					name = it.name,
-					detail = kind == "hardware" and ShopUI.effectOf(it.id) or it.description or "",
+					detail = ShopUI.bonusNote(state, it) or hardware and ShopUI.effectOf(it.id) or it.description or "",
+					detailLines = hardware and (member and 3 or 1) or nil,
+					preview = hardware and it.id or nil,
 					price = it.price,
-					status = ShopUI.statusOf(state, it),
+					status = ShopUI.cardStatus(state, it),
 					lockText = ("Niveau %d"):format(it.level),
 					tint = colors[(n - 1) % #colors + 1],
 					icon = AIPets.icon(it.id) or icon,
@@ -872,7 +875,11 @@ function boutique.render()
 			end
 		end
 	elseif boutique.tab == "studio" then
-		heading(state.isOwner and "Matériel du studio" or "Matériel (réservé au directeur)")
+		heading(
+			state.role == "owner" and "Matériel du studio"
+				or state.role and "Matériel de ton bureau"
+				or "Matériel (fonde ou rejoins un studio)"
+		)
 		items("hardware", "materiel", HARDWARE_COLORS)
 		heading("Modèles IA")
 		items("model", "cerveau", { UITheme.Tints.model })
@@ -990,7 +997,7 @@ task.spawn(function()
 				UITheme.play("Fail")
 			end
 			local shopUi = boutique.mounted
-			if shopUi and (action == "Buy" or action == "BuyAd" or action == "Equip") then
+			if shopUi and ShopUI.Done[action] then
 				if ok then
 					UITheme.burst(shopUi.list.Parent)
 					Backdrop.celebrate()

@@ -147,7 +147,9 @@ local function fit()
 		UDim2.fromOffset(math.min(WIDTH, view.X / scale.Scale - 48), math.min(HEIGHT, view.Y / scale.Scale - 48))
 end
 
+local hint = false -- le message affiché est l'astuce par défaut : elle suit l'état du joueur
 local function say(text, color)
+	hint = false
 	message.Text = text
 	message.TextColor3 = color or C.muted
 end
@@ -256,9 +258,21 @@ function RENDER.models()
 end
 
 function RENDER.hardware()
-	grid(184)
+	local member = state.role == "member"
+	grid(member and 276 or 240)
 	items("hardware", function(order, it)
-		return itemCard(order, it, LOOK.hardware, { ShopUI.effectOf(it.id), it.description })
+		local status = ShopUI.cardStatus(state, it)
+		return ShopUI.itemCard(state, body, order, {
+			name = it.name,
+			detail = ShopUI.bonusNote(state, it) or ShopUI.effectOf(it.id),
+			detailLines = member and 3 or 1,
+			price = it.price,
+			status = status,
+			lockText = ("Niveau %d"):format(it.level),
+			tint = LOOK.hardware.color,
+			preview = it.id,
+			spinning = it.id == focus,
+		}, request(it, status))
 	end)
 end
 
@@ -379,11 +393,14 @@ function RENDER.refresh()
 		return
 	end
 	UITheme.countTo(balance, state.devbux, UITheme.number)
-	if message.Text == "" then
+	if hint or message.Text == "" then
 		say(
-			menu == "hardware" and not state.isOwner and "Fonde ton studio (bouton Studios) pour acheter du matériel."
+			menu == "hardware"
+					and not state.role
+					and "Fonde ou rejoins un studio (bouton Studios) pour acheter du matériel."
 				or ("Ton studio est au niveau %d."):format(state.level)
 		)
+		hint = true
 	end
 	RENDER[menu]()
 end
@@ -452,6 +469,16 @@ ProximityPromptService.PromptTriggered:Connect(function(triggered)
 	end
 end)
 
+-- hologramme touché au studio (AI_CORE_StudioInterior) : AIC_OpenStand = "menu|article|horodatage"
+player:GetAttributeChangedSignal("AIC_OpenStand"):Connect(function()
+	local id, item = string.match(player:GetAttribute("AIC_OpenStand") or "", "^(%w+)|(%w+)|")
+	local interior = Workspace:FindFirstChild("AI_CORE_Interior")
+	local anchor = interior and interior:FindFirstChild("StandAnchor")
+	if RENDER[id] and Catalog.Stands[id] and anchor and not player:GetAttribute("AIC_AtPC") then
+		open(id, anchor.StandPrompt, item)
+	end
+end)
+
 for _, attribute in ipairs({ "AIC_AtPC", "AIC_Objective" }) do
 	player:GetAttributeChangedSignal(attribute):Connect(function()
 		if player:GetAttribute(attribute) ~= nil then
@@ -492,7 +519,9 @@ remote.OnClientEvent:Connect(function(kind, a, b, c)
 		state = a
 		RENDER.refresh()
 	elseif kind == "Result" and menu and ShopUI.Done[a] then
-		if b then
+		if b and a == "ViewGear" then
+			close() -- le joueur vient d'arriver devant l'article
+		elseif b then
 			say(ShopUI.Done[a], C.ok)
 			UITheme.burst(panel)
 		else

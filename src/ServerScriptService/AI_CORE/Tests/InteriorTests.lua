@@ -23,6 +23,7 @@ local EconomyNet = require(Core.Economy.EconomyNet)
 local GearViewer = require(Core.World.City.GearViewer)
 local GearModels = require(Shared:WaitForChild("GearModels"))
 local InteriorDresser = require(Shared:WaitForChild("InteriorDresser"))
+local ShopUI = require(Shared:WaitForChild("ShopUI"))
 
 -- 1 = directeur du studio 2, 5 = son membre au bureau 3, 9 = sans studio
 local function viewer()
@@ -650,6 +651,155 @@ return function()
 			h:SetTrophies({ level = 3 })
 			eq(texts("Trophies"), "3/NIVEAU")
 		end)
+	end)
+
+	T:test("D8. aucun relief de mur ne passe devant le panneau des trophées ni le grand écran", function()
+		local boards = { -- { repère du panneau, demi-largeur, bas, haut, face avant }
+			{ "trophées", InteriorLayout.TROPHIES, 8.5, 1.4, 11, -0.15 },
+			{ "écran", InteriorLayout.DEV_SCREEN, 15, -4, 4, -0.2 },
+		}
+		for i = 1, 12 do
+			stage(i, function(h)
+				for _, p in ipairs(parts(h.folder.Scenery)) do
+					for _, b in ipairs(boards) do
+						local rel = (h.cf * b[2]):ToObjectSpace(p.CFrame)
+						local r, u, l = rel.RightVector, rel.UpVector, rel.LookVector
+						local half = p.Size / 2
+						local function reach(axis)
+							return math.abs(r[axis]) * half.X + math.abs(u[axis]) * half.Y + math.abs(l[axis]) * half.Z
+						end
+						local inX = math.abs(rel.X) - reach("X") < b[3]
+						local inY = rel.Y + reach("Y") > b[4] and rel.Y - reach("Y") < b[5]
+						local front = rel.Z - reach("Z")
+						if inX and inY and p.Name == "Decor" and math.abs(rel.Z) < 2 then
+							ok(front > b[6], ("thème %d, %s : dépasse de %.2f"):format(i, b[1], b[6] - front))
+						end
+					end
+				end
+			end)
+			task.wait()
+		end
+	end)
+
+	T:test("D9. un achat se matérialise en 1,2 s puis redevient normal ; mouvement réduit : tout de suite", function()
+		local root, base = Instance.new("Folder"), Instance.new("Model")
+		base.Parent = root
+		local gear = StudioGear.decode("2|ServerRack")
+		local h = InteriorDresser.mount(base, 1, nil, { parent = root })
+		h:SetRoom(gear)
+		h:SetDesk(1, gear, "Test")
+		local before, count = {}, #parts(root)
+		for _, p in ipairs(parts(h.folder.Desk1)) do
+			before[p] = p.Transparency
+		end
+		h:Materialize(1, { "ServerRack" })
+		h:Step(0.05)
+		local model = h.folder.Desk1.DeskGear.ServerRack
+		ok(parts(model)[1].Transparency > 0.5, "encore invisible au début")
+		h:Step(1.3)
+		h:Step(0.05)
+		for p, transparency in pairs(before) do
+			eq(p.Transparency, transparency, p.Name)
+		end
+		eq(#parts(root), count, "effet retiré")
+		-- deux apparitions de suite : le modèle finit quand même entier
+		h:Materialize(1, { "ServerRack" })
+		h:Step(0.4)
+		h:Materialize(1, { "ServerRack" })
+		h:Step(0.9) -- la première est finie, pas la seconde
+		h:Step(0.5)
+		for p, transparency in pairs(before) do
+			eq(p.Transparency, transparency, p.Name .. " deux fois")
+		end
+		-- le poste change pendant l'apparition : aucune erreur
+		h:Materialize(1, { "ServerRack" })
+		h:SetDesk(1, StudioGear.starter(), "Test")
+		h:Step(0.1)
+		h:Step(1.3)
+		h:Destroy()
+		root:Destroy()
+		stage(1, function(calm)
+			calm:SetDesk(1, gear, "Test")
+			calm:Materialize(1, { "ServerRack" })
+			eq(parts(calm.folder.Desk1.DeskGear.ServerRack)[1].Transparency, 0, "visible d'un coup")
+		end)
+	end)
+
+	T:test("D10. téléphone : petits objets simplifiés sur le poste des autres, le sien reste détaillé", function()
+		local templates = Instance.new("Folder")
+		local source = Instance.new("Model")
+		source.Name = "GearGPU"
+		local piece = Instance.new("Part")
+		piece.Name = "Piece_dark"
+		piece.Parent = source
+		source.Parent = templates
+		local root, base = Instance.new("Folder"), Instance.new("Model")
+		base.Parent = root
+		local gear = StudioGear.decode("2|GPUNova")
+		local function detailed(light, simple)
+			local h = InteriorDresser.mount(base, 1, templates, { calm = true, light = light, parent = root })
+			h:SetDesk(2, gear, "Test", simple)
+			local gpu = h.folder.Desk2.DeskGear.GPUNova
+			local found = gpu:FindFirstChild("Piece_dark") ~= nil
+			ok(#parts(gpu) > 0, "toujours visible")
+			h:Destroy()
+			return found
+		end
+		eq(detailed(true, true), false, "téléphone, autre joueur")
+		eq(detailed(true, false), true, "téléphone, son poste")
+		eq(detailed(false, true), true, "ordinateur")
+		root:Destroy()
+		templates:Destroy()
+	end)
+
+	T:test("S1. statusOf : membre et directeur achètent, sans studio non", function()
+		local item = { id = "ProMouse", kind = "hardware", price = 120 }
+		eq(ShopUI.statusOf({ role = "member", isOwner = false }, item), "buy")
+		eq(ShopUI.statusOf({ role = "owner", isOwner = true }, item), "buy")
+		eq(ShopUI.statusOf({ isOwner = false }, item), "nostudio")
+	end)
+
+	T:test("S2. bonusNote : texte exact pour un membre, rien pour un directeur ni pour un décor", function()
+		local item = { id = "ProMouse", kind = "hardware" }
+		eq(ShopUI.bonusNote({ role = "member" }, item), "Pour ton bureau. Le bonus compte quand tu diriges un studio.")
+		eq(ShopUI.bonusNote({ role = "owner" }, item), nil)
+		eq(ShopUI.bonusNote({ role = "member" }, { id = "Lava", kind = "theme" }), nil)
+	end)
+
+	T:test("S3. preview : un modèle et une caméra pour chaque article de matériel", function()
+		local holder = Instance.new("Frame")
+		for _, item in ipairs(Catalog.Hardware) do
+			local view = ShopUI.preview(holder, item.id, false)
+			ok(view:IsA("ViewportFrame") and view.CurrentCamera, item.id .. " caméra")
+			ok(#parts(view) > 0, item.id .. " modèle")
+			view:Destroy()
+		end
+		holder:Destroy()
+	end)
+
+	T:test("S4. added : nouveautés seulement", function()
+		local function added(a, b)
+			return table.concat(StudioGear.added(StudioGear.decode(a), StudioGear.decode(b)), ",")
+		end
+		eq(added("1|", "2|ProMouse"), "PCAdvanced,ProMouse")
+		eq(added("2|ProMouse", "2|ProMouse"), "")
+		eq(added("2|ProMouse", "1|"), "")
+	end)
+
+	T:test("S5. « Voir au studio » : sur ce qui est visible au bureau, avec la bonne demande", function()
+		local function hardware(id, owned)
+			return { id = id, kind = "hardware", price = 10, owned = owned }
+		end
+		local pc1, pc2, mouse = hardware("PCStarter", true), hardware("PCAdvanced", true), hardware("ProMouse", true)
+		local state = { role = "member", shop = { items = { pc1, pc2, mouse } } }
+		eq(ShopUI.cardStatus(state, mouse), "view")
+		eq(ShopUI.cardStatus(state, pc2), "view", "meilleur PC")
+		ok(ShopUI.cardStatus(state, pc1) ~= "view", "PC remplacé")
+		eq(ShopUI.cardStatus(state, hardware("GPUNova", false)), "buy")
+		eq(ShopUI.cardStatus({ shop = state.shop }, mouse), "owned", "sans studio")
+		local action, payload = ShopUI.purchase(mouse, "view")
+		eq(action, "ViewGear")
+		eq(payload.itemId, "ProMouse")
 	end)
 
 	return T

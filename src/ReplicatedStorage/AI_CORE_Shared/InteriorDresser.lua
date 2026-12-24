@@ -7,10 +7,12 @@
 
 		local h = InteriorDresser.mount(base, themeIndex, templates, { calm, light, parent, cf })
 		h:SetRoom(gear)            niveau de la salle (PC du directeur) et matériel en salle serveur
-		h:SetDesk(i, gear, name)   poste i équipé, avec le nom de son occupant
+		h:SetDesk(i, gear, name, other)   poste i équipé, au nom de son occupant ; other : celui d'un autre
+		                                  joueur, aux petits objets simplifiés sur téléphone
 		h:SetGhosts(i, ids)        articles non achetés, en hologramme avec leur prix
 		h:SetHeart(info)           { name, theme, visits } du jeu posé ; nil = pas encore de jeu
 		h:SetTrophies(stats)       { published, visits, level } ; une valeur inconnue n'est pas affichée
+		h:Materialize(i, ids)      fait apparaître les articles ids du poste i en 1,2 s (rien si calm)
 		h:Step(dt)                 animations (sans effet si calm)
 		h:Destroy()
 ]]
@@ -376,15 +378,16 @@ end
 
 -- ------------------------------------------------------------------ postes et hologrammes
 
-function Handle:SetDesk(i, gear, name)
+function Handle:SetDesk(i, gear, name, other)
 	local desk = L.DESKS[i]
-	local key = StudioGear.encode(gear) .. "|" .. (name or "")
+	local simple = self.light and other == true
+	local key = StudioGear.encode(gear) .. "|" .. (name or "") .. (simple and "|simple" or "")
 	if not desk or self.desks[i] == key then
 		return
 	end
 	self.desks[i] = key
 	local g = group(self, "Desk" .. i)
-	local model = GearModels.desk(gear, self.neon, self.templates)
+	local model = GearModels.desk(gear, self.neon, self.templates, simple)
 	model:PivotTo(self.cf * desk)
 	model.Parent = g
 	if name and name ~= "" then
@@ -557,6 +560,72 @@ function Handle:SetTrophies(stats)
 	g.Parent = self.folder
 end
 
+-- ------------------------------------------------------------------ achat qui se matérialise
+
+local BIRTH = 1.2
+
+-- Les articles montent du sol en se dessinant, dans un anneau de lumière.
+function Handle:Materialize(i, ids)
+	if self.calm or self.dead then
+		return
+	end
+	self:_grow(BIRTH) -- termine les apparitions en cours : leurs pièces retrouvent leur transparence
+	local models = {}
+	local desk = self.groups["Desk" .. i]
+	local gear = desk and desk:FindFirstChild("DeskGear")
+	for _, id in ipairs(ids) do
+		table.insert(models, gear and gear:FindFirstChild(id) or nil)
+		if i == 1 then
+			table.insert(models, self.groups["Server" .. id])
+		end
+	end
+	for _, model in ipairs(models) do
+		local parts = {}
+		for _, p in ipairs(model:GetDescendants()) do
+			if p:IsA("BasePart") and p.Name ~= "Solid" then
+				table.insert(parts, { part = p, transparency = p.Transparency })
+				p.Transparency = 1
+			end
+		end
+		if #parts > 0 then
+			local box, size = model:GetBoundingBox()
+			local wide = math.max(size.X, size.Z) + 0.8
+			local foot = box.Position - V(0, size.Y / 2, 0)
+			local ring = GearModels.frozen(Instance.new("Part"))
+			ring.Name = "Birth"
+			ring.Shape = Enum.PartType.Cylinder
+			ring.Size = V(0.12, wide, wide)
+			ring.Color, ring.Material, ring.Transparency = self.neon, M.Neon, 0.35
+			ring.CFrame = CF(foot) * CFrame.Angles(0, 0, rad(90))
+			local light = Instance.new("PointLight")
+			light.Color, light.Range, light.Brightness, light.Shadows = self.accent, 12, 2, false
+			light.Parent = ring
+			ring.Parent = self.folder
+			table.insert(self.births, { age = 0, parts = parts, ring = ring, foot = foot, height = size.Y })
+		end
+	end
+end
+
+function Handle:_grow(dt)
+	for n = #self.births, 1, -1 do
+		local b = self.births[n]
+		b.age += dt
+		local k = math.min(b.age / BIRTH, 1)
+		local line = b.foot.Y + b.height * k
+		for _, e in ipairs(b.parts) do
+			-- chaque pièce apparaît quand l'anneau la dépasse
+			local low = e.part.Position.Y - e.part.Size.Y / 2
+			local shown = k >= 1 and 1 or math.clamp((line - low) / math.max(e.part.Size.Y, 0.3), 0, 1)
+			e.part.Transparency = 1 + (e.transparency - 1) * shown
+		end
+		b.ring.CFrame = CF(b.foot + V(0, b.height * k, 0)) * CFrame.Angles(0, 0, rad(90))
+		if k >= 1 then
+			b.ring:Destroy()
+			table.remove(self.births, n)
+		end
+	end
+end
+
 -- ------------------------------------------------------------------ animation
 
 function Handle:Step(dt)
@@ -564,6 +633,7 @@ function Handle:Step(dt)
 		return
 	end
 	self.time += dt
+	self:_grow(dt)
 	local t, parts, frames = self.time, {}, {}
 	for p, m in pairs(self.moving) do
 		if m.path then
@@ -625,6 +695,7 @@ function InteriorDresser.mount(base, themeIndex, templates, opts)
 		hidden = {},
 		desks = {},
 		ghosts = {},
+		births = {},
 		time = 0,
 	}, Handle)
 	mounted[base] = self
@@ -652,6 +723,7 @@ function Handle:Destroy()
 		part.LocalTransparencyModifier = 0
 	end
 	table.clear(self.moving)
+	table.clear(self.births)
 	table.clear(self.hidden)
 	self.folder:Destroy()
 	if mounted[self.base] == self then

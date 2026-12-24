@@ -30,8 +30,8 @@ InteriorLayout.HEART = CFrame.new(0, FLOOR, 2.5)
 InteriorLayout.HEART_RADIUS = 4.5
 InteriorLayout.SERVER_ROOM = CFrame.new(-24.5, FLOOR, 22.5)
 InteriorLayout.SERVER_SIZE = Vector3.new(13, 13, 21)
-InteriorLayout.DEV_SCREEN = CFrame.new(6, 7.5, 32.6)
-InteriorLayout.TROPHIES = CFrame.new(30.8, FLOOR, 22) * CFrame.Angles(0, math.pi / 2, 0) -- regarde -X
+InteriorLayout.DEV_SCREEN = CFrame.new(6, 7.5, 31.9) -- devant les reliefs des murs (0,7 stud au plus)
+InteriorLayout.TROPHIES = CFrame.new(30, FLOOR, 22) * CFrame.Angles(0, math.pi / 2, 0) -- regarde -X
 InteriorLayout.LOUNGE = CFrame.new(-14, InteriorLayout.MEZZANINE_Y, 23)
 InteriorLayout.TABLE = CFrame.new(10, InteriorLayout.MEZZANINE_Y, 22) -- table de réunion
 
