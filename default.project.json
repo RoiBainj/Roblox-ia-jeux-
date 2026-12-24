@@ -9,6 +9,12 @@
         "RespawnTime": 1.5
       }
     },
+    "ReplicatedFirst": {
+      "$className": "ReplicatedFirst",
+      "AI_CORE_Intro": {
+        "$path": "src/ReplicatedFirst/AI_CORE_Intro.client.lua"
+      }
+    },
     "ReplicatedStorage": {
       "$className": "ReplicatedStorage",
       "AI_CORE_Shared": {

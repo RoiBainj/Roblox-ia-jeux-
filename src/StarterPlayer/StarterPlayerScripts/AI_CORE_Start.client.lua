@@ -8,6 +8,8 @@
 	    la ville (BindableEvent CreateEvent du ScreenGui AI_CORE_Start) ;
 	  - construction : la caméra survole le terrain, la barre suit les étapes du serveur ;
 	  - questions : quitter le studio d'un autre, ou plus de studio libre.
+	L'intro animée (ReplicatedFirst, AI_CORE_Intro) couvre le chargement : AIC_StartReady lui dit que tout
+	est prêt, et cet écran ne s'ouvre qu'à sa fin (AIC_Intro).
 	L'attribut local AIC_StartOpen masque le reste de l'interface tant qu'un de ces écrans est ouvert.
 	Le client demande, le serveur décide (CreationNet).
 ]]
@@ -682,8 +684,16 @@ task.spawn(function()
 	while not ready() and os.clock() < limit do
 		task.wait(0.1)
 	end
-	if current or player:GetAttribute("AIC_AtPC") ~= nil or type(player:GetAttribute("AIC_Objective")) == "string" then
+	player:SetAttribute("AIC_StartReady", true)
+	while player:GetAttribute("AIC_Intro") do
+		player:GetAttributeChangedSignal("AIC_Intro"):Wait()
+	end
+	if current then
 		return -- déjà occupé
+	end
+	if player:GetAttribute("AIC_AtPC") ~= nil or type(player:GetAttribute("AIC_Objective")) == "string" then
+		player:SetAttribute("AIC_StartOpen", nil) -- posé par l'intro : l'interface revient
+		return
 	end
 	local state = CreationClient.state
 	open(state and state.ready and not state.hasGame and "demo" or "arrival")

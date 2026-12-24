@@ -168,3 +168,11 @@
 - Ensuite il montre les vrais boutons (`AI_CORE_Tutorial`) : les images de création, puis « Publier » une fois le jeu fini.
 - Vérifié en Play (ordinateur, un joueur) : de la démo à la publication. **Non vérifié** : téléphone, manette, sons, « Réduire les animations ». Les dernières positions des bulles « À toi de jouer ! » et « Bravo ! » n'ont pas été revues à l'écran.
 - **Publié le 2026-12-23 : version 25** de la place `100553233811972` (`Published`, commit 37d136d, avec la nouvelle interface de test du jeu). 319 tests réussis sur ce fichier exact. Pas encore contrôlé en jeu dans la place publiée.
+
+## 2026-12-24 — intro de chargement animée
+- `src/ReplicatedFirst/AI_CORE_Intro.client.lua` (premier script lancé) : la demande « Crée-moi une ville de jeux ! » s'écrit, la ville jaillit du sol, le robot surfe entre les immeubles en musique pendant le vrai chargement (barre réelle, 8 s au moins, 40 s au plus), puis des carreaux s'ouvrent sur la vraie ville et la caméra plonge vers le joueur. Aucune image à télécharger.
+- Interface cachée pendant toute l'intro (HUD, invites « E », liste des joueurs, commandes tactiles) : attributs `AIC_Intro`, `AIC_StartOpen`, `AIC_StartReady`. `AI_CORE_Start` n'ouvre la démo ou l'arrivée qu'à la fin. Une erreur de l'intro rend le jeu au joueur.
+- La caméra du jeu regarde le ciel vide pendant le vol : sinon la vraie ville est dessinée derrière l'écran (41 → 59 images/s mesurées).
+- Musique : « Not Gonna Wait (b 30) », APM Music (Creator Store, 9038584502), 126 BPM mesurés ; constante `MUSIC`.
+- Vérifié (Studio, un joueur) : 355 tests, 0 échec ; stylua, selene 0/0 ; Play sur ordinateur et iPhone 16 simulé, vidéo regardée du début à la démo. Pendant la construction de la ville, creux à 6-20 images/s (serveur et client sur la même machine).
+- **Non vérifié** : vrai téléphone, « Réduire les animations », joueur qui a déjà un jeu (écran « Continuer »), place publiée et ses sons. **Non publié.**

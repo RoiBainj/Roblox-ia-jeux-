@@ -455,7 +455,8 @@ local function fit()
 	refreshCounters()
 	-- téléphone : la liste des joueurs de Roblox recouvre le bouton « Jeux » et prend ses appuis
 	pcall(function()
-		StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, screenHeight() >= 500)
+		local intro = player:GetAttribute("AIC_Intro") ~= nil -- rien par-dessus l'écran de chargement
+		StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, not intro and screenHeight() >= 500)
 	end)
 	layer.Size = UDim2.fromScale(1 / scale.Scale, 1 / scale.Scale)
 	local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
@@ -469,6 +470,7 @@ local function fit()
 	right.Position = UDim2.new(1, -MARGIN, touch and 0.35 or 0.5, 0)
 end
 UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(fit)
+player:GetAttributeChangedSignal("AIC_Intro"):Connect(fit)
 if Workspace.CurrentCamera then
 	Workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
 end

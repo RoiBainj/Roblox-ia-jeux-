@@ -40,9 +40,9 @@ local STATUS = {
 	"On branche les manettes…",
 	"On gonfle les nuages…",
 }
-local MUSIC = "" -- musique de l'intro ; vide = silencieuse
+local MUSIC = "rbxassetid://9038584502" -- « Not Gonna Wait (b 30) », APM Music, Creator Store ; vide = silencieuse
 local MUSIC_VOLUME = 0.45
-local BPM = 128
+local BPM = 126 -- mesuré sur un enregistrement ; le premier temps tombe au début du morceau
 local SFX = { -- mêmes sons que UITheme.Sounds, pas encore chargé ici
 	key = "rbxassetid://104534320339711",
 	boom = "rbxassetid://115502179827523",
@@ -70,9 +70,6 @@ local PINK = Color3.fromRGB(255, 112, 176)
 local WHITE = Color3.new(1, 1, 1)
 local NIGHT = Color3.fromRGB(17, 14, 38)
 local GROUND = Color3.fromRGB(46, 32, 88)
-
-player:SetAttribute("AIC_Intro", true)
-player:SetAttribute("AIC_StartOpen", true)
 
 -- ------------------------------------------------------------------ outils
 
@@ -112,6 +109,12 @@ local function gradient(parent, rotation, ...)
 	local keys, colors = {}, { ... }
 	for i = 1, #colors, 2 do
 		table.insert(keys, ColorSequenceKeypoint.new(colors[i], colors[i + 1]))
+	end
+	if colors[1] > 0 then
+		table.insert(keys, 1, ColorSequenceKeypoint.new(0, colors[2]))
+	end
+	if colors[#colors - 1] < 1 then
+		table.insert(keys, ColorSequenceKeypoint.new(1, colors[#colors]))
 	end
 	return make("UIGradient", parent, { Rotation = rotation, Color = ColorSequence.new(keys) })
 end
@@ -284,7 +287,6 @@ end
 
 local ROWS = 13 -- rangées d'immeubles, recyclées devant la caméra
 local ROW_GAP = 26
-local DEPTH = ROWS * ROW_GAP
 local GROW_TIME = 0.75
 local STAND = CFrame.Angles(0, 0, math.pi / 2) -- un cylindre Roblox est couché : on le redresse
 local SKINS = { -- { façade, étages éclairés }
@@ -305,7 +307,7 @@ local function dress(slot, row)
 	local h = slot.outer and math.random(52, 96) or math.random(18, 52)
 	slot.row, slot.born, slot.done = row, nil, false
 	slot.height, slot.color, slot.light = h, skin[1], skin[2]
-	slot.x = slot.side * (slot.outer and 52 or 27)
+	slot.x = slot.side * (slot.outer and 60 or 32)
 	slot.z = -row * ROW_GAP
 	slot.delay = math.random() * 0.18
 
@@ -379,14 +381,14 @@ end
 
 -- le surf et sa traînée
 local board = {
-	{ newPart(GOLD, Vector3.new(2.6, 0.4, 4.2)), CFrame.identity },
-	{ newPart(GOLD, Vector3.new(0.4, 2.6, 2.6), Enum.PartType.Cylinder), CFrame.new(0, 0, -2.1) * STAND },
-	{ newPart(GOLD, Vector3.new(0.4, 2.6, 2.6), Enum.PartType.Cylinder), CFrame.new(0, 0, 2.1) * STAND },
-	{ newPart(CORAL, Vector3.new(0.7, 0.46, 6)), CFrame.identity },
-	{ newPart(CYAN, Vector3.new(1.7, 0.3, 4.6)), CFrame.new(0, -0.3, 0) },
+	{ newPart(GOLD, Vector3.new(3, 0.4, 4.6)), CFrame.identity },
+	{ newPart(GOLD, Vector3.new(0.4, 3, 3), Enum.PartType.Cylinder), CFrame.new(0, 0, -2.3) * STAND },
+	{ newPart(GOLD, Vector3.new(0.4, 3, 3), Enum.PartType.Cylinder), CFrame.new(0, 0, 2.3) * STAND },
+	{ newPart(CORAL, Vector3.new(0.8, 0.46, 6.6)), CFrame.identity },
+	{ newPart(CYAN, Vector3.new(2, 0.3, 5)), CFrame.new(0, -0.3, 0) },
 }
 local trail = {}
-for i = 1, 26 do
+for i = 1, 34 do
 	trail[i] = { part = newPart(WHITE, Vector3.one, Enum.PartType.Ball), age = 9, at = Vector3.zero }
 end
 local COINS = 12
@@ -508,7 +510,6 @@ do
 				if layer == 2 then
 					local second = i > 10
 					gradient(label, 90, 0.2, second and GOLD or WHITE, 0.85, second and CORAL or GOLD)
-						:SetAttribute("Letter", i)
 				end
 			end
 			table.insert(letters, { holder = holder, scale = scale, x = x + width / 2 })
@@ -562,7 +563,7 @@ gradient(fill, 0, 0, CORAL, 1, GOLD)
 local shine = make("Frame", fill, {
 	BackgroundColor3 = WHITE,
 	BackgroundTransparency = 0.55,
-	Position = UDim2.new(0, 10, 0, 5),
+	Position = UDim2.fromOffset(10, 5),
 	Size = UDim2.new(1, -20, 0, 7),
 })
 round(shine)
@@ -672,7 +673,7 @@ local shown, stageAt, lastLoaded = 0, 0, 0
 local robot = nil
 local robotAt = 0
 local spinFrom, spinAt = 0, -9
-local yaw = math.rad(128) -- le robot surfe de côté, tourné vers la caméra
+local yaw = math.rad(152) -- le robot surfe de côté, tourné vers la caméra
 local roll = 0
 local trailNext, trailTimer = 1, 0
 
@@ -728,7 +729,7 @@ local function stepCity(dt)
 end
 
 local function stepRobot(dt)
-	local z = camZ - 17 - boost * boost * 46
+	local z = camZ - 14.5 - boost * boost * 46
 	if Mascot and not robot then
 		robot = Mascot.new(view)
 		robotAt = clock
@@ -764,22 +765,22 @@ local function stepRobot(dt)
 			spinAt = -9
 		end
 		robot.cframe = base * CFrame.new(0, 0.25 + drop * 26, 0) * CFrame.Angles(0, angle, 0)
-		robot.scale = 1.12
+		robot.scale = 1.3
 		robot:step(dt)
 	end
 
 	trailTimer -= dt
-	if trailTimer <= 0 then
-		trailTimer = 0.03
+	while trailTimer <= 0 do -- plusieurs par image si besoin : la traînée reste continue
+		trailTimer += 0.012
 		local puff = trail[trailNext]
 		trailNext = trailNext % #trail + 1
 		puff.age = 0
-		puff.at = (base * CFrame.new((math.random() - 0.5) * 1.4, -0.1, 3)).Position
+		puff.at = (base * CFrame.new((math.random() - 0.5) * 1.5, -0.1, 3.4 - trailTimer * speed)).Position
 		puff.part.Color = trailNext % 3 == 0 and CYAN or trailNext % 3 == 1 and GOLD or CORAL
 	end
 	for _, puff in ipairs(trail) do
 		puff.age += dt
-		local size = 1.2 * (1 - puff.age / 0.5)
+		local size = 1.1 * (1 - puff.age / 0.4)
 		puff.part.Size = Vector3.one * math.max(size, 0.05)
 		puff.part.CFrame = size > 0 and CFrame.new(puff.at) or CFrame.new(0, -900, 0)
 	end
@@ -892,7 +893,7 @@ local function stepFront(dt)
 		goal = math.min(goal, 0.1 + 0.89 * clock / MIN_TIME)
 	end
 	shown = math.max(shown, shown + (goal - shown) * (1 - math.exp(-(boost > 0 and 12 or 3.5) * dt)))
-	fill.Size = UDim2.new(math.max(shown, 0.05), 0, 1, 0)
+	fill.Size = UDim2.fromScale(math.max(shown, 0.05), 1)
 	token.Position = UDim2.new(math.max(shown, 0.05), -6, 0.5, -pulse * 5 * motion)
 	token.Rotation = shown * 1080 * motion
 	percent.Text = math.floor(shown * 100 + 0.5) .. " %"
@@ -953,27 +954,50 @@ end
 
 -- ------------------------------------------------------------------ arrivée dans la vraie ville
 
-local function reveal()
+-- Caméra du jeu pendant l'intro : tournée vers le ciel vide, sinon Roblox dessine aussi la vraie
+-- ville derrière l'écran (deux fois moins d'images par seconde).
+local AWAY_VIEW = CFrame.lookAt(Vector3.new(0, 9000, 0), Vector3.new(0, 20000, 1))
+local gameView = AWAY_VIEW
+
+local function holdCamera()
+	RunService:BindToRenderStep(CAMERA_STEP, Enum.RenderPriority.Camera.Value + 1, function()
+		local real = Workspace.CurrentCamera
+		if real then
+			real.CameraType = Enum.CameraType.Scriptable
+			real.CFrame = gameView
+		end
+	end)
+end
+
+local function releaseCamera()
+	RunService:UnbindFromRenderStep(CAMERA_STEP)
 	local real = Workspace.CurrentCamera
+	if real and real.CameraType == Enum.CameraType.Scriptable then
+		real.CameraType = Enum.CameraType.Custom
+	end
+end
+
+-- la plongée vers le joueur : 0 = au-dessus de la place, 1 = juste derrière lui
+local function swoop(k)
 	local root = rootPart()
-	local swoop = root and real and not calm
-	local started = os.clock()
-	local blur = make("BlurEffect", Lighting, { Name = "AI_CORE_IntroBlur", Size = 0 })
-	if swoop then
+	if root then
 		local at = root.CFrame
 		local goal = CFrame.lookAt((at * CFrame.new(0, 5.5, 12)).Position, at.Position + Vector3.new(0, 1.5, 0))
 		local from = CFrame.lookAt((at * CFrame.new(34, 62, 78)).Position, at.Position + Vector3.new(0, 8, 0))
-		real.CameraType = Enum.CameraType.Scriptable
-		RunService:BindToRenderStep(CAMERA_STEP, Enum.RenderPriority.Camera.Value + 1, function()
-			local k = smooth((os.clock() - started) / REVEAL_TIME)
-			real.CameraType = Enum.CameraType.Scriptable
-			real.CFrame = from:Lerp(goal, k)
-			blur.Size = (1 - k) * 10
-		end)
+		gameView = from:Lerp(goal, k)
 	end
+end
+
+local function reveal()
+	local started = os.clock()
+	local blur = make("BlurEffect", Lighting, { Name = "AI_CORE_IntroBlur", Size = 0 })
 	stage:Destroy()
 	while os.clock() - started < REVEAL_TIME do
-		paintTiles(1 - clamp01((os.clock() - started - 0.12) / 0.95), "open")
+		local t = os.clock() - started
+		local k = calm and 1 or smooth(t / REVEAL_TIME)
+		swoop(k)
+		blur.Size = (1 - k) * 10
+		paintTiles(1 - clamp01((t - 0.12) / 0.95), "open")
 		RunService.RenderStepped:Wait()
 	end
 	blur:Destroy()
@@ -984,6 +1008,7 @@ end
 local function run()
 	coreGui(false)
 	gui.Parent = playerGui
+	holdCamera()
 	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
 	fit()
 	ReplicatedFirst:RemoveDefaultLoadingScreen()
@@ -1014,6 +1039,7 @@ local function run()
 	end
 	local from = clock
 	tileLayer.Visible = true
+	swoop(calm and 1 or 0) -- la vraie ville se prépare pendant que les carreaux couvrent l'écran
 	while clock < from + LAUNCH_TIME do
 		local dt = nextFrame()
 		local k = (clock - from) / LAUNCH_TIME
@@ -1026,6 +1052,9 @@ local function run()
 	reveal()
 end
 
+-- posés seulement maintenant : si la construction plus haut échouait, le jeu s'ouvrirait normalement
+player:SetAttribute("AIC_Intro", true)
+player:SetAttribute("AIC_StartOpen", true)
 ProximityPromptService.Enabled = false
 local touchControls = GuiService.TouchControlsEnabled
 GuiService.TouchControlsEnabled = false
@@ -1036,11 +1065,7 @@ if not ok then
 end
 
 -- quoi qu'il se soit passé, le jeu est rendu au joueur
-RunService:UnbindFromRenderStep(CAMERA_STEP)
-local real = Workspace.CurrentCamera
-if real and real.CameraType == Enum.CameraType.Scriptable then
-	real.CameraType = Enum.CameraType.Custom
-end
+releaseCamera()
 ReplicatedFirst:RemoveDefaultLoadingScreen()
 gui:Destroy()
 soundFolder:Destroy()
