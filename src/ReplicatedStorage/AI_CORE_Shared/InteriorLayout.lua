@@ -33,6 +33,7 @@ InteriorLayout.SERVER_SIZE = Vector3.new(13, 13, 21)
 InteriorLayout.DEV_SCREEN = CFrame.new(6, 7.5, 32.6)
 InteriorLayout.TROPHIES = CFrame.new(30.8, FLOOR, 22) * CFrame.Angles(0, math.pi / 2, 0) -- regarde -X
 InteriorLayout.LOUNGE = CFrame.new(-14, InteriorLayout.MEZZANINE_Y, 23)
+InteriorLayout.TABLE = CFrame.new(10, InteriorLayout.MEZZANINE_Y, 22) -- table de réunion
 
 -- salle serveur : contre le mur gauche, tournés vers l'allée (+X)
 local FACE_AISLE = CFrame.Angles(0, -math.pi / 2, 0)

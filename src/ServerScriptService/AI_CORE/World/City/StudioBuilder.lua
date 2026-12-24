@@ -6,8 +6,7 @@
 		z -42 .. -10   parvis : enseigne-totem, panneau de statistiques, scène de présentation
 		               des jeux (écran + dalle « Jouer »), quai de transport
 		z -10 .. +34   bâtiment principal sur 2 niveaux (x ±32, hauteur 28) :
-		               rez-de-chaussée = salle de développement (poste principal « Desk » +
-		               6 postes de travail, mur d'écrans), mezzanine = salle de réunion / lounge
+		z -10 .. +34   bâtiment principal sur 2 niveaux (x ±32, hauteur 28), intérieur : StudioInterior
 		x +34 .. +46   espace personnalisable (côté droit)
 
 	StudioBuilder.build(parent, index, count) -> handles
@@ -19,9 +18,9 @@
 ]]
 
 local Kit = require(script.Parent.CityKit)
-local Decor = require(script.Parent.DecorMeshes)
 local Neo = require(script.Parent.NeoMeshes)
 local Layout = require(script.Parent.CityLayout)
+local StudioInterior = require(script.Parent.StudioInterior)
 
 local P = Kit.Palette
 local StudioBuilder = {}
@@ -46,113 +45,6 @@ local LOOKS = {
 }
 local function look(index)
 	return LOOKS[(index - 1) % #LOOKS + 1]
-end
-
-local function workstation(model, cf, accent, name, index, prompts)
-	local desk =
-		Kit.part(model, name, Vector3.new(7, 3, 3.2), cf * CFrame.new(0, 2.1, 0), P.Dark, Enum.Material.SmoothPlastic)
-	-- version Blender : le bloc « Desk » reste (collision + invite) mais devient invisible
-	local meshDesk = Decor.place(model, "Desk", cf, 1, accent)
-	if meshDesk then
-		desk.Transparency = 1
-		desk.CastShadow = false
-	else
-		Kit.neon(model, "DeskGlow", Vector3.new(6.8, 0.12, 0.12), cf * CFrame.new(0, 3.55, -1.62), accent)
-	end
-	for _, x in ipairs({ -1.6, 1.6 }) do
-		Kit.part(
-			model,
-			"MonitorStand",
-			Vector3.new(0.3, 1, 0.3),
-			cf * CFrame.new(x, 4.1, 0.9),
-			P.Metal,
-			Enum.Material.Metal
-		)
-		local screen = Kit.part(
-			model,
-			"Monitor",
-			Vector3.new(3, 1.9, 0.2),
-			cf * CFrame.new(x, 5.4, 0.9) * CFrame.Angles(0, math.rad(-x * 6), 0),
-			P.Dark,
-			Enum.Material.Glass
-		)
-		local gui = Instance.new("SurfaceGui")
-		gui.Name = "Screen"
-		gui.Face = Enum.NormalId.Front
-		gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-		gui.PixelsPerStud = 40
-		gui.LightInfluence = 0
-		gui.MaxDistance = 60
-		gui.Parent = screen
-		local code = Instance.new("TextLabel")
-		code.Name = "Code"
-		code.Size = UDim2.fromScale(1, 1)
-		code.BackgroundColor3 = Color3.fromRGB(6, 10, 20)
-		code.TextSize = 9
-		code.Font = Enum.Font.Code
-		code.TextXAlignment = Enum.TextXAlignment.Left
-		code.TextYAlignment = Enum.TextYAlignment.Top
-		code.TextColor3 = accent
-		code.Text = 'local studio = AICore.open()\nstudio:build("world")\n> génération prête_'
-		code.Parent = gui
-	end
-	Kit.part(
-		model,
-		"Keyboard",
-		Vector3.new(2.6, 0.15, 0.9),
-		cf * CFrame.new(0, 3.68, -0.6),
-		P.Metal,
-		Enum.Material.Metal
-	)
-	-- fauteuil (tourné vers le bureau)
-	if not Decor.place(model, "Chair", cf * CFrame.new(0, 0, -3)) then
-		Kit.part(
-			model,
-			"ChairSeat",
-			Vector3.new(2.4, 0.5, 2.4),
-			cf * CFrame.new(0, 1.6, -3),
-			P.Metal,
-			Enum.Material.Fabric
-		)
-		Kit.part(
-			model,
-			"ChairBack",
-			Vector3.new(2.4, 2.8, 0.4),
-			cf * CFrame.new(0, 3.1, -4.1),
-			P.Metal,
-			Enum.Material.Fabric
-		)
-		Kit.part(
-			model,
-			"ChairFoot",
-			Vector3.new(0.5, 1.2, 0.5),
-			cf * CFrame.new(0, 0.9, -3),
-			P.MetalLight,
-			Enum.Material.Metal
-		)
-	end
-	-- PC DevOS : siège géré par le serveur (Disabled : on ne s'y assoit pas en marchant dessus)
-	-- et zone invisible devant les écrans, que la caméra du bureau DevOS vise
-	local seat = Instance.new("Seat")
-	seat.Name = "PCSeat"
-	seat.Size = Vector3.new(2.4, 0.5, 2.4)
-	seat.CFrame = cf * CFrame.new(0, 1.6, -3) * CFrame.Angles(0, math.pi, 0) -- regarde le bureau
-	seat.Anchored = true
-	seat.CanCollide = false
-	seat.Transparency = 1
-	seat.Disabled = true
-	seat:SetAttribute("AIC_BaseIndex", index)
-	seat:SetAttribute("AIC_Main", name == "Desk")
-	seat.Parent = desk
-	local pcScreen = Kit.deco(desk, "PCScreen", Vector3.new(6.2, 1.9, 0.05), cf * CFrame.new(0, 5.4, 0.75), P.Dark)
-	pcScreen.Transparency = 1 -- face avant (LookVector) tournée vers le fauteuil
-	local prompt = Kit.prompt(desk, "Ouvrir AI CORE", "Poste de travail", {
-		AIC_Action = "OpenStudio",
-		AIC_BaseIndex = index,
-		AIC_Owner = 0,
-	}, { name = "StudioPrompt", distance = 9 })
-	prompts[#prompts + 1] = prompt
-	return desk
 end
 
 local function building(model, cf, accent, index, prompts)
@@ -270,104 +162,7 @@ local function building(model, cf, accent, index, prompts)
 		Enum.Material.Metal
 	)
 
-	-- mezzanine (2e niveau, de z = 10 au fond) avec garde-corps vitré
-	local mz0 = 10
-	Kit.part(
-		model,
-		"Mezzanine",
-		Vector3.new(W * 2 - 2, 1, D1 - mz0 - 1),
-		at(0, FLOOR2, (mz0 + D1 - 1) / 2),
-		Color3.fromRGB(196, 201, 212),
-		Enum.Material.Marble
-	)
-	Kit.glass(model, "Railing", Vector3.new(W * 2 - 16, 3.5, 0.3), at(6, FLOOR2 + 2.25, mz0 + 0.2))
-	Kit.neon(model, "RailGlow", Vector3.new(W * 2 - 16, 0.2, 0.4), at(6, FLOOR2 + 4.1, mz0 + 0.2), glow)
-	-- escalier (rampe à marches visuelles) le long du mur gauche
-	Kit.wedge(
-		model,
-		"Stairs",
-		Vector3.new(7, FLOOR2 - 0.1, 19),
-		at(-W + 4.5, (FLOOR2 + 0.6) / 2, mz0 - 9.5),
-		P.MetalLight,
-		Enum.Material.DiamondPlate
-	)
-
-	-- rez-de-chaussée : salle de développement
-	local lead =
-		workstation(model, at(10, 0.6, -1) * CFrame.Angles(0, math.rad(180), 0), accent, "Desk", index, prompts)
-	lead:SetAttribute("AIC_Lead", true)
-	lead:SetAttribute("AIC_DeskIndex", 1)
-	for row = 0, 1 do
-		for col = -1, 1 do
-			local desk = workstation(model, at(col * 14 + 4, 0.6, 16 + row * 10), accent, "Workstation", index, prompts)
-			desk:SetAttribute("AIC_DeskIndex", row * 3 + col + 3)
-		end
-	end
-	-- mur d'écrans de la salle de développement
-	local wall =
-		Kit.part(model, "DevScreen", Vector3.new(36, 9, 0.4), at(4, 6.5, D1 - 1.2), P.Dark, Enum.Material.Glass)
-	local dev = Kit.board(wall, Enum.NormalId.Front, "SALLE DE DÉVELOPPEMENT", 3, accent, { ppu = 20 })
-	dev.lines[1].Text = "Pipeline AI CORE : analyse → plan → construction → tests"
-	dev.lines[2].Text = "Ouvre un poste de travail pour créer ou modifier ton jeu."
-	dev.lines[3].Text = "Les jeux sont construits dans la zone de jeux derrière le studio."
-
-	-- mezzanine : salle de réunion + lounge
-	Kit.part(
-		model,
-		"MeetingTable",
-		Vector3.new(14, 0.6, 6),
-		at(8, FLOOR2 + 3.2, 24),
-		Color3.fromRGB(230, 232, 240),
-		Enum.Material.Marble
-	)
-	Kit.part(model, "TableBase", Vector3.new(2, 2.4, 2), at(8, FLOOR2 + 1.7, 24), P.Metal, Enum.Material.Metal)
-	for _, x in ipairs({ 3, 8, 13 }) do
-		for _, z in ipairs({ 20, 28 }) do
-			Kit.part(model, "Seat", Vector3.new(2, 2, 2), at(x, FLOOR2 + 1.5, z), P.Steel, Enum.Material.Fabric)
-		end
-	end
-	local holo = Kit.part(
-		model,
-		"MeetingHolo",
-		Vector3.new(16, 8, 0.3),
-		at(8, FLOOR2 + 7, D1 - 1.2),
-		P.Dark,
-		Enum.Material.Glass
-	)
-	Kit.label(holo, Enum.NormalId.Front, "ROADMAP DU STUDIO", { color = accent, padding = 0.25 })
-	for k = 0, 2 do
-		Kit.part(
-			model,
-			"Sofa",
-			Vector3.new(6, 2, 3),
-			at(-20, FLOOR2 + 1.5, 16 + k * 6),
-			Color3.fromRGB(60, 64, 90),
-			Enum.Material.Fabric
-		)
-	end
-	Kit.cylinder(
-		model,
-		"Plant",
-		2.4,
-		3,
-		at(-24, FLOOR2 + 2, 31).Position,
-		Color3.fromRGB(60, 160, 90),
-		Enum.Material.Grass
-	)
-
-	-- lumière intérieure (2 sources par studio)
-	Kit.light(
-		Kit.neon(model, "CeilingPanel", Vector3.new(30, 0.2, 6), at(4, FLOOR2 - 0.6, 21), Color3.fromRGB(220, 235, 255)),
-		Color3.fromRGB(220, 235, 255),
-		30,
-		1.2
-	)
-	Kit.light(
-		Kit.neon(model, "CeilingPanel", Vector3.new(30, 0.2, 6), at(4, H - 0.6, 22), Color3.fromRGB(220, 235, 255)),
-		Color3.fromRGB(220, 235, 255),
-		26,
-		1
-	)
+	StudioInterior.build(model, cf, accent, index, prompts)
 end
 
 local WRAPS = { "WrapWave", "WrapFlow", "WrapArch" }
@@ -838,9 +633,6 @@ function StudioBuilder.build(parent, index, count)
 	model:SetAttribute("AIC_BaseIndex", index)
 	model:SetAttribute("AIC_StudioName", name)
 	model.WorldPivot = cf
-	model:GetAttributeChangedSignal("AIC_PCTier"):Connect(function()
-		StudioBuilder.applyPCTier(model, model:GetAttribute("AIC_PCTier"))
-	end)
 	local function at(x, y, z)
 		return cf * CFrame.new(x, y, z)
 	end
@@ -1141,9 +933,6 @@ function StudioBuilder.build(parent, index, count)
 		{ name = "TransitPrev", key = Enum.KeyCode.F }
 	)
 
-	-- chaque studio commence avec le PC Starter (écran du palier 1) ; la Boutique le fait évoluer
-	StudioBuilder.applyPCTier(model, model:GetAttribute("AIC_PCTier") or 1)
-
 	return {
 		model = model,
 		label = label,
@@ -1157,47 +946,6 @@ function StudioBuilder.build(parent, index, count)
 		station = station,
 		cframe = cf,
 	}
-end
-
--- PC DevOS : l'écran du poste principal grandit et change de néon avec le PC du studio
--- (tier 1 = PC Starter ... 5 = AI Supercomputer, acheté en Boutique par le directeur).
-local TIER_GLOW = {
-	Color3.fromRGB(120, 130, 150), -- PC Starter : gris
-	Color3.fromRGB(80, 200, 255), -- Advanced : cyan
-	Color3.fromRGB(120, 255, 140), -- Professional : vert
-	Color3.fromRGB(255, 170, 60), -- Ultimate : orange
-	Color3.fromRGB(255, 80, 220), -- AI Supercomputer : magenta
-}
-
-local function mainDesk(model)
-	for _, d in ipairs(model:GetDescendants()) do
-		if d.Name == "PCSeat" and d:GetAttribute("AIC_Main") == true and d.Parent then
-			return d.Parent
-		end
-	end
-	return nil
-end
-
-function StudioBuilder.applyPCTier(model, tier)
-	tier = math.clamp(math.floor(tonumber(tier) or 1), 1, #TIER_GLOW)
-	local desk = model and mainDesk(model)
-	local target = desk and desk:FindFirstChild("PCScreen")
-	if not target then
-		return false
-	end
-	-- écran derrière les moniteurs, plus large et plus haut à chaque palier
-	local size = Vector3.new(3.2 + tier * 0.9, 1.6 + tier * 0.45, 0.2)
-	local cf = target.CFrame * CFrame.new(0, 0.25 + tier * 0.2, 0.7)
-	local screen = desk:FindFirstChild("TierScreen")
-		or Kit.deco(desk, "TierScreen", size, cf, Color3.fromRGB(10, 14, 26), Enum.Material.Glass)
-	screen.Size, screen.CFrame = size, cf
-	local glow = desk:FindFirstChild("TierGlow")
-		or Kit.neon(desk, "TierGlow", Vector3.new(1, 0.15, 0.15), cf, TIER_GLOW[tier])
-	glow.Size = Vector3.new(size.X, 0.15, 0.15)
-	glow.CFrame = cf * CFrame.new(0, size.Y / 2 + 0.1, 0)
-	glow.Color = TIER_GLOW[tier]
-	model:SetAttribute("AIC_PCTierShown", tier)
-	return true
 end
 
 return StudioBuilder

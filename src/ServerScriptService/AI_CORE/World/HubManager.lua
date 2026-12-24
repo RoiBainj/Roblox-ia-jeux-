@@ -53,6 +53,7 @@ local CityNet = require(City.CityNet)
 local DoorService = require(City.DoorService)
 local ElevatorService = require(City.ElevatorService)
 local NeoMeshes = require(City.NeoMeshes)
+local NeoMeshData = require(City.NeoMeshData)
 local Landscape = require(City.Landscape)
 local Attractions = require(City.Attractions)
 
@@ -68,7 +69,17 @@ local CLIENT_KINDS = {
 	"Ridge",
 	"Lily",
 	"NeoTowerMirror",
+	"TreeSpire", -- plantes des studios
+	"Flowers",
 }
+-- et ceux de l'intérieur des studios (AI_CORE_StudioInterior) : matériel, mobilier, coque, pièces centrales
+for kind in pairs(NeoMeshData) do
+	for _, prefix in ipairs({ "Gear", "Studio", "Room", "Heart", "Server", "Core" }) do
+		if string.sub(kind, 1, #prefix) == prefix then
+			table.insert(CLIENT_KINDS, kind)
+		end
+	end
+end
 
 local HubManager = {}
 HubManager.__index = HubManager

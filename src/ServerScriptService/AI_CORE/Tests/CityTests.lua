@@ -14,6 +14,7 @@ local Attractions = require(City.Attractions)
 local Landscape = require(City.Landscape)
 local NeoMeshData = require(City.NeoMeshData)
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("AI_CORE_Shared")
+local InteriorLayout = require(Shared:WaitForChild("InteriorLayout"))
 local Config = require(Shared:WaitForChild("Config"))
 local Catalog = require(Shared:WaitForChild("CityCatalog"))
 
@@ -395,6 +396,92 @@ return function()
 			h.ok(checked > 60, "sols contrôlés : " .. checked)
 			h.eq(Landscape.at(dist, 0, 100), nil, "vide sous l'esplanade (reflets)")
 			h.ok(Landscape.at(dist, 0, 620 + 70) < Landscape.WATER_Y, "fond marin")
+		end)
+	end)
+
+	h:test("C11. Intérieur : 7 bureaux numérotés à leur place, 4 zones, plus d'ancien mobilier", function()
+		withCity(function(_, folder)
+			for i = 1, 12 do
+				local base = folder:FindFirstChild("Base_" .. i)
+				local cf = base:GetPivot()
+				local seen = {}
+				for _, d in ipairs(base:GetChildren()) do
+					local n = d:GetAttribute("AIC_DeskIndex")
+					if n then
+						h.ok(not seen[n], ("bureau %d en double, studio %d"):format(n, i))
+						seen[n] = true
+						local place = cf * InteriorLayout.DESKS[n]
+						local flat = (d.Position - place.Position) * Vector3.new(1, 0, 1)
+						h.ok(flat.Magnitude < 0.05, ("bureau %d à sa place, studio %d"):format(n, i))
+						h.ok(d.CFrame.LookVector:Dot(place.LookVector) > 0.999, "bureau bien tourné")
+						h.eq(d.Name, n == 1 and "Desk" or "Workstation", "nom du bureau " .. n)
+						h.eq(d.PCSeat:GetAttribute("AIC_Main"), n == 1, "siège principal " .. n)
+						h.ok(d:FindFirstChild("PCScreen"), "cible de la caméra " .. n)
+					end
+				end
+				h.eq(#seen, 7, "7 bureaux, studio " .. i)
+				local zones = {}
+				for _, d in ipairs(base:GetChildren()) do
+					if d.Name == "InteriorAnchor" then
+						zones[d:GetAttribute("AIC_Zone")] = true
+					end
+				end
+				h.ok(zones.Heart and zones.Server and zones.Trophies and zones.Lounge, "4 zones, studio " .. i)
+				for _, old in ipairs({ "MeetingHolo", "Sofa", "TableBase", "TierScreen", "Monitor" }) do
+					h.eq(base:FindFirstChild(old, true), nil, old .. " retiré, studio " .. i)
+				end
+			end
+		end)
+	end)
+
+	h:test("C12. De la porte à chaque siège, à la salle serveur et à l'escalier : chemin libre", function()
+		withCity(function(_, folder)
+			local base = folder.Base_1
+			local cf = base:GetPivot()
+			local params = OverlapParams.new()
+			params.FilterType = Enum.RaycastFilterType.Include
+			params.FilterDescendantsInstances = { base }
+			-- personnage de 4 studs de large, au-dessus des bordures que l'on enjambe
+			local function free(x, z, y)
+				for _, p in
+					ipairs(workspace:GetPartBoundsInBox(cf * CFrame.new(x, y or 3.6, z), Vector3.new(4, 4, 4), params))
+				do
+					if p.CanCollide then
+						return false
+					end
+				end
+				return true
+			end
+			local reached, queue = { ["0,-7"] = true }, { { 0, -7 } }
+			local head = 1
+			while queue[head] do
+				local x, z = queue[head][1], queue[head][2]
+				head += 1
+				for _, d in ipairs({ { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }) do
+					local nx, nz = x + d[1], z + d[2]
+					local key = nx .. "," .. nz
+					if not reached[key] and math.abs(nx) <= 30 and nz >= -9 and nz <= 32 and free(nx, nz) then
+						reached[key] = true
+						queue[#queue + 1] = { nx, nz }
+					end
+				end
+			end
+			local function near(name, pos)
+				for dx = -1, 1 do
+					for dz = -1, 1 do
+						if reached[(math.round(pos.X) + dx) .. "," .. (math.round(pos.Z) + dz)] then
+							return
+						end
+					end
+				end
+				h.ok(false, name .. " inaccessible")
+			end
+			for n, desk in ipairs(InteriorLayout.DESKS) do
+				near("siège " .. n, (desk * CFrame.new(0, 0, -4.6)).Position)
+			end
+			near("salle serveur", Vector3.new(-22, 0, 22))
+			near("escalier", Vector3.new(-21, 0, -7))
+			h.ok(free(-27, 13, InteriorLayout.MEZZANINE_Y + 3), "haut de l'escalier dégagé")
 		end)
 	end)
 
