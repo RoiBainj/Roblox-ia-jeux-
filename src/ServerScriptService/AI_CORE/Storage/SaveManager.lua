@@ -6,7 +6,8 @@
 	Instances : le jeu se reconstruit à partir de la structure.
 
 	Clés (par propriétaire, donc un joueur ne peut pas lire le projet d'un autre) :
-		U_<userId>                  index : { schema, projects = { [projectId] = { latest, versions, name, updatedAt } } }
+		U_<userId>                  index : { schema, projects = { [projectId] = { latest, versions, name, updatedAt, finished?, theme? } } }
+		                            finished = version que son créateur a terminée : une nouvelle version n'est donc pas finie
 		P_<userId>_<projectId>_<n>  enregistrement de la version n
 
 	Versionnement : à chaque sauvegarde, n = latest + 1 (alloué atomiquement par UpdateAsync sur l'index).
@@ -20,7 +21,9 @@
 		SaveManager.new({ errors, config, dataStoreService?, clock?, wait? })
 		:SaveProject(userId, projectId, data, name?) -> (version) | (nil, ErrorRecord)
 		:LoadProject(userId, projectId, version?)     -> (record) | (nil, ErrorRecord)
-		:ListProjects(userId)                         -> ({ {projectId, name, latest, updatedAt} }) | (nil, ErrorRecord)
+		                                                 record.finished : cette version a été terminée par son créateur
+		:ListProjects(userId)                         -> ({ {projectId, name, latest, updatedAt, finished, theme?} }) | (nil, ErrorRecord)
+		:MarkFinished(userId, projectId, version)     -> (true) | (nil, ErrorRecord)
 		:RestoreVersion(userId, projectId, version)   -> (newVersion) | (nil, ErrorRecord)
 ]]
 
@@ -187,6 +190,7 @@ function SaveManager:SaveProject(userId, projectId, data, name)
 			end
 			entry.name = type(name) == "string" and name:sub(1, 80) or entry.name or projectId
 			entry.updatedAt = self._clock()
+			entry.theme = type(data.structure) == "table" and data.structure.theme or entry.theme
 			index.projects[projectId] = entry
 			newVersion = entry.latest
 			return index
@@ -268,7 +272,32 @@ function SaveManager:LoadProject(userId, projectId, version)
 	if record.ownerUserId ~= userId then
 		return nil, self:_err(Code.NotAuthorized, "Ce projet appartient à un autre joueur.")
 	end
+	record.finished = entry.finished == target
 	return record
+end
+
+function SaveManager:MarkFinished(userId, projectId, version)
+	if not validIds(userId, projectId) or type(version) ~= "number" then
+		return nil, self:_err(Code.Malformed, "Identifiants invalides.")
+	end
+	local store, serr = self:_getStore()
+	if not store then
+		return nil, serr
+	end
+	local ok, res = self:_retry(function()
+		return store:UpdateAsync(indexKey(userId), function(index)
+			local entry = type(index) == "table" and index.projects and index.projects[projectId]
+			if not entry or not table.find(entry.versions, version) or (entry.finished or 0) >= version then
+				return nil -- rien à écrire
+			end
+			entry.finished = version
+			return index
+		end)
+	end)
+	if not ok then
+		return nil, self:_err(Code.SaveFailed, "Échec de mise à jour de l'index : " .. tostring(res))
+	end
+	return true
 end
 
 function SaveManager:ListProjects(userId)
@@ -288,10 +317,14 @@ function SaveManager:ListProjects(userId)
 	local out = {}
 	if type(index) == "table" and index.projects then
 		for projectId, entry in pairs(index.projects) do
-			table.insert(
-				out,
-				{ projectId = projectId, name = entry.name, latest = entry.latest, updatedAt = entry.updatedAt }
-			)
+			table.insert(out, {
+				projectId = projectId,
+				name = entry.name,
+				latest = entry.latest,
+				updatedAt = entry.updatedAt,
+				finished = entry.finished == entry.latest,
+				theme = entry.theme,
+			})
 		end
 	end
 	table.sort(out, function(a, b)

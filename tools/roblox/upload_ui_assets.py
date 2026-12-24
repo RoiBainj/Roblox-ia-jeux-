@@ -10,6 +10,8 @@ Variables d'environnement (comme tools/roblox/upload_meshes.py) :
 
 Usage :
     python tools/roblox/upload_ui_assets.py icons      # les 28 icônes
+    python tools/roblox/upload_ui_assets.py logos      # les logos en couleur
+    python tools/roblox/upload_ui_assets.py logos3d fx # logos en relief et images des fonds animés
     python tools/roblox/upload_ui_assets.py sounds     # les sons (attention au quota audio :
                                                        # 10 envois / mois sans vérification d'identité)
     python tools/roblox/upload_ui_assets.py icons sounds
@@ -60,7 +62,8 @@ def call(key, method, url, body=None, headers=None):
         raise RuntimeError(f"{method} {url} -> {e.code} {e.read().decode(errors='replace')[:400]}")
 
 
-def upload(key, creator, ctype, path, asset_type, content_type, description):
+def upload(key, creator, ctype, path, asset_type, content_type, description, asset_id=None):
+    """Crée un asset, ou ajoute une version à `asset_id` (FBX seulement) ; renvoie l'identifiant."""
     name = os.path.splitext(os.path.basename(path))[0]
     request = {
         "assetType": asset_type,
@@ -68,6 +71,8 @@ def upload(key, creator, ctype, path, asset_type, content_type, description):
         "description": description,
         "creationContext": {"creator": {("groupId" if ctype == "group" else "userId"): str(creator)}},
     }
+    if asset_id:
+        request = {k: request[k] for k in ("assetType", "creationContext")} | {"assetId": str(asset_id)}
     boundary = uuid.uuid4().hex
     with open(path, "rb") as f:
         data = f.read()
@@ -77,7 +82,8 @@ def upload(key, creator, ctype, path, asset_type, content_type, description):
         f"--{boundary}\r\nContent-Disposition: form-data; name=\"fileContent\"; filename=\"{os.path.basename(path)}\"\r\n"
         f"Content-Type: {content_type}\r\n\r\n"
     ).encode() + data + f"\r\n--{boundary}--\r\n".encode()
-    op = call(key, "POST", f"{API}/assets", body, {"Content-Type": f"multipart/form-data; boundary={boundary}"})
+    method, url = ("PATCH", f"{API}/assets/{asset_id}") if asset_id else ("POST", f"{API}/assets")
+    op = call(key, method, url, body, {"Content-Type": f"multipart/form-data; boundary={boundary}"})
     op_id = op.get("operationId") or op.get("path", "").split("/")[-1]
     for _ in range(60):
         if op.get("done"):
@@ -88,7 +94,7 @@ def upload(key, creator, ctype, path, asset_type, content_type, description):
         raise RuntimeError(f"{name} : opération {op_id} non terminée après 2 min")
     if "error" in op:
         raise RuntimeError(f"{name} : {op['error']}")
-    return str(op["response"]["assetId"])
+    return str(op["response"].get("assetId") or asset_id)
 
 
 def jobs(groups):
@@ -99,6 +105,24 @@ def jobs(groups):
             if f.endswith(".png"):
                 out.append(("icon", f[:-4], os.path.join(folder, f), "Image", "image/png",
                             "Icône d'interface Roblox AI Studio (blanche, teintée en jeu)."))
+    if "logos" in groups:
+        folder = os.path.join(ROOT, "assets", "logos", "png")
+        for f in sorted(os.listdir(folder)):
+            if f.endswith(".png"):
+                out.append(("logo", f[:-4], os.path.join(folder, f), "Image", "image/png",
+                            "Logo d'interface en couleur."))
+    if "logos3d" in groups:  # remplacent les logos plats du même nom (les anciens identifiants restent notés)
+        folder = os.path.join(ROOT, "assets", "logos", "png3d")
+        for f in sorted(os.listdir(folder)):
+            if f.endswith(".png"):
+                out.append(("logo", "v2_" + f[:-4], os.path.join(folder, f), "Image", "image/png",
+                            "Logo d'interface en relief."))
+    if "fx" in groups:
+        folder = os.path.join(ROOT, "assets", "fx")
+        for f in sorted(os.listdir(folder)):
+            if f.endswith(".png"):
+                out.append(("fx", f[:-4], os.path.join(folder, f), "Image", "image/png",
+                            "Image des fonds animés de l'interface."))
     if "sounds" in groups:
         folder = os.path.join(ROOT, "assets", "sfx")
         for f in sorted(os.listdir(folder)):
@@ -114,6 +138,7 @@ def write_theme(done):
     changed = 0
     for entry, asset_id in done.items():
         kind, name = entry.split(":", 1)
+        name = name.removeprefix("v2_")  # v2_ : remplace la première version
         lua_key = f'["{name}"]' if "-" in name else name
         if kind == "sound":
             lua_key = SOUND_KEYS[name]
@@ -136,9 +161,9 @@ def main():
         write_theme(done)
         return 0
     groups = set(args) or {"icons"}
-    unknown = groups - {"icons", "sounds"}
+    unknown = groups - {"icons", "logos", "logos3d", "fx", "sounds"}
     if unknown:
-        sys.exit(f"Groupe inconnu : {', '.join(sorted(unknown))} (icons, sounds)")
+        sys.exit(f"Groupe inconnu : {', '.join(sorted(unknown))} (icons, logos, logos3d, fx, sounds)")
     key, creator, ctype = creds()
     failed = []
     for kind, name, path, asset_type, content_type, description in jobs(groups):

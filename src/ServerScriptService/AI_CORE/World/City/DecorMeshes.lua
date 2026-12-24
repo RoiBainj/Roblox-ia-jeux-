@@ -2,7 +2,7 @@
 --[[
 	DecorMeshes — décors modélisés dans Blender (tools/blender/decor_props.py) : arbre feuillu,
 	conifère, lampadaire, banc ; lot 2 (decor_props2.py) : bureau, fauteuil, fontaine, buisson
-	fleuri, rocher.
+	fleuri, rocher ; lot 3 (decor_props3.py) : comptoir du Market, quai de transport, poubelle.
 
 	Chaque décor est fait de plusieurs pièces (une couleur / un matériau Roblox chacune). Une pièce
 	est trouvée, dans l'ordre :
@@ -50,6 +50,13 @@ DecorMeshes.MODEL_IDS = {
 	bush_leaves = 108047591031266,
 	bush_flowers = 104112852147526,
 	rock = 140022618292066,
+	counter_body = 121209346937278,
+	counter_top = 105982820717563,
+	counter_glow = 83237136675964,
+	hubpad_base = 97906718808997,
+	hubpad_glow = 107073127949360,
+	bin_body = 102963984444145,
+	bin_glow = 118633267848922,
 }
 
 -- Meshes importés à la main dans Studio (ex. "rbxassetid://1234567890").
@@ -74,6 +81,13 @@ DecorMeshes.MESH_IDS = {
 	bush_leaves = "",
 	bush_flowers = "",
 	rock = "",
+	counter_body = "",
+	counter_top = "",
+	counter_glow = "",
+	hubpad_base = "",
+	hubpad_glow = "",
+	bin_body = "",
+	bin_glow = "",
 }
 
 local WOOD = Color3.fromRGB(95, 70, 55)
@@ -244,6 +258,63 @@ local KINDS = {
 			color = Color3.fromRGB(120, 124, 134),
 			material = Enum.Material.Slate,
 			solid = true,
+		},
+	},
+	Counter = {
+		{
+			piece = "counter_body",
+			size = Vector3.new(9.133, 3.2, 3.5),
+			center = Vector3.new(0, 1.6, 0.45),
+			color = Color3.fromRGB(235, 238, 245),
+			material = Enum.Material.Marble,
+			solid = true,
+		},
+		{
+			piece = "counter_top",
+			size = Vector3.new(9.788, 0.28, 4.067),
+			center = Vector3.new(0, 3.34, 0.483),
+			color = P.Dark,
+			material = Enum.Material.Glass,
+		},
+		{
+			piece = "counter_glow",
+			size = Vector3.new(8.983, 2.74, 1.656),
+			center = Vector3.new(0, 1.77, -0.542),
+			material = Enum.Material.Neon,
+			tint = true,
+		},
+	},
+	HubPad = {
+		{
+			piece = "hubpad_base",
+			size = Vector3.new(7, 0.46, 7),
+			center = Vector3.new(0, 0.23, 0),
+			color = Color3.fromRGB(28, 32, 44),
+			material = Enum.Material.Metal,
+		},
+		{
+			piece = "hubpad_glow",
+			size = Vector3.new(7, 0.28, 7),
+			center = Vector3.new(0, 0.34, 0),
+			material = Enum.Material.Neon,
+			tint = true,
+		},
+	},
+	Bin = {
+		{
+			piece = "bin_body",
+			size = Vector3.new(1.76, 3.15, 1.8),
+			center = Vector3.new(0, 1.575, -0.02),
+			color = Color3.fromRGB(28, 32, 44),
+			material = Enum.Material.Metal,
+			solid = true,
+		},
+		{
+			piece = "bin_glow",
+			size = Vector3.new(1.8, 0.12, 1.8),
+			center = Vector3.new(0, 1.96, 0),
+			material = Enum.Material.Neon,
+			tint = true,
 		},
 	},
 }

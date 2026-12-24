@@ -4,11 +4,13 @@
 	Contraintes de jouabilité (vérifiées aussi par QualityEngine) :
 	  - écart horizontal entre plateformes <= maxGap (<= 6 studs, saut standard ~ 8 studs)
 	  - dénivelé montant <= 2 studs entre deux plateformes consécutives
+layout 0 : ligne droite (ci-dessous). layout 1 et 2 : parcours à virages et tour (_Course).
 ]]
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("AI_CORE_Shared")
 local Constants = require(Shared:WaitForChild("Constants"))
 local Util = require(script.Parent._Util)
+local Course = require(script.Parent._Course)
 
 local PLATFORM = 6 -- côté d'une plateforme
 
@@ -18,6 +20,9 @@ return {
 		local state = ctx.state
 		if not state.startX then
 			return false, "Exploration doit être construite avant Parkour"
+		end
+		if params.layout == 1 or params.layout == 2 then
+			return Course.build(ctx, params)
 		end
 		local from = state.startX + 8
 		local to = state.endX - 8

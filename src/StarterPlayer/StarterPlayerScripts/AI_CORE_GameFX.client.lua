@@ -24,6 +24,7 @@ local Shared = ReplicatedStorage:WaitForChild("AI_CORE_Shared")
 local Constants = require(Shared:WaitForChild("Constants"))
 local Config = require(Shared:WaitForChild("Config"))
 local UITheme = require(Shared:WaitForChild("UITheme"))
+local GameFeel = require(Shared:WaitForChild("GameFeel"))
 
 local Attr = Constants.PlayerAttr
 local Tags = Constants.Tags
@@ -191,7 +192,8 @@ local function addGoalBeacon(goal)
 end
 
 local function addHazardEmbers(hazard)
-	if not FX_ON or decor[hazard] or not hazard:IsA("BasePart") then
+	-- obstacles mobiles : les braises resteraient sur place
+	if not FX_ON or decor[hazard] or not hazard:IsA("BasePart") or hazard:GetAttribute("AIC_Mover") then
 		return
 	end
 	local area = hazard.Size.X * hazard.Size.Z
@@ -262,13 +264,15 @@ local function removeVisual(part)
 	end
 end
 
-for _, part in ipairs(CollectionService:GetTagged(Tags.Collectible)) do
-	addVisual(part)
+for _, tag in ipairs({ Tags.Collectible, Tags.Bonus, Tags.PowerUp }) do
+	for _, part in ipairs(CollectionService:GetTagged(tag)) do
+		addVisual(part)
+	end
+	CollectionService:GetInstanceAddedSignal(tag):Connect(function(part)
+		task.defer(addVisual, part)
+	end)
+	CollectionService:GetInstanceRemovedSignal(tag):Connect(removeVisual)
 end
-CollectionService:GetInstanceAddedSignal(Tags.Collectible):Connect(function(part)
-	task.defer(addVisual, part)
-end)
-CollectionService:GetInstanceRemovedSignal(Tags.Collectible):Connect(removeVisual)
 
 for tag, add in pairs({ [Tags.Goal] = addGoalBeacon, [Tags.Hazard] = addHazardEmbers }) do
 	for _, part in ipairs(CollectionService:GetTagged(tag)) do
@@ -322,19 +326,72 @@ local function ensureBeam()
 	return beam
 end
 
+-- la pièce fait-elle partie du jeu en cours (et non de celui d'une base voisine) ?
+local function mine(part)
+	local id = player:GetAttribute(Attr.Game)
+	return type(id) ~= "string" or part:FindFirstAncestor(id) ~= nil
+end
+
+-- simulateur : la dalle la moins chère encore à acheter si on peut la payer, sinon une pièce
+local function shopTarget(money)
+	local owned = {}
+	for n in (player:GetAttribute(Attr.Owned) or ""):gmatch("%d+") do
+		owned[tonumber(n)] = true
+	end
+	local best = nil
+	for _, pad in ipairs(CollectionService:GetTagged("AIC_Pad")) do
+		local price = pad:GetAttribute("AIC_Price")
+		-- un œuf s'achète sans fin : le guide ne le montre que pour le premier animal
+		local done = owned[pad:GetAttribute("AIC_Index")]
+			or (pad:GetAttribute("AIC_Kind") == "Egg" and (player:GetAttribute(Attr.Pets) or "") ~= "")
+		if mine(pad) and not done and price <= money then
+			if not best or price < best:GetAttribute("AIC_Price") then
+				best = pad
+			end
+		end
+	end
+	if best then
+		return best
+	end
+	local taken = takenSet()
+	return nearest(Tags.Collectible, function(part)
+		return mine(part) and not taken[part:GetAttribute("AIC_Index")]
+	end)
+end
+
 local function currentTarget()
+	local wanted = player:GetAttribute(Attr.Target) -- choisi par le genre (maison à livrer, parcelle mûre)
+	if typeof(wanted) == "Vector3" then
+		return { Position = wanted, Color = UITheme.Colors.accent2 }
+	end
 	local required = player:GetAttribute(Attr.Required) or 0
 	local collected = player:GetAttribute(Attr.Collected) or 0
 	if collected < required then
 		local taken = takenSet()
 		local item = nearest(Tags.Collectible, function(part)
-			return not taken[part:GetAttribute("AIC_Index")] and part.Transparency < 1
+			return mine(part) and not taken[part:GetAttribute("AIC_Index")] and part.Transparency < 1
 		end)
 		if item then
 			return item
 		end
 	end
-	return nearest(Tags.Goal)
+	local goal = nearest(Tags.Goal, mine)
+	local money = player:GetAttribute(Attr.Money)
+	if not goal and type(money) == "number" then
+		return shopTarget(money)
+	end
+	-- course, longs parcours : le prochain point de contrôle, plutôt que l'arrivée derrière les murs
+	local reached = player:GetAttribute(Attr.Checkpoint) or 0
+	local nextPoint = nil
+	for _, part in ipairs(CollectionService:GetTagged(Tags.Checkpoint)) do
+		local order = part:GetAttribute("AIC_Order")
+		if order and order > reached and mine(part) then
+			if not nextPoint or order < nextPoint:GetAttribute("AIC_Order") then
+				nextPoint = part
+			end
+		end
+	end
+	return nextPoint or goal
 end
 
 local guideTimer = 0
@@ -419,6 +476,29 @@ local function screenFlash(color)
 	TweenService:Create(flash, TweenInfo.new(0.45, Enum.EasingStyle.Quad), { BackgroundTransparency = 1 }):Play()
 end
 
+-- la copie de l'objet ramassé file vers le joueur
+local function flyToPlayer(part)
+	local root = rootPart()
+	local visual = visuals[part]
+	if not FX_ON or not root or not visual then
+		return
+	end
+	local ghost = visual:Clone()
+	ghost.Name = "AIC_Fly"
+	ghost.Transparency = 0
+	ghost.Parent = workspace.CurrentCamera
+	local tween = TweenService:Create(
+		ghost,
+		TweenInfo.new(0.22, Enum.EasingStyle.Back, Enum.EasingDirection.In),
+		{ Position = root.Position, Size = ghost.Size * 0.2, Transparency = 0.4 }
+	)
+	tween.Completed:Once(function()
+		ghost:Destroy()
+	end)
+	tween:Play()
+end
+
+local streak, lastPickup = 0, -math.huge
 local lastTaken = takenSet()
 player:GetAttributeChangedSignal(Attr.Taken):Connect(function()
 	local now = takenSet()
@@ -429,14 +509,79 @@ player:GetAttributeChangedSignal(Attr.Taken):Connect(function()
 				return p:GetAttribute("AIC_Index") == index
 			end)
 			if part then
+				flyToPlayer(part)
 				burst(part.Position, part.Color, 18, 12)
 				ring(part.Position - Vector3.new(0, part.Size.Y / 2, 0), part.Color, 3.5, 0.35)
 			end
-			UITheme.play("Collect")
+			local t = os.clock()
+			streak = if t - lastPickup <= GameFeel.ComboWindowSeconds then streak + 1 else 1
+			lastPickup = t
+			UITheme.play("Collect", GameFeel.comboPitch(streak))
 		end
 	end
 	lastTaken = now
 end)
+
+-- « +20 » qui s'envole au-dessus du joueur à chaque gain de score
+local lastScore = player:GetAttribute(Attr.Score) or 0
+player:GetAttributeChangedSignal(Attr.Score):Connect(function()
+	local score = player:GetAttribute(Attr.Score) or 0
+	local gain, root = score - lastScore, rootPart()
+	lastScore = score
+	if gain <= 0 or not root or not FX_ON then
+		return
+	end
+	local combo = player:GetAttribute(Attr.Combo) or 1
+	local anchor = Instance.new("Attachment")
+	anchor.WorldPosition = root.Position + Vector3.new(math.random(-15, 15) / 10, 3, 0)
+	anchor.Parent = workspace.Terrain
+	local board = Instance.new("BillboardGui")
+	board.Size = UDim2.fromOffset(120, 44)
+	board.AlwaysOnTop = true
+	board.Adornee = anchor
+	board.Parent = anchor
+	local text = Instance.new("TextLabel")
+	text.Size = UDim2.fromScale(1, 1)
+	text.Text = "+" .. gain
+	text.TextSize = 22 + math.min(gain, 50) * 0.3
+	text.TextColor3 = combo > 1 and UITheme.Colors.accent2 or UITheme.Colors.text
+	local stroke = UITheme.gameText(text):FindFirstChildOfClass("UIStroke")
+	text.Parent = board
+	local info = TweenInfo.new(0.8, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	TweenService:Create(anchor, info, { WorldPosition = anchor.WorldPosition + Vector3.new(0, 3.5, 0) }):Play()
+	TweenService:Create(text, info, { TextTransparency = 1 }):Play()
+	TweenService:Create(stroke, info, { Transparency = 1 }):Play()
+	task.delay(0.9, function()
+		anchor:Destroy()
+	end)
+end)
+
+-- étoile bonus ou pouvoir ramassé : éclat à l'endroit de l'objet
+local function watchPickup(attribute, tag, sound, pitch)
+	local previous = player:GetAttribute(attribute) or ""
+	player:GetAttributeChangedSignal(attribute):Connect(function()
+		local value = player:GetAttribute(attribute) or ""
+		local had = {}
+		for n in previous:gmatch("%d+") do
+			had[n] = true
+		end
+		previous = value
+		for n in value:gmatch("%d+") do
+			local part = not had[n]
+				and nearest(tag, function(p)
+					return p:GetAttribute("AIC_Index") == tonumber(n)
+				end)
+			if part then
+				flyToPlayer(part)
+				burst(part.Position, part.Color, 34, 16)
+				ring(part.Position, part.Color, 7, 0.5)
+				UITheme.play(sound, pitch)
+			end
+		end
+	end)
+end
+watchPickup(Attr.Bonus, Tags.Bonus, "Success", 1.15)
+watchPickup(Attr.PowersTaken, Tags.PowerUp, "Success", 0.9)
 
 local lastCheckpoint = player:GetAttribute(Attr.Checkpoint) or 0
 player:GetAttributeChangedSignal(Attr.Checkpoint):Connect(function()

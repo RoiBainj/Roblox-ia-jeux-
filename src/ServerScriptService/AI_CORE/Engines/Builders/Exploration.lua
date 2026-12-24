@@ -38,6 +38,7 @@ return {
 		spawn:SetAttribute("AIC_Mechanic", "Exploration")
 		spawn.Parent = ctx.container
 
+		ctx.state.spawnPosition = spawnPos
 		ctx.state.mapSize = size
 		ctx.state.groundTop = 0.5
 		ctx.state.startX = startX

@@ -17,17 +17,22 @@ return {
 		if not platforms or #platforms < 2 then
 			return false, "Parkour (au moins 2 plateformes) doit être construit avant Checkpoints"
 		end
-		-- plateformes candidates : 2..n ; répartition régulière
-		local available = #platforms - 1
-		local count = math.min(params.count, available)
-		local placed = {}
-		for k = 1, count do
-			local index = 1 + math.max(1, math.floor(k * available / (count + 1) + 0.5))
-			index = math.clamp(index, 2, #platforms)
-			while placed[index] and index < #platforms do
-				index += 1
+		-- plateformes candidates : 2..n, jamais piégée ni qui disparaît (y réapparaître serait mortel)
+		local special = ctx.state.specialPlatforms or {}
+		local candidates = {}
+		for i = 2, #platforms do
+			if not special[i] then
+				table.insert(candidates, i)
 			end
-			placed[index] = true
+		end
+		local available = #candidates
+		local count = math.min(params.count, available)
+		local slot = 0
+		for k = 1, count do
+			-- répartition régulière, toujours croissante, en gardant de la place pour les suivants
+			local wanted = math.max(1, math.floor(k * available / (count + 1) + 0.5))
+			slot = math.min(math.max(slot + 1, wanted), available - (count - k))
+			local index = candidates[slot]
 			local top = platforms[index]
 			local pad = Util.part(
 				ctx,

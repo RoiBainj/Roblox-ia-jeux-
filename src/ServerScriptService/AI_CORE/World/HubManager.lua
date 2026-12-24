@@ -8,6 +8,9 @@
 		StudioBuilder    un studio complet par base (étape 2)
 		MarketBuilder    AI CORE MARKET central et ses départements (étapes 3-4)
 		TransportService transport rapide entre les secteurs
+		Attractions      tremplins, bornes du spectacle et de la visite aérienne
+		NeoMeshes        maillages « Lotus » (tour, pétales, arbres, enveloppes…)
+		Landscape        terrain : plage, lagon, pelouses (écrit au démarrage)
 	HubManager garde l'état des bases (propriétaires, panneaux) et l'API utilisée par le Core.
 
 	Chaque base (Base_<n>) a :
@@ -28,12 +31,15 @@
 		:GetPlotOrigin(userId) -> ({ x, y, z, base }) | (nil, message)
 		:GetReturnCFrame(userId) -> CFrame   (devant son studio, ou l'esplanade du Market)
 		:GetStudioName(index) -> string
+		:ApplyStudioState(index, pcTier, state) matériel, jeu et trophées en attributs (ShopService:Sync)
 		:SetStudioStats(index, { games?, published?, players?, level? })
 		:Start() / :Destroy()          (Start relie Players, les invites « Jouer » et le transport)
 		hub.onPlay = function(player, ownerUserId) end   (branché par init.server)
+		hub.onRelease = function(userId) end             studio rendu : le Core vide son terrain
 ]]
 
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local City = script.Parent.City
 local Layout = require(City.CityLayout)
@@ -46,6 +52,23 @@ local StudioService = require(City.StudioService)
 local CityNet = require(City.CityNet)
 local DoorService = require(City.DoorService)
 local ElevatorService = require(City.ElevatorService)
+local NeoMeshes = require(City.NeoMeshes)
+local Landscape = require(City.Landscape)
+local Attractions = require(City.Attractions)
+
+-- décors que les clients clonent eux-mêmes (AI_CORE_CityLife, AI_CORE_Mirror)
+local CLIENT_KINDS = {
+	"TrainCar",
+	"TrainNose",
+	"HoverCar",
+	"Drone",
+	"Whale",
+	"Bird",
+	"SkyCluster",
+	"Ridge",
+	"Lily",
+	"NeoTowerMirror",
+}
 
 local HubManager = {}
 HubManager.__index = HubManager
@@ -71,6 +94,7 @@ function HubManager.new(deps)
 		_transport = nil,
 		market = nil,
 		onPlay = nil,
+		onRelease = nil,
 	}, HubManager)
 end
 
@@ -169,10 +193,41 @@ function HubManager:SetStudioStats(index, patch)
 	self:_setSign(index)
 end
 
+-- L'état calculé par ShopService devient des attributs : chaque client habille le studio avec.
+function HubManager:ApplyStudioState(index, pcTier, state)
+	local base = self._bases[index]
+	if not base then
+		return
+	end
+	local game, trophies = state.game or {}, state.trophies or {}
+	base.model:SetAttribute("AIC_PCTier", pcTier)
+	base.model:SetAttribute("AIC_RoomGear", state.room)
+	base.model:SetAttribute("AIC_GameName", game.name)
+	base.model:SetAttribute("AIC_GameTheme", game.theme)
+	base.model:SetAttribute("AIC_GameVisits", game.visits)
+	base.model:SetAttribute("AIC_StudioPublished", trophies.published)
+	base.model:SetAttribute("AIC_StudioVisits", trophies.visits)
+	base.model:SetAttribute("AIC_StudioLevel", trophies.level)
+	for _, desk in ipairs(base.model:GetChildren()) do
+		local info = state.desks[desk:GetAttribute("AIC_DeskIndex")]
+		if info then
+			desk:SetAttribute("AIC_DeskUser", info.userId)
+			desk:SetAttribute("AIC_DeskName", info.name)
+			desk:SetAttribute("AIC_Gear", info.gear)
+		end
+	end
+	local stats = self._stats[index]
+	local published, level = trophies.published or 0, trophies.level or 1
+	if stats.published ~= published or stats.level ~= level then
+		self:SetStudioStats(index, { published = published, level = level })
+	end
+end
+
 function HubManager:Build()
 	if self._folder and self._folder.Parent then
 		return self._folder
 	end
+	NeoMeshes.preload()
 	local folder = Instance.new("Folder")
 	folder.Name = "AI_CORE_Hub"
 	local count = self._config.HubBaseCount
@@ -187,6 +242,8 @@ function HubManager:Build()
 		self:_setSign(index)
 	end
 
+	Attractions.build(folder)
+
 	local spawn = Instance.new("SpawnLocation")
 	spawn.Name = "HubSpawn"
 	spawn.Anchored = true
@@ -194,8 +251,9 @@ function HubManager:Build()
 	spawn.CFrame = CFrame.lookAt(Layout.SPAWN_POSITION, Vector3.new(0, 0, 0))
 	spawn.Neutral = true
 	spawn.Duration = 0
-	spawn.Material = Enum.Material.Neon
-	spawn.Color = Color3.fromRGB(0, 200, 255)
+	spawn.Transparency = 1 -- le dessin au sol est posé par Attractions
+	spawn.CanCollide = false
+	spawn.CastShadow = false
 	spawn.Parent = folder
 
 	-- parenté en dernier : une seule réplication du monde entier
@@ -244,6 +302,9 @@ function HubManager:Release(player)
 		if typeof(player) == "Instance" then
 			player:SetAttribute("AIC_Base", nil)
 		end
+		if self.onRelease then
+			self.onRelease(player.UserId)
+		end
 	end
 end
 
@@ -268,6 +329,15 @@ end
 function HubManager:Start()
 	self:Build()
 	CityAtmosphere.apply()
+	-- gabarits des éléments animés par chaque client (tramway, voitures, baleine, horizon…)
+	NeoMeshes.export(ReplicatedStorage, CLIENT_KINDS)
+	task.spawn(function()
+		local ok, err = pcall(Landscape.apply, self._folder)
+		if not ok then
+			warn("[HubManager] terrain non écrit : " .. tostring(err))
+		end
+	end)
+	table.insert(self._connections, Attractions.start(self._folder))
 	-- entreprises (fonder / rejoindre / inviter), réseau, portes, ascenseurs, transport
 	self.studios = StudioService.new({ hub = self, maxMembers = self._config.StudioMaxMembers })
 	self._net = CityNet.new({ studios = self.studios })

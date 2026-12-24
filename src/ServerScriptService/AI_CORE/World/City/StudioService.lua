@@ -20,6 +20,8 @@
 		:RequestJoin(player, index)      :AnswerRequest(owner, userId, accept)
 		:Kick(owner, userId)             :Rename(owner, name)
 		:RoleOf(userId) -> (index, "owner" | "member") | nil
+		:Crew(index) -> { owner = userId?, seats = { [1..7] = { userId, name } } }
+			(1 = directeur ; un membre garde sa place tant qu'il reste dans le studio)
 		:CanEnter(userId, index) -> boolean      (portes des studios)
 		:Snapshot(userId) -> table               (état envoyé au client)
 		:OnPlayerRemoving(player)
@@ -28,6 +30,7 @@
 
 local NAME_MIN, NAME_MAX = 3, 24
 local INVITE_TTL = 120 -- secondes
+local DESKS = 7 -- bureaux par studio (InteriorLayout.DESKS)
 
 local StudioService = {}
 StudioService.__index = StudioService
@@ -63,6 +66,7 @@ function StudioService.new(deps)
 			return game:GetService("Players"):GetPlayerByUserId(userId)
 		end,
 		_members = {}, -- [index] = { [userId] = displayName }
+		_seats = {}, -- [index] = { [2..7] = userId } ; une place sans membre actuel est libre
 		_invites = {}, -- [userId] = { index, from, at }
 		_requests = {}, -- [index] = { [userId] = { name, at } }
 		changed = nil,
@@ -135,6 +139,36 @@ function StudioService:Claim(player, index)
 	self._notify(player, ("Tu as fondé le studio %s !"):format(self._hub:GetStudioName(index)))
 	self:_changed(index)
 	return true, index
+end
+
+-- Studio d'office pour créer un jeu : le sien, sinon le premier libre.
+-- leave = true : quitte d'abord le studio dont il est membre. -> index | (nil, raison, code)
+function StudioService:ClaimFree(player, leave)
+	local mine, role = self:RoleOf(player.UserId)
+	if role == "owner" then
+		return mine
+	end
+	local free
+	for index = 1, self._hub:GetStudioCount() do
+		if not self._hub:GetOwner(index) then
+			free = index
+			break
+		end
+	end
+	if not free then
+		return nil, "Tous les studios sont pris sur ce serveur. Joue aux jeux des autres en attendant !", "full"
+	end
+	if role == "member" then
+		if not leave then
+			return nil, "Tu fais partie d'un autre studio. Le quitter pour créer le tien ?", "member"
+		end
+		self:Leave(player)
+	end
+	local claimed, why = self:Claim(player, free)
+	if not claimed then
+		return nil, why
+	end
+	return free
 end
 
 function StudioService:_clearRequestsFrom(userId)
@@ -212,8 +246,44 @@ function StudioService:Invite(owner, targetUserId)
 	return true
 end
 
+-- la plus petite place libre : les autres membres ne changent jamais de bureau
+function StudioService:_takeSeat(index, userId)
+	local seats, members = self._seats[index] or {}, self._members[index]
+	self._seats[index] = seats
+	for seat = 2, DESKS do
+		if seats[seat] == userId then
+			seats[seat] = nil
+		end
+	end
+	for seat = 2, DESKS do
+		if not members[seats[seat]] then
+			seats[seat] = userId
+			return
+		end
+	end
+end
+
+function StudioService:Count()
+	return self._hub:GetStudioCount()
+end
+
+function StudioService:Crew(index)
+	local owner = self._hub:GetOwner(index)
+	local members, seats = self._members[index] or {}, {}
+	if owner then
+		seats[1] = { userId = owner, name = self._hub:GetOwnerName(index) }
+	end
+	for seat, userId in pairs(self._seats[index] or {}) do
+		if members[userId] then
+			seats[seat] = { userId = userId, name = members[userId] }
+		end
+	end
+	return { owner = owner, seats = seats }
+end
+
 function StudioService:_addMember(index, player)
 	self._members[index] = self._members[index] or {}
+	self:_takeSeat(index, player.UserId)
 	self._members[index][player.UserId] = nameOf(player)
 	self._invites[player.UserId] = nil
 	self:_clearRequestsFrom(player.UserId)

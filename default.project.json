@@ -2,6 +2,13 @@
   "name": "RobloxAIStudio",
   "tree": {
     "$className": "DataModel",
+    "Players": {
+      "$className": "Players",
+      "$properties": {
+        "CharacterAutoLoads": false,
+        "RespawnTime": 1.5
+      }
+    },
     "ReplicatedStorage": {
       "$className": "ReplicatedStorage",
       "AI_CORE_Shared": {
@@ -21,8 +28,17 @@
         "AI_CORE_HUD": {
           "$path": "src/StarterPlayer/StarterPlayerScripts/AI_CORE_HUD.client.lua"
         },
-        "AI_CORE_Interface": {
-          "$path": "src/StarterPlayer/StarterPlayerScripts/AI_CORE_Interface.client.lua"
+        "AI_CORE_Start": {
+          "$path": "src/StarterPlayer/StarterPlayerScripts/AI_CORE_Start.client.lua"
+        },
+        "AI_CORE_Tutorial": {
+          "$path": "src/StarterPlayer/StarterPlayerScripts/AI_CORE_Tutorial.client.lua"
+        },
+        "AI_CORE_Creator": {
+          "$path": "src/StarterPlayer/StarterPlayerScripts/AI_CORE_Creator.client.lua"
+        },
+        "AI_CORE_Projects": {
+          "$path": "src/StarterPlayer/StarterPlayerScripts/AI_CORE_Projects.client.lua"
         },
         "AI_CORE_CityFX": {
           "$path": "src/StarterPlayer/StarterPlayerScripts/AI_CORE_CityFX.client.lua"
@@ -30,11 +46,56 @@
         "AI_CORE_GameFX": {
           "$path": "src/StarterPlayer/StarterPlayerScripts/AI_CORE_GameFX.client.lua"
         },
+        "AI_CORE_GenreFX": {
+          "$path": "src/StarterPlayer/StarterPlayerScripts/AI_CORE_GenreFX.client.lua"
+        },
+        "AI_CORE_GameWorld": {
+          "$path": "src/StarterPlayer/StarterPlayerScripts/AI_CORE_GameWorld.client.lua"
+        },
         "AI_CORE_CityUI": {
           "$path": "src/StarterPlayer/StarterPlayerScripts/AI_CORE_CityUI.client.lua"
         },
+        "AI_CORE_Stands": {
+          "$path": "src/StarterPlayer/StarterPlayerScripts/AI_CORE_Stands.client.lua"
+        },
+        "AI_CORE_Pets": {
+          "$path": "src/StarterPlayer/StarterPlayerScripts/AI_CORE_Pets.client.lua"
+        },
+        "AI_CORE_CityHUD": {
+          "$path": "src/StarterPlayer/StarterPlayerScripts/AI_CORE_CityHUD.client.lua"
+        },
         "AI_CORE_WorldFX": {
           "$path": "src/StarterPlayer/StarterPlayerScripts/AI_CORE_WorldFX.client.lua"
+        },
+        "AI_CORE_DevOS": {
+          "$path": "src/StarterPlayer/StarterPlayerScripts/AI_CORE_DevOS.client.lua"
+        },
+        "AI_CORE_JumpAssist": {
+          "$path": "src/StarterPlayer/StarterPlayerScripts/AI_CORE_JumpAssist.client.lua"
+        },
+        "AI_CORE_Abilities": {
+          "$path": "src/StarterPlayer/StarterPlayerScripts/AI_CORE_Abilities.client.lua"
+        },
+        "AI_CORE_Progress": {
+          "$path": "src/StarterPlayer/StarterPlayerScripts/AI_CORE_Progress.client.lua"
+        },
+        "AI_CORE_Store": {
+          "$path": "src/StarterPlayer/StarterPlayerScripts/AI_CORE_Store.client.lua"
+        },
+        "AI_CORE_DevOSApps": {
+          "$path": "src/StarterPlayer/StarterPlayerScripts/AI_CORE_DevOSApps.client.lua"
+        },
+        "AI_CORE_Sky": {
+          "$path": "src/StarterPlayer/StarterPlayerScripts/AI_CORE_Sky.client.lua"
+        },
+        "AI_CORE_CityLife": {
+          "$path": "src/StarterPlayer/StarterPlayerScripts/AI_CORE_CityLife.client.lua"
+        },
+        "AI_CORE_CityPlay": {
+          "$path": "src/StarterPlayer/StarterPlayerScripts/AI_CORE_CityPlay.client.lua"
+        },
+        "AI_CORE_Mirror": {
+          "$path": "src/StarterPlayer/StarterPlayerScripts/AI_CORE_Mirror.client.lua"
         }
       }
     },
@@ -42,6 +103,28 @@
       "$className": "Workspace",
       "$properties": {
         "StreamingEnabled": true
+      },
+      "Terrain": {
+        "$className": "Terrain",
+        "$properties": {
+          "Decoration": true,
+          "GrassLength": 0.22
+        }
+      }
+    },
+    "Lighting": {
+      "$className": "Lighting",
+      "$properties": {
+        "LightingStyle": "Realistic",
+        "PrioritizeLightingQuality": true,
+        "ClockTime": 17.3,
+        "GeographicLatitude": 28.0,
+        "Brightness": 2.3,
+        "GlobalShadows": true,
+        "EnvironmentDiffuseScale": 1.0,
+        "EnvironmentSpecularScale": 1.0,
+        "ShadowSoftness": 0.2,
+        "Technology": "Future"
       }
     }
   }

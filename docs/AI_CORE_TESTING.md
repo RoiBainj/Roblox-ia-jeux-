@@ -99,5 +99,10 @@ Aucun test automatique ne remplace ces vérifications :
 - Manuel (fait en Play le 21/12/2026, 1 joueur) : apparition devant « Studio de <nom> », invite « Ouvrir mon studio » au bureau (E), conversation (récap + 3 questions → plan → bilan), jeu construit sur le terrain de la base avec décor jungle, Quitter (retour devant le studio, HUD masqué), dalle « Jouer » (message d'accueil, placement au départ, chrono relancé), suggestions sans le chrono déjà présent.
 - Non vérifié : marche réelle au clavier jusqu'au bureau (le personnage a été déplacé par commande pendant le test), plusieurs joueurs dans des bases différentes.
 
+## Création simple (0.6.0)
+- Automatique : `Tests.CreationTests` (34 tests) — studio d'office, création par image / phrase / surprise, reprise, robot, prochaine étape, classement ; `EconomyTests` (finir avant de publier, un seul jeu pour deux appuis, l'étape suivante part aussitôt) ; `ValidationTests` « 12c. » (accès ouvert à tous).
+- Manuel (fait en Play le 23/12/2026, 1 joueur, ordinateur et iPhone 16 simulé) : arrivée → image → jeu (2 appuis), carte du but, Modifier / Tester / Publier, les 23 images une par une, ville avant et après le premier jeu, formulaire BloxHub déjà rempli.
+- À faire à la main : vrai téléphone (clavier, pouces), manette, partir puis revenir (« Continuer ») dans une place avec sauvegarde, deux créateurs en même temps (rang et mur « MEILLEURS STUDIOS »).
+
 ## Scénario multijoueur (à faire à la main)
 Fermer les autres fenêtres Studio, puis mode « Serveur & Clients » avec 2 clients : chaque client ouvre son panneau, envoie un message ; vérifier que l'historique de chacun ne montre que ses conversations, que chaque joueur ramasse ses propres objets (un objet pris par A reste visible pour B), que les points de contrôle, vies et chrono sont propres à chacun, et que « Rejouer » ne relance que la partie de celui qui clique. Vérifier aussi : chaque joueur reçoit une base différente, son jeu est construit sur son terrain, le joueur B peut jouer au jeu de A avec la dalle « Jouer » de la base de A, et l'invite « Ouvrir mon studio » n'est active que dans sa propre base.

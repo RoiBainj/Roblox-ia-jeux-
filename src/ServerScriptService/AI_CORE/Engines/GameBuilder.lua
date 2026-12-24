@@ -38,6 +38,9 @@
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("AI_CORE_Shared")
 local Constants = require(Shared:WaitForChild("Constants"))
 local Code = Constants.ErrorCode
+local Extras = require(script.Parent.Extras)
+local ModelBoost = require(script.Parent.ModelBoost)
+local Scenery = require(script.Parent.Scenery)
 local Themes = require(script.Parent.Themes)
 
 local GameBuilder = {}
@@ -135,6 +138,7 @@ function GameBuilder:CreateStructure(plan, requestId, overrides)
 		mechanics = mechanics,
 		seed = hashString(requestId),
 		theme = theme,
+		scenery = plan.scenery == true, -- végétation et rochers autour (absent des anciens jeux)
 		origin = nil,
 	}
 end
@@ -177,6 +181,28 @@ function GameBuilder:_runBuilder(ctx, m)
 	return true
 end
 
+-- étoiles bonus, trampolines et pouvoirs, posés dans tous les jeux (jeu à l'origine)
+function GameBuilder:_applyExtras(container, state, structure)
+	local ok, err = pcall(Extras.Apply, {
+		container = container,
+		state = state,
+		random = Random.new(structure.seed + hashString("Extras")),
+	})
+	if not ok then
+		warn("[AI_CORE] Bonus non posés : " .. tostring(err)) -- le jeu reste jouable sans eux
+	end
+	ok, err = pcall(ModelBoost.decorate, {
+		container = container,
+		state = state,
+		random = Random.new(structure.seed + hashString("ModelBoost")),
+		tier = structure.modelTier,
+		theme = structure.theme,
+	})
+	if not ok then
+		warn("[AI_CORE] Décor du modèle IA non posé : " .. tostring(err))
+	end
+end
+
 function GameBuilder:Build(structure)
 	if type(structure) ~= "table" or type(structure.mechanics) ~= "table" then
 		return nil, self._errors:Create(Code.Malformed, "Structure invalide.", "GameBuilder")
@@ -204,6 +230,8 @@ function GameBuilder:Build(structure)
 	container.Name = structure.requestId
 	container:SetAttribute("AIC_RequestId", structure.requestId)
 	container:SetAttribute("AIC_UserId", structure.userId)
+	container:SetAttribute("AIC_Title", structure.title)
+	container:SetAttribute("AIC_GameKey", tostring(structure.seed)) -- le même à chaque reconstruction
 	container.Parent = self:_root()
 
 	local state = {}
@@ -236,6 +264,14 @@ function GameBuilder:Build(structure)
 		table.insert(built, entry.m.id)
 	end
 
+	self:_applyExtras(container, state, structure)
+	if structure.scenery then
+		local decorated, why =
+			pcall(Scenery.Apply, container, state, structure.theme, Random.new(structure.seed + hashString("Scenery")))
+		if not decorated then
+			warn("[AI_CORE] Décor non posé : " .. tostring(why)) -- le jeu reste jouable sans lui
+		end
+	end
 	if structure.theme then
 		Themes.Apply(container, structure.theme)
 	end
@@ -331,6 +367,10 @@ function GameBuilder:RebuildMechanics(structure, buildResult, ids, paramOverride
 				)
 		end
 	end
+	-- le parcours a pu changer : les bonus suivent les plateformes
+	buildResult.container:PivotTo(CFrame.new())
+	self:_applyExtras(buildResult.container, buildResult.state, structure)
+	self:_place(buildResult.container, structure)
 	if structure.theme then
 		Themes.Apply(buildResult.container, structure.theme)
 	end
@@ -391,6 +431,21 @@ function GameBuilder:JoinPlayer(player, ownerUserId)
 		return false, "Runtime indisponible."
 	end
 	return self._runtime.JoinPlayer(container, player)
+end
+
+-- demande du jeu en marche de ce créateur, ou nil
+function GameBuilder:GameOf(ownerUserId)
+	local container = self:_containerOf(ownerUserId)
+	return container and container.Name or nil
+end
+
+-- joueurs dans le jeu de ce créateur (liste vide sans jeu)
+function GameBuilder:PlayersOf(ownerUserId)
+	local container = self:_containerOf(ownerUserId)
+	if not container or not self._runtime or type(self._runtime.PlayersIn) ~= "function" then
+		return {}
+	end
+	return self._runtime.PlayersIn(container)
 end
 
 function GameBuilder:LeavePlayer(player)

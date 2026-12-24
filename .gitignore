@@ -28,3 +28,6 @@ sourcemap.json
 
 # Réglages Claude personnels
 .claude/settings.local.json
+
+# Sonniss GDC : fichiers sous licence, ne pas redistribuer dans le dépôt
+sfx/sonniss_review/
