@@ -1,0 +1,658 @@
+{
+ "CoreOrbitStudio": {
+  "coreorbitstudio_metal": {
+   "size": [
+    3.0,
+    3.8,
+    3.0
+   ],
+   "center": [
+    0.0,
+    1.9,
+    -0.0
+   ],
+   "tris": 188,
+   "hash": "6d349c62b72f"
+  },
+  "coreorbitstudio_pulse_beam": {
+   "size": [
+    2.1104,
+    2.1055,
+    2.1018
+   ],
+   "center": [
+    0.0048,
+    4.9844,
+    -0.0
+   ],
+   "tris": 320,
+   "hash": "9a76fd0a4f25"
+  },
+  "coreorbitstudio_spin1_metal": {
+   "size": [
+    3.47,
+    0.6593,
+    3.4173
+   ],
+   "center": [
+    0.0,
+    5.0,
+    -0.0
+   ],
+   "tris": 448,
+   "hash": "67b44af1e0a2"
+  },
+  "coreorbitstudio_spin1_white": {
+   "size": [
+    0.4565,
+    0.48,
+    0.48
+   ],
+   "center": [
+    0.4547,
+    5.2844,
+    -1.6132
+   ],
+   "tris": 80,
+   "hash": "bde0a2ca338b"
+  },
+  "coreorbitstudio_spin2_metal": {
+   "size": [
+    4.7236,
+    1.3687,
+    4.6283
+   ],
+   "center": [
+    0.0,
+    5.0,
+    -0.0
+   ],
+   "tris": 448,
+   "hash": "348a55c4e2ab"
+  },
+  "coreorbitstudio_spin2_white": {
+   "size": [
+    0.9508,
+    0.76,
+    0.76
+   ],
+   "center": [
+    -2.0375,
+    5.5038,
+    0.7999
+   ],
+   "tris": 100,
+   "hash": "a2d6d9d00286"
+  },
+  "coreorbitstudio_spin3_metal": {
+   "size": [
+    6.1747,
+    2.236,
+    5.9631
+   ],
+   "center": [
+    0.0,
+    5.0,
+    -0.0
+   ],
+   "tris": 448,
+   "hash": "1e43a80d56df"
+  },
+  "coreorbitstudio_spin3_white": {
+   "size": [
+    1.1413,
+    1.2,
+    1.2
+   ],
+   "center": [
+    2.6399,
+    4.9298,
+    1.6236
+   ],
+   "tris": 80,
+   "hash": "21d1dc3df711"
+  },
+  "coreorbitstudio_spin3_beam": {
+   "size": [
+    2.3,
+    1.0798,
+    2.0308
+   ],
+   "center": [
+    2.6399,
+    4.9298,
+    1.6236
+   ],
+   "tris": 512,
+   "hash": "f2691cb28bc7"
+  },
+  "coreorbitstudio_spin4_metal": {
+   "size": [
+    7.3729,
+    2.2964,
+    7.628
+   ],
+   "center": [
+    0.0,
+    5.0,
+    -0.0
+   ],
+   "tris": 448,
+   "hash": "1d3390dd1d8d"
+  },
+  "coreorbitstudio_spin4_white": {
+   "size": [
+    0.7989,
+    0.84,
+    0.84
+   ],
+   "center": [
+    -0.0587,
+    4.5704,
+    -3.7752
+   ],
+   "tris": 80,
+   "hash": "f62f61114a7c"
+  },
+  "coreorbitstudio_spin4_beam": {
+   "size": [
+    0.8833,
+    0.3693,
+    0.94
+   ],
+   "center": [
+    -0.0587,
+    4.5704,
+    -3.7752
+   ],
+   "tris": 160,
+   "hash": "c1548b0e29e5"
+  },
+  "coreorbitstudio_spin3_rock": {
+   "size": [
+    5.3579,
+    2.0722,
+    5.4716
+   ],
+   "center": [
+    -0.1385,
+    5.0228,
+    0.0263
+   ],
+   "tris": 520,
+   "hash": "244efbea8281"
+  }
+ },
+ "CoreVertexDynamics": {
+  "corevertexdynamics_white": {
+   "size": [
+    3.618,
+    1.7,
+    3.8042
+   ],
+   "center": [
+    0.191,
+    0.85,
+    -0.0
+   ],
+   "tris": 26,
+   "hash": "a14ec95ec655"
+  },
+  "corevertexdynamics_spin1_crystal": {
+   "size": [
+    3.473,
+    3.2096,
+    3.4719
+   ],
+   "center": [
+    -0.0235,
+    5.2118,
+    -0.061
+   ],
+   "tris": 120,
+   "hash": "fc3f6696f0b1"
+  },
+  "corevertexdynamics_pulse_beam": {
+   "size": [
+    1.5205,
+    1.7,
+    1.4461
+   ],
+   "center": [
+    0.0,
+    5.2,
+    -0.0
+   ],
+   "tris": 20,
+   "hash": "4d6a0a0f1698"
+  },
+  "corevertexdynamics_spin2_beam": {
+   "size": [
+    5.7976,
+    5.8292,
+    5.7844
+   ],
+   "center": [
+    0.0,
+    5.2,
+    -0.0
+   ],
+   "tris": 240,
+   "hash": "248a9dc2554a"
+  },
+  "corevertexdynamics_spin2_metal": {
+   "size": [
+    5.6392,
+    5.6392,
+    5.6392
+   ],
+   "center": [
+    0.0,
+    5.2,
+    -0.0
+   ],
+   "tris": 360,
+   "hash": "2135aa1fc515"
+  },
+  "corevertexdynamics_float1_crystal": {
+   "size": [
+    7.0083,
+    1.9117,
+    6.7593
+   ],
+   "center": [
+    0.1958,
+    1.729,
+    -0.0353
+   ],
+   "tris": 56,
+   "hash": "6e927062943f"
+  },
+  "corevertexdynamics_float2_crystal": {
+   "size": [
+    5.6716,
+    1.35,
+    6.8988
+   ],
+   "center": [
+    -0.3953,
+    1.6657,
+    0.6528
+   ],
+   "tris": 42,
+   "hash": "c57e95f80b80"
+  }
+ },
+ "CoreCyberNest": {
+  "corecybernest_trunk": {
+   "size": [
+    6.0881,
+    5.259,
+    6.1439
+   ],
+   "center": [
+    -0.1771,
+    2.401,
+    -0.1283
+   ],
+   "tris": 1354,
+   "hash": "ebf56333a1e6"
+  },
+  "corecybernest_wood": {
+   "size": [
+    5.3117,
+    2.0805,
+    5.523
+   ],
+   "center": [
+    0.0183,
+    3.3402,
+    -0.0415
+   ],
+   "tris": 1044,
+   "hash": "dd155edcd45f"
+  },
+  "corecybernest_neon": {
+   "size": [
+    5.344,
+    1.5192,
+    5.125
+   ],
+   "center": [
+    0.0356,
+    3.485,
+    0.0005
+   ],
+   "tris": 340,
+   "hash": "80e0af79cffb"
+  },
+  "corecybernest_pulse_beam": {
+   "size": [
+    2.5,
+    3.35,
+    2.4746
+   ],
+   "center": [
+    0.0,
+    4.575,
+    -0.0
+   ],
+   "tris": 304,
+   "hash": "fc2bd83124ae"
+  },
+  "corecybernest_metal": {
+   "size": [
+    2.4327,
+    2.89,
+    2.4327
+   ],
+   "center": [
+    0.0,
+    4.5743,
+    -0.0
+   ],
+   "tris": 144,
+   "hash": "d075713760a1"
+  },
+  "corecybernest_green": {
+   "size": [
+    6.1674,
+    3.6934,
+    6.3981
+   ],
+   "center": [
+    0.1733,
+    3.3433,
+    -0.2951
+   ],
+   "tris": 1320,
+   "hash": "c3ffc9b8b507"
+  }
+ },
+ "CorePrismInteractive": {
+  "coreprisminteractive_white": {
+   "size": [
+    3.8,
+    1.8,
+    3.8
+   ],
+   "center": [
+    0.0,
+    0.9,
+    -0.0
+   ],
+   "tris": 220,
+   "hash": "f41fa0fc9420"
+  },
+  "coreprisminteractive_clear": {
+   "size": [
+    4.3301,
+    3.75,
+    2.0
+   ],
+   "center": [
+    0.0,
+    5.625,
+    -0.0
+   ],
+   "tris": 20,
+   "hash": "34eba6356ec5"
+  },
+  "coreprisminteractive_crystal": {
+   "size": [
+    2.5981,
+    2.25,
+    1.2
+   ],
+   "center": [
+    0.0,
+    5.375,
+    -0.0
+   ],
+   "tris": 20,
+   "hash": "38e5f8b30715"
+  },
+  "coreprisminteractive_metal": {
+   "size": [
+    4.64,
+    5.9529,
+    2.08
+   ],
+   "center": [
+    0.0,
+    4.6765,
+    -0.0
+   ],
+   "tris": 208,
+   "hash": "22ad2376ebf7"
+  },
+  "coreprisminteractive_beam": {
+   "size": [
+    8.1552,
+    3.4064,
+    0.4
+   ],
+   "center": [
+    0.0306,
+    4.168,
+    -0.0
+   ],
+   "tris": 156,
+   "hash": "12331c2059fa"
+  },
+  "coreprisminteractive_spin1_crystal": {
+   "size": [
+    7.32,
+    1.0,
+    6.409
+   ],
+   "center": [
+    0.0,
+    8.1,
+    -0.0
+   ],
+   "tris": 120,
+   "hash": "a3e175cd1aed"
+  },
+  "coreprisminteractive_spin1_beam": {
+   "size": [
+    6.86,
+    0.052,
+    6.86
+   ],
+   "center": [
+    0.0,
+    8.1,
+    -0.0
+   ],
+   "tris": 288,
+   "hash": "aeac1ce3f0bc"
+  }
+ },
+ "CoreLumenWorks": {
+  "corelumenworks_copper": {
+   "size": [
+    3.2,
+    3.4,
+    3.2
+   ],
+   "center": [
+    0.0,
+    1.7,
+    -0.0
+   ],
+   "tris": 284,
+   "hash": "84cf14124b7f"
+  },
+  "corelumenworks_green": {
+   "size": [
+    3.5021,
+    1.0206,
+    3.6702
+   ],
+   "center": [
+    0.3432,
+    1.3878,
+    -0.1742
+   ],
+   "tris": 468,
+   "hash": "3bcc0326815a"
+  },
+  "corelumenworks_white": {
+   "size": [
+    7.5045,
+    2.2005,
+    7.5045
+   ],
+   "center": [
+    0.0,
+    4.261,
+    -0.0
+   ],
+   "tris": 1408,
+   "hash": "a5f845c95d54"
+  },
+  "corelumenworks_beam": {
+   "size": [
+    7.4421,
+    3.1897,
+    7.4421
+   ],
+   "center": [
+    0.0,
+    4.8551,
+    -0.0
+   ],
+   "tris": 652,
+   "hash": "d1eb31fc3aa3"
+  },
+  "corelumenworks_spin1_white": {
+   "size": [
+    4.8285,
+    3.1537,
+    4.8285
+   ],
+   "center": [
+    0.0,
+    4.8464,
+    -0.0
+   ],
+   "tris": 1408,
+   "hash": "b99e68f83a34"
+  },
+  "corelumenworks_spin1_beam": {
+   "size": [
+    4.3102,
+    3.1342,
+    4.3102
+   ],
+   "center": [
+    0.0,
+    4.934,
+    -0.0
+   ],
+   "tris": 400,
+   "hash": "ca9b399903e0"
+  },
+  "corelumenworks_float1_white": {
+   "size": [
+    2.7919,
+    3.1297,
+    2.8151
+   ],
+   "center": [
+    0.0,
+    4.9478,
+    -0.0
+   ],
+   "tris": 1056,
+   "hash": "60dc1a8a0f9d"
+  },
+  "corelumenworks_pulse_beam": {
+   "size": [
+    1.3695,
+    1.44,
+    1.44
+   ],
+   "center": [
+    0.0,
+    5.0,
+    -0.0
+   ],
+   "tris": 80,
+   "hash": "e1151eebe6e1"
+  }
+ },
+ "GearPC1": {
+  "gearpc1_white": {
+   "size": [
+    1.7275,
+    2.9,
+    2.3228
+   ],
+   "center": [
+    0.0,
+    1.45,
+    0.0006
+   ],
+   "tris": 244,
+   "hash": "8d701640b067"
+  },
+  "gearpc1_dark": {
+   "size": [
+    1.5,
+    2.375,
+    2.18
+   ],
+   "center": [
+    0.0,
+    1.3125,
+    -0.09
+   ],
+   "tris": 108,
+   "hash": "8d64a9a992d3"
+  },
+  "gearpc1_clear": {
+   "size": [
+    1.46,
+    2.0,
+    0.04
+   ],
+   "center": [
+    0.0,
+    1.5,
+    -1.09
+   ],
+   "tris": 12,
+   "hash": "1ca611c7f13f"
+  },
+  "gearpc1_metal": {
+   "size": [
+    1.05,
+    1.7,
+    0.06
+   ],
+   "center": [
+    0.0,
+    1.5,
+    0.73
+   ],
+   "tris": 60,
+   "hash": "57bba2dc8fe9"
+  },
+  "gearpc1_neon": {
+   "size": [
+    0.14,
+    0.1331,
+    0.05
+   ],
+   "center": [
+    0.6,
+    0.25,
+    -1.185
+   ],
+   "tris": 36,
+   "hash": "7800f046e8a5"
+  }
+ }
+}

@@ -215,7 +215,8 @@ def screen_body(k, w, h, curve, stand=True, z0=0.85, lines=9, seed=1):
     P = np.array([[(x, bow(x), z) for z in (z0, z0 + h)] for x in xs])
     frame.shell(P, 0.14)
     X = np.linspace(-w / 2 + rim, w / 2 - rim, nx)
-    panel.grid(np.array([[(x, bow(x) + 0.085, z) for z in (z0 + rim, z0 + h - rim)] for x in X]), flip=True)
+    # épaisseur même pour l'image : une feuille plate n'a pas de recto sûr, et Roblox n'en montre qu'un
+    panel.shell(np.array([[(x, bow(x) + 0.075, z) for z in (z0 + rim, z0 + h - rim)] for x in X]), 0.02)
     put(k("white"), frame)
     put(k("screen"), panel)
     rng = np.random.default_rng(seed)
@@ -223,7 +224,7 @@ def screen_body(k, w, h, curve, stand=True, z0=0.85, lines=9, seed=1):
     def dash(x0, x1, z, t, piece, color=(1, 1, 1)):
         n = max(2, int(np.ceil((x1 - x0) / w * nx)) + 1) if curve else 2
         q = np.linspace(x0, x1, n)
-        piece.grid(np.array([[(x, bow(x) + 0.1, zz) for zz in (z - t / 2, z + t / 2)] for x in q]), flip=True, color=color)
+        piece.shell(np.array([[(x, bow(x) + 0.09, zz) for zz in (z - t / 2, z + t / 2)] for x in q]), 0.02, color=color)
 
     left = -w / 2 + rim + 0.12
     step = (h - 2 * rim - 0.2) / lines
@@ -243,6 +244,7 @@ def screen_body(k, w, h, curve, stand=True, z0=0.85, lines=9, seed=1):
         dash(x, x + w * 0.03, z0 + rim + 0.12 + H / 2, H, k("beam"), (0.45 + 0.09 * i, 0.8, 1))
     for b in k.parts.values():  # vu de +Y, la gauche du joueur est +X
         b.v = [(-x, y, z) for x, y, z in b.v]
+        b.f = [tuple(reversed(f)) for f in b.f]  # le miroir retourne les faces ; Roblox n'en montre qu'un côté
     if stand:
         k("metal").tube([(0, -0.12, z0 + h * 0.4), (0, -0.4, z0 + 0.1), (0, -0.25, 0.05)], 0.09, 6)
         rbox(k("metal"), (min(1.5, w * 0.4), 0.8, 0.07), (0, -0.15, 0.035), 0.2)

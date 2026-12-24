@@ -2314,43 +2314,43 @@
    "size": [
     2.72,
     1.57,
-    0.0
+    0.02
    ],
    "center": [
     0.0,
     1.725,
-    -0.085
+    -0.075
    ],
-   "tris": 2,
-   "hash": "9b34f8ba0641"
+   "tris": 12,
+   "hash": "c2df1a8f0428"
   },
   "gearscreen_neon": {
    "size": [
     1.3226,
     1.2817,
-    0.0
+    0.02
    ],
    "center": [
     0.5787,
     1.7611,
-    -0.1
+    -0.09
    ],
-   "tris": 24,
-   "hash": "3f7da66f8a49"
+   "tris": 144,
+   "hash": "c3976f80a3ab"
   },
   "gearscreen_beam": {
    "size": [
     0.7395,
     0.945,
-    0.0
+    0.02
    ],
    "center": [
     -0.8918,
     1.5325,
-    -0.1
+    -0.09
    ],
-   "tris": 12,
-   "hash": "a8c7be0e222f"
+   "tris": 72,
+   "hash": "4e95aeaea16a"
   },
   "gearscreen_metal": {
    "size": [
@@ -2384,45 +2384,45 @@
   },
   "gearscreen4k_screen": {
    "size": [
-    5.22,
+    5.2265,
     2.12,
-    0.5139
+    0.5334
    ],
    "center": [
     0.0,
     2.0,
-    -0.342
+    -0.3317
    ],
-   "tris": 16,
-   "hash": "4a628522efd7"
+   "tris": 68,
+   "hash": "64a9c2ba2fec"
   },
   "gearscreen4k_neon": {
    "size": [
     5.226,
     2.1967,
-    0.7078
+    0.7072
    ],
    "center": [
     0.0,
     1.8583,
-    -0.2139
+    -0.2136
    ],
-   "tris": 132,
-   "hash": "126ed1333e2b"
+   "tris": 396,
+   "hash": "dafce7da4294"
   },
   "gearscreen4k_beam": {
    "size": [
-    1.377,
+    1.3818,
     1.242,
-    0.345
+    0.3644
    ],
    "center": [
-    -1.6605,
+    -1.6613,
     1.681,
-    -0.3438
+    -0.3336
    ],
-   "tris": 12,
-   "hash": "d11377e79855"
+   "tris": 72,
+   "hash": "2e697379221f"
   },
   "gearscreen4k_metal": {
    "size": [

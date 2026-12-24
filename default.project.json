@@ -94,6 +94,9 @@
         "AI_CORE_CityPlay": {
           "$path": "src/StarterPlayer/StarterPlayerScripts/AI_CORE_CityPlay.client.lua"
         },
+        "AI_CORE_StudioInterior": {
+          "$path": "src/StarterPlayer/StarterPlayerScripts/AI_CORE_StudioInterior.client.lua"
+        },
         "AI_CORE_Mirror": {
           "$path": "src/StarterPlayer/StarterPlayerScripts/AI_CORE_Mirror.client.lua"
         }

@@ -35,6 +35,11 @@ function StudioGear.pcId(tier: number): string
 	return PCS[math.clamp(tier, 1, #PCS)]
 end
 
+-- niveau d'un PC d'après son id ; nil pour un composant
+function StudioGear.tierOf(itemId: string): number?
+	return table.find(PCS, itemId)
+end
+
 function StudioGear.starter(): Gear
 	return { pc = 1, items = {} }
 end

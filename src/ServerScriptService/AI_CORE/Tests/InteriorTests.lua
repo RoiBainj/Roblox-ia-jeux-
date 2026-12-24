@@ -21,6 +21,8 @@ local BloxHubService = require(Core.Economy.BloxHubService)
 local PlayerProfile = require(Core.Economy.PlayerProfile)
 local EconomyNet = require(Core.Economy.EconomyNet)
 local GearViewer = require(Core.World.City.GearViewer)
+local GearModels = require(Shared:WaitForChild("GearModels"))
+local InteriorDresser = require(Shared:WaitForChild("InteriorDresser"))
 
 -- 1 = directeur du studio 2, 5 = son membre au bureau 3, 9 = sans studio
 local function viewer()
@@ -491,6 +493,163 @@ return function()
 		eq(#seen, 0)
 		eq((net:Handle(p, "ViewGear", { itemId = "ProMouse" })), true)
 		eq(seen[1], "ProMouse")
+	end)
+
+	-- ---------------------------------------------------------------- habillage (en blocs, sans gabarits)
+
+	local RED = Color3.fromRGB(255, 90, 90)
+
+	local function parts(root)
+		local list = {}
+		for _, d in ipairs(root:GetDescendants()) do
+			if d:IsA("BasePart") then
+				table.insert(list, d)
+			end
+		end
+		return list
+	end
+
+	local function stage(themeIndex, fn)
+		local root = Instance.new("Folder")
+		local base = Instance.new("Model")
+		local plain = Instance.new("Part")
+		plain:SetAttribute("AIC_Plain", true)
+		plain.Parent = base
+		base.Parent = root
+		local h = InteriorDresser.mount(base, themeIndex, nil, { calm = true, parent = root })
+		local good, err = pcall(fn, h, root, base, plain)
+		h:Destroy()
+		root:Destroy()
+		if not good then
+			error(err, 0)
+		end
+	end
+
+	T:test("D1. chaque article et chaque PC donnent un modèle ancré, sans collision", function()
+		for _, h in ipairs(Catalog.Hardware) do
+			local model = GearModels.build(h.id, RED, nil)
+			local list = parts(model)
+			ok(#list > 0, h.id .. " vide")
+			eq(model.Name, h.id)
+			for _, p in ipairs(list) do
+				ok(p.Anchored and not p.CanCollide and not p.CanTouch, h.id)
+			end
+			model:Destroy()
+		end
+	end)
+
+	T:test("D2. un meilleur PC élargit le mur d'écrans ; chaque article acheté apparaît sur le poste", function()
+		local function width(text)
+			local desk = GearModels.desk(StudioGear.decode(text), RED, nil)
+			local _, size = desk.Screens:GetBoundingBox()
+			desk:Destroy()
+			return size.X
+		end
+		ok(width("1|") < width("5|"), "largeur")
+		for _, id in ipairs(StudioGear.ITEMS) do
+			local without = GearModels.desk(StudioGear.decode("2|"), RED, nil)
+			local with = GearModels.desk(StudioGear.decode("2|" .. id), RED, nil)
+			eq(without:FindFirstChild(id), nil, id .. " avant achat")
+			ok(with:FindFirstChild(id), id .. " après achat")
+			without:Destroy()
+			with:Destroy()
+		end
+	end)
+
+	T:test("D3. démonter rend le studio intact ; deux montages de suite n'en laissent qu'un", function()
+		stage(1, function(h, root, base, plain)
+			eq(plain.LocalTransparencyModifier, 1, "mobilier simple caché")
+			local late = Instance.new("Part")
+			late:SetAttribute("AIC_Plain", true)
+			late.Parent = base
+			task.wait()
+			eq(late.LocalTransparencyModifier, 1, "pièce arrivée plus tard")
+			local again = InteriorDresser.mount(base, 1, nil, { calm = true, parent = root })
+			eq(#root:GetChildren(), 2, "base + un seul habillage")
+			h:Destroy() -- l'ancien ne casse pas le nouveau
+			eq(plain.LocalTransparencyModifier, 1, "toujours caché")
+			again:Destroy()
+			eq(#root:GetChildren(), 1, "plus rien")
+			eq(plain.LocalTransparencyModifier, 0, "mobilier rendu")
+		end)
+	end)
+
+	T:test("D4. les 12 thèmes se montent, avec 6 lumières au plus et aucune ombre", function()
+		for i = 1, 12 do
+			stage(i, function(h, root)
+				h:SetRoom(StudioGear.decode("5|" .. table.concat(StudioGear.ITEMS, ",")))
+				h:SetHeart(nil)
+				h:Step(0.1)
+				local lights = 0
+				for _, d in ipairs(root:GetDescendants()) do
+					if d:IsA("Light") then
+						lights += 1
+						ok(not d.Shadows, "ombre")
+					end
+				end
+				ok(lights <= 6, i .. " : " .. lights .. " lumières")
+				ok(#parts(root) > 60, i .. " : décor pauvre")
+			end)
+			task.wait()
+		end
+	end)
+
+	T:test("D5. la salle s'enrichit à chaque niveau de PC et revient en arrière", function()
+		stage(3, function(h, root)
+			local counts = {}
+			for pc = 1, 5 do
+				h:SetRoom({ pc = pc, items = {} })
+				counts[pc] = #parts(root)
+				if pc > 1 then
+					ok(counts[pc] > counts[pc - 1], "niveau " .. pc)
+				end
+			end
+			h:SetRoom({ pc = 1, items = { ServerRack = true } })
+			ok(#parts(root) > counts[1], "baie en salle serveur")
+			h:SetRoom({ pc = 1, items = {} })
+			eq(#parts(root), counts[1], "retour au départ")
+		end)
+	end)
+
+	T:test("D6. hologrammes : tous en champ de force avec leur prix ; liste vide = plus rien", function()
+		stage(2, function(h, root)
+			local before = #parts(root)
+			local ids = StudioGear.ghosts(StudioGear.starter())
+			h:SetGhosts(1, ids)
+			local ghosts = h.folder:FindFirstChild("Ghosts1")
+			eq(#ghosts:GetChildren(), #ids)
+			for _, model in ipairs(ghosts:GetChildren()) do
+				for _, p in ipairs(parts(model)) do
+					eq(p.Material, Enum.Material.ForceField)
+				end
+				local digits = string.gsub(model.Price.TextLabel.Text, "%D", "")
+				eq(tonumber(digits), Catalog.findHardware(model.Name).price, model.Name)
+			end
+			h:SetGhosts(1, {})
+			eq(#parts(root), before)
+		end)
+	end)
+
+	T:test("D7. cœur et trophées : les vraies valeurs, rien d'inventé", function()
+		stage(1, function(h)
+			local function texts(name)
+				local out = {}
+				for _, d in ipairs(h.folder[name]:GetDescendants()) do
+					if d:IsA("TextLabel") then
+						table.insert(out, d.Text)
+					end
+				end
+				return table.concat(out, "/")
+			end
+			h:SetHeart(nil)
+			eq(texts("Heart"), "Crée ton premier jeu")
+			h:SetHeart({ name = "Mon jeu", theme = "Lava", visits = 12345 })
+			eq(texts("Heart"), "Mon jeu/Décor : Volcan  ·  12 345 visites")
+			h:SetHeart({ name = "Mon jeu" })
+			eq(texts("Heart"), "Mon jeu")
+			h:SetTrophies({ level = 3 })
+			eq(texts("Trophies"), "3/NIVEAU")
+		end)
 	end)
 
 	return T
